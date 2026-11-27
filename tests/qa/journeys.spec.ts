@@ -151,6 +151,15 @@ test('home: the centre tab opens say-it-and-play', async ({ page }) => {
   await expect(page.getByLabel('Describe your round')).toBeVisible();
 });
 
+// The toast container went missing for months and no message ever showed. Any toast
+// counts here: copying the invite succeeds or fails depending on the browser's clipboard.
+test('toasts show: inviting your group reports what happened', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Invite friends to MATCH' }).click();
+  await expect(page.locator('[data-sonner-toast]').first()).toBeVisible({ timeout: 5_000 });
+});
+
 test('scorecard: entering a score saves it', async ({ page }) => {
   const backend = await mockBackend(page);
   await page.goto(`/round/${R_LIVE}`);

@@ -1,14 +1,16 @@
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, toast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
-
+  // The app is light-only (Fairway Day). Toasts sit at the top, below the status bar
+  // and clear of the bottom nav.
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="light"
+      position="top-center"
+      offset="calc(env(safe-area-inset-top, 0px) + 12px)"
+      duration={4000}
       className="toaster group"
       toastOptions={{
         classNames: {

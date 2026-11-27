@@ -5,7 +5,7 @@ import { Eye, EyeOff, X, ArrowRight } from 'lucide-react';
 import { z } from 'zod';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/hooks/useAuth';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { FieldInput, PasswordStrength } from '@/components/auth/AuthFields';
 import { GolfCanvas } from '@/components/auth/GolfCanvas';
@@ -97,22 +97,22 @@ function FormSheet({
         const { error } = await signUp(email, password, fullName || undefined);
         if (error) {
           if (error.message.includes('already registered')) setErrors({ email: 'Email already registered. Try signing in.' });
-          else toast({ title: 'Sign up failed', description: error.message, variant: 'destructive' });
+          else toast.error('Sign up failed', { description: error.message });
           hapticError();
         } else {
           hapticSuccess();
-          toast({ title: 'Account created!', description: 'Welcome to MATCH.' });
+          toast.success('Account created', { description: 'Welcome to MATCH.' });
           navigate('/', { replace: true });
         }
       } else {
         const { error } = await signIn(email, password);
         if (error) {
           if (error.message.includes('Invalid login')) setErrors({ password: 'Invalid email or password' });
-          else toast({ title: 'Sign in failed', description: error.message, variant: 'destructive' });
+          else toast.error('Sign in failed', { description: error.message });
           hapticError();
         } else {
           hapticSuccess();
-          toast({ title: 'Welcome back!' });
+          toast.success('Welcome back');
           navigate('/', { replace: true });
         }
       }
@@ -127,7 +127,7 @@ function FormSheet({
     try {
       const { error } = await signInWithApple();
       if (error && error.message !== 'Sign in cancelled') {
-        toast({ title: 'Sign in failed', description: error.message, variant: 'destructive' });
+        toast.error('Sign in failed', { description: error.message });
         hapticError();
       } else if (!error) {
         hapticSuccess();

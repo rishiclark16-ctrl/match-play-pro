@@ -17,6 +17,7 @@ import { useProfile } from '@/hooks/useProfile';
 import NotFound from "./pages/NotFound";
 import { SplashScreen } from "@/components/ui/splash-screen";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
+import { Toaster } from '@/components/ui/sonner';
 
 // Lazy load all pages for better initial load
 const Home = lazy(() => import("./pages/Home"));
@@ -100,6 +101,8 @@ function AppContent() {
     <>
       <OnboardingRedirect />
       <OfflineBanner />
+      {/* Every toast in the app renders here. It was removed in April and none showed. */}
+      <Toaster />
       {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
       <RouteErrorBoundary>
       <Routes>
