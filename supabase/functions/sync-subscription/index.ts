@@ -10,6 +10,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  *
  * The webhook will still fire and provide the authoritative update,
  * but this ensures a good user experience.
+ *
+ * SECURITY: the phone's claim ("I'm Pro") is never trusted. The entitlement is read
+ * from RevenueCat's REST API with REVENUECAT_SECRET_KEY (RevenueCat's app user id is
+ * the Supabase user id). Before this, anyone signed in could POST { isPro: true } and
+ * be written Pro with the service role. This endpoint only upgrades; the webhook handles
+ * expiries. Without the secret key nothing is written:
+ * the RevenueCat webhook (subscription-webhook) records real purchases and expiries.
  */
 
 // ============================================================================
@@ -227,6 +234,41 @@ function checkRateLimit(userId: string): { allowed: boolean; remaining: number; 
 }
 
 // ============================================================================
+// RevenueCat verification
+// ============================================================================
+
+const ENTITLEMENT_ID = 'Pro';
+
+interface Entitlement {
+  active: boolean;
+  productId: string | null;
+  expiresAt: string | null;
+}
+
+/** The user's Pro entitlement from RevenueCat, or null if RevenueCat couldn't be asked. */
+async function fetchProEntitlement(secretKey: string, userId: string): Promise<Entitlement | null> {
+  try {
+    const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
+      headers: { Authorization: `Bearer ${secretKey}`, 'Content-Type': 'application/json' },
+    });
+    if (!res.ok) {
+      console.error(`sync-subscription: RevenueCat returned ${res.status}`);
+      return null;
+    }
+    const data = await res.json();
+    const ent = data?.subscriber?.entitlements?.[ENTITLEMENT_ID];
+    if (!ent) return { active: false, productId: null, expiresAt: null };
+    const expiresAt: string | null = ent.expires_date ?? null;
+    // A null expiry is a lifetime entitlement.
+    const active = expiresAt === null || new Date(expiresAt).getTime() > Date.now();
+    return { active, productId: ent.product_identifier ?? null, expiresAt };
+  } catch (e) {
+    console.error('sync-subscription: RevenueCat request failed', String(e));
+    return null;
+  }
+}
+
+// ============================================================================
 // Main Handler
 // ============================================================================
 
@@ -325,11 +367,29 @@ serve(async (req) => {
       return createValidationErrorResponse(validationResult.errors, cors);
     }
 
-    // Type-safe extraction after validation
-    const body = rawPayload as SyncSubscriptionPayload;
-    const { isPro, activeSubscription, expirationDate, willRenew } = body;
+    // The body is still validated (older apps send it), but only used for logging.
+    const claimed = rawPayload as SyncSubscriptionPayload;
 
-    console.log(`Syncing subscription for user ${user.id}:`, { isPro, activeSubscription, expirationDate });
+    const secretKey = Deno.env.get('REVENUECAT_SECRET_KEY');
+    if (!secretKey) {
+      console.warn(`sync-subscription: REVENUECAT_SECRET_KEY not set; not trusting the client's claim (isPro=${claimed.isPro}) for ${user.id}`);
+      return new Response(
+        JSON.stringify({ success: true, verified: false }),
+        { headers: { ...cors, 'Content-Type': 'application/json' } }
+      );
+    }
+    const entitlement = await fetchProEntitlement(secretKey, user.id);
+    if (!entitlement) {
+      return new Response(
+        JSON.stringify({ error: 'Could not verify the subscription. Try again shortly.' }),
+        { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } }
+      );
+    }
+    const isPro = entitlement.active;
+    const activeSubscription = entitlement.productId;
+    const expirationDate = entitlement.expiresAt;
+
+    console.log(`Syncing subscription for user ${user.id} from RevenueCat:`, { isPro, activeSubscription, expirationDate, claimed: claimed.isPro });
 
     // Create service role client for writing
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -374,40 +434,14 @@ serve(async (req) => {
         console.log(`Subscription synced as Pro for user ${user.id}`);
       }
     } else {
-      // Check if user has existing subscription and downgrade if needed
-      const { data: existing } = await adminSupabase
-        .from('subscriptions')
-        .select('id, tier, product_id')
-        .eq('user_id', user.id)
-        .single();
-
-      if (existing && existing.tier === 'pro') {
-        // Never downgrade promo lifetime subscriptions
-        if (existing.product_id === 'promo_lifetime') {
-          console.log(`Skipping downgrade for promo_lifetime user ${user.id}`);
-        } else {
-          // Downgrade to free
-          await adminSupabase
-            .from('subscriptions')
-            .update({
-              status: 'expired',
-              tier: 'free',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', user.id);
-
-          await adminSupabase
-            .from('profiles')
-            .update({ subscription_tier: 'free' })
-            .eq('id', user.id);
-
-          console.log(`Subscription synced as Free for user ${user.id}`);
-        }
-      }
+      // Upgrade only. Expiries and refunds arrive through the RevenueCat webhook
+      // (subscription-webhook). Downgrading here could wrongly drop a paying user if
+      // RevenueCat ever knew them under a different app user id.
+      console.log(`RevenueCat shows no active Pro for ${user.id}; nothing written`);
     }
 
     return new Response(
-      JSON.stringify({ success: true }),
+      JSON.stringify({ success: true, verified: true, isPro }),
       { headers: { ...cors, 'Content-Type': 'application/json' } }
     );
 

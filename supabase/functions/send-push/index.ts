@@ -57,6 +57,14 @@ async function signApnsJwt(teamId: string, keyId: string, privateKeyPem: string)
   return `${signingInput}.${sigB64}`;
 }
 
+// Input limits. Watch party pushes go to friends of every player, so the recipient cap is generous.
+const MAX_RECIPIENTS = 200;
+const MAX_TITLE = 120;
+const MAX_BODY = 400;
+const MAX_TYPE = 64;
+const MAX_DATA = 2000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // APNs errors that mean "this token is dead — stop using it".
 const DEAD_TOKEN_REASONS = new Set([
   'BadDeviceToken',
@@ -166,10 +174,60 @@ serve(async (req) => {
         { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } },
       );
     }
-    if (typeof type !== 'string' || type.length === 0) {
+    if (typeof type !== 'string' || type.length === 0 || type.length > MAX_TYPE) {
       return new Response(
         JSON.stringify({ error: 'type is required' }),
         { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } },
+      );
+    }
+    if (
+      profileIds.length > MAX_RECIPIENTS ||
+      !profileIds.every((id: unknown) => typeof id === 'string' && UUID_RE.test(id))
+    ) {
+      return new Response(
+        JSON.stringify({ error: `profileIds must be up to ${MAX_RECIPIENTS} profile ids` }),
+        { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } },
+      );
+    }
+    if (title.length > MAX_TITLE || body.length > MAX_BODY) {
+      return new Response(
+        JSON.stringify({ error: `title is limited to ${MAX_TITLE} characters and body to ${MAX_BODY}` }),
+        { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } },
+      );
+    }
+    if (data !== undefined && data !== null && (typeof data !== 'object' || Array.isArray(data) || JSON.stringify(data).length > MAX_DATA)) {
+      return new Response(
+        JSON.stringify({ error: 'data must be a small object' }),
+        { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } },
+      );
+    }
+
+    // Only people the sender is connected to (friend or pending request, same round,
+    // same group, or friends of a round's players for the watch party push).
+    const roundIdHint = typeof data?.roundId === 'string' && UUID_RE.test(data.roundId) ? data.roundId : null;
+    const { data: allowedRows, error: allowedErr } = await adminClient.rpc('push_allowed_recipients', {
+      p_sender: user.id,
+      p_targets: profileIds,
+      p_round_id: roundIdHint,
+    });
+    if (allowedErr) {
+      console.error('send-push: recipient check failed', allowedErr);
+      return new Response(
+        JSON.stringify({ error: 'Recipient check failed' }),
+        { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } },
+      );
+    }
+    const allowedIds = ((allowedRows ?? []) as unknown[]).map((r) =>
+      typeof r === 'string' ? r : (r as Record<string, string>).push_allowed_recipients,
+    );
+    const refused = profileIds.length - allowedIds.length;
+    if (refused > 0) {
+      console.warn(`send-push: ${refused} of ${profileIds.length} recipients not connected to sender ${user.id} (type ${type})`);
+    }
+    if (allowedIds.length === 0) {
+      return new Response(
+        JSON.stringify({ sent: 0, failed: 0, skipped: profileIds.length, refused }),
+        { headers: { ...cors, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -180,11 +238,11 @@ serve(async (req) => {
       adminClient
         .from('profiles')
         .select('id, notification_preferences')
-        .in('id', profileIds),
+        .in('id', allowedIds),
       adminClient
         .from('device_tokens')
         .select('profile_id, token')
-        .in('profile_id', profileIds),
+        .in('profile_id', allowedIds),
     ]);
 
     if (profilesResult.error || tokensResult.error) {
