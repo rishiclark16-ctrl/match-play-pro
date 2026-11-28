@@ -332,6 +332,7 @@ export function FormatStep({
         nassauEnabled={nassauEnabled}
         nassauStakes={nassauStakes}
         nassauAutoPress={nassauAutoPress}
+        playerCount={playerCount}
         canUseGame={canUseGame}
         onNassauEnabledChange={onNassauEnabledChange}
         onNassauStakesChange={onNassauStakesChange}

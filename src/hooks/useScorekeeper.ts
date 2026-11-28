@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { uniqueChannelName } from '@/lib/realtime';
 
 interface UseScorekeeperResult {
   isScorekeeper: boolean;
@@ -49,7 +50,7 @@ export function useScorekeeper(roundId: string | undefined, players: { id: strin
     if (!roundId) return;
 
     const channel = supabase
-      .channel(`round_scorekeepers_${roundId}`)
+      .channel(uniqueChannelName(`round_scorekeepers_${roundId}`))
       .on(
         'postgres_changes',
         {

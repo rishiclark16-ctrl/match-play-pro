@@ -124,7 +124,8 @@ export const CASES: EvalCase[] = [
     id: 'nassau-555-presses', catalog: ['nassau', 'auto_press'],
     text: '5-5-5 with auto presses, me Jim and Tim',
     expect: { players: ['Jim', 'Tim'], games: [{ type: 'nassau', stake: 5, autoPress: true }] },
-    engine: { games: [{ type: 'nassau', stakes: 5, autoPress: true }] },
+    // Three players: everyone plays everyone (custom engine), presses only work with two.
+    engine: { games: [{ type: 'custom', stakes: 5 }] },
   },
   {
     id: 'nassau-press-2-down', catalog: ['nassau', 'auto_press'],
@@ -279,7 +280,8 @@ export const CASES: EvalCase[] = [
     id: 'wolf', catalog: ['wolf'],
     text: 'wolf for a dollar a point with Jack Jim and Tim',
     expect: { players: FOUR, games: [{ type: 'wolf', stake: 1 }] },
-    engine: { games: [{ type: 'wolf', stakes: 1 }] },
+    // The model should still hear Wolf; the app leaves it out until it can record picks.
+    engine: { assumption: "Wolf isn't in the app yet" },
   },
   {
     id: 'wolf-carry', catalog: ['wolf'],
@@ -341,7 +343,7 @@ export const CASES: EvalCase[] = [
     id: 'combo-nassau-skins', catalog: ['nassau', 'skins'],
     text: '$5 nassau and $2 skins with carryovers, me Jack Jim and Tim',
     expect: { players: FOUR, games: [{ type: 'nassau', stake: 5 }, { type: 'skins', stake: 2, carryover: true }] },
-    engine: { games: [{ type: 'nassau', stakes: 5 }, { type: 'skins', stakes: 2, carryover: true }] },
+    engine: { games: [{ type: 'custom', stakes: 5 }, { type: 'skins', stakes: 2, carryover: true }] },
   },
   {
     id: 'combo-shared-amount', catalog: ['nassau', 'skins'],

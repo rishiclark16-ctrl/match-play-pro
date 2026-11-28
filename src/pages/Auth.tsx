@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
+import { friendlyAuthError } from '@/lib/authErrors';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, X, ArrowRight } from 'lucide-react';
 import { z } from 'zod';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/hooks/useAuth';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { FieldInput, PasswordStrength } from '@/components/auth/AuthFields';
 import { GolfCanvas } from '@/components/auth/GolfCanvas';
@@ -97,25 +98,29 @@ function FormSheet({
         const { error } = await signUp(email, password, fullName || undefined);
         if (error) {
           if (error.message.includes('already registered')) setErrors({ email: 'Email already registered. Try signing in.' });
-          else toast({ title: 'Sign up failed', description: error.message, variant: 'destructive' });
+          else setErrors({ form: friendlyAuthError(error) });
           hapticError();
         } else {
           hapticSuccess();
-          toast({ title: 'Account created!', description: 'Welcome to MATCH.' });
+          toast.success('Account created', { description: 'Welcome to MATCH.' });
           navigate('/', { replace: true });
         }
       } else {
         const { error } = await signIn(email, password);
         if (error) {
           if (error.message.includes('Invalid login')) setErrors({ password: 'Invalid email or password' });
-          else toast({ title: 'Sign in failed', description: error.message, variant: 'destructive' });
+          else setErrors({ form: friendlyAuthError(error) });
           hapticError();
         } else {
           hapticSuccess();
-          toast({ title: 'Welcome back!' });
+          toast.success('Welcome back');
           navigate('/', { replace: true });
         }
       }
+    } catch (err) {
+      // A thrown error (rather than a returned one) must not leave the button spinning.
+      setErrors({ form: friendlyAuthError(err) });
+      hapticError();
     } finally {
       setIsSubmitting(false);
     }
@@ -124,15 +129,19 @@ function FormSheet({
   const handleApple = async () => {
     hapticLight();
     setIsAppleLoading(true);
+    setErrors({});
     try {
       const { error } = await signInWithApple();
       if (error && error.message !== 'Sign in cancelled') {
-        toast({ title: 'Sign in failed', description: error.message, variant: 'destructive' });
+        setErrors({ form: friendlyAuthError(error) });
         hapticError();
       } else if (!error) {
         hapticSuccess();
         navigate('/', { replace: true });
       }
+    } catch (err) {
+      setErrors({ form: friendlyAuthError(err) });
+      hapticError();
     } finally {
       setIsAppleLoading(false);
     }
@@ -260,6 +269,12 @@ function FormSheet({
               </motion.div>
             )}
           </AnimatePresence>
+
+          {errors.form && (
+            <p role="alert" data-testid="auth-form-error" className="text-[14px] font-semibold text-loss leading-snug mb-2">
+              {errors.form}
+            </p>
+          )}
 
           {/* CTA */}
           <motion.button

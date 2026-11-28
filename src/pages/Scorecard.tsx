@@ -73,6 +73,9 @@ export default function Scorecard() {
     completeRound: completeRoundSupabase,
     updateGames: updateGamesSupabase,
     loading: supabaseLoading,
+    notFound: roundNotFound,
+    error: roundLoadError,
+    refetch: refetchRound,
   } = useSupabaseRound(id || null);
 
   // Prop bets hook for side bets
@@ -355,7 +358,7 @@ export default function Scorecard() {
   }, [handleAddPress, round, playersWithScores]);
 
   // Auto-press check for Nassau
-  useNassauAutoPress({ round, roundScores, playersWithScores, onAddPress: handleAddPress });
+  useNassauAutoPress({ round, roundScores, playersWithScores, onAddPress: handleAddPress, enabled: isCreator });
 
   const handleUpdateGames = useCallback(async (games: GameConfig[]) => {
     if (round) {
@@ -398,7 +401,11 @@ export default function Scorecard() {
   });
 
   if (supabaseLoading) return <ScorecardLoading />;
-  if (!round) return <ScorecardNotFound onGoHome={() => navigate('/')} />;
+  if (!round) {
+    // A lost signal is not a missing round: offer a retry instead of "not found".
+    const canRetry = !!roundLoadError && !roundNotFound;
+    return <ScorecardNotFound onGoHome={() => navigate('/')} onRetry={canRetry ? refetchRound : undefined} />;
+  }
 
   return (
     <div className="bg-[#FAFAF7] h-screen flex flex-col overflow-hidden relative">

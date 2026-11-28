@@ -130,6 +130,7 @@ export function useStartRound({ createRound }: UseStartRoundArgs): UseStartRound
       // only reads `activePrimitives` which both shapes have.
       const { games, hasHouseGame } = buildGamesFromToggles({
         validPlayerCount: validPlayerList.length,
+        holeCount: inputs.holeCount,
         validPlayers: validPlayerList.map(p => ({ id: p.id, name: p.name })),
         matchPlay: inputs.matchPlay,
         matchPlayFormat: inputs.matchPlayFormat,

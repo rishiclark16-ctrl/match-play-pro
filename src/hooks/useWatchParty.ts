@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { uniqueChannelName } from '@/lib/realtime';
 
 export interface WatchPartyMember {
   id: string;
@@ -120,7 +121,7 @@ export function useWatchParty(roundId: string | null) {
 
     // Subscribe to member changes
     const channel = supabase
-      .channel(`watch_party_members:${roundId}`)
+      .channel(uniqueChannelName(`watch_party_members:${roundId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'watch_party_members', filter: `round_id=eq.${roundId}` },
@@ -136,7 +137,7 @@ export function useWatchParty(roundId: string | null) {
     if (!roundId) return;
 
     const channel = supabase
-      .channel(`watch_party_round:${roundId}`)
+      .channel(uniqueChannelName(`watch_party_round:${roundId}`))
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'rounds', filter: `id=eq.${roundId}` },

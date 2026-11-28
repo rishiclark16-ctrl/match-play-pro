@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import {
   queueScore,
+  SCORE_QUEUED_EVENT,
   getUnsyncedScores,
   markScoreSynced,
   cleanupSyncedScores,
@@ -136,9 +137,19 @@ export function useOfflineSync(): UseOfflineSyncReturn {
         return;
       }
 
+      // Only the latest entry per player and hole is sent; older entries for the same
+      // hole are marked done. (Replaying them in any order could overwrite a correction.)
+      const latest = new Map<string, (typeof unsyncedScores)[number]>();
+      for (const sc of unsyncedScores) {
+        const k = `${sc.playerId}:${sc.holeNumber}`;
+        const prev = latest.get(k);
+        if (!prev || sc.timestamp > prev.timestamp) latest.set(k, sc);
+      }
+      const superseded = unsyncedScores.filter(sc => latest.get(`${sc.playerId}:${sc.holeNumber}`) !== sc);
+
       let syncedCount = 0;
       let lastError: unknown = null;
-      for (const score of unsyncedScores) {
+      for (const score of latest.values()) {
         try {
           const { error } = await supabase
             .from('scores')
@@ -163,6 +174,10 @@ export function useOfflineSync(): UseOfflineSyncReturn {
         }
       }
 
+      if (!lastError) {
+        for (const sc of superseded) await markScoreSynced(sc.id);
+      }
+
       // Cleanup old synced scores
       await cleanupSyncedScores();
       await updatePendingCount();
@@ -172,7 +187,7 @@ export function useOfflineSync(): UseOfflineSyncReturn {
         hapticWarning();
         toast.error(
           syncedCount > 0
-            ? `Synced ${syncedCount} of ${unsyncedScores.length} scores — will retry the rest`
+            ? `Synced ${syncedCount} of ${latest.size} scores — will retry the rest`
             : 'Scores not synced yet — will retry'
         );
       } else {
@@ -259,6 +274,9 @@ export function useOfflineSync(): UseOfflineSyncReturn {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    // The scorecard queues a score on the phone when a save fails.
+    const handleQueued = () => { updatePendingCount(); };
+    window.addEventListener(SCORE_QUEUED_EVENT, handleQueued);
 
     // Initial pending count
     updatePendingCount();
@@ -266,6 +284,7 @@ export function useOfflineSync(): UseOfflineSyncReturn {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener(SCORE_QUEUED_EVENT, handleQueued);
     };
   }, [updatePendingCount, backgroundSyncSupported]);
 

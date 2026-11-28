@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Player, Score, Round, GameConfig, HoleInfo, Press } from '@/types/golf';
+import { uniqueChannelName } from '@/lib/realtime';
 import {
   transformRound,
   transformPlayer,
@@ -82,7 +83,7 @@ export function useWatchPartyScores(roundId: string | null, isMember?: boolean) 
     if (!roundId) return;
 
     const channel = supabase
-      .channel(`watch_scores:${roundId}`)
+      .channel(uniqueChannelName(`watch_scores:${roundId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'scores', filter: `round_id=eq.${roundId}` },

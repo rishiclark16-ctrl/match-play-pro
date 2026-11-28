@@ -48,7 +48,8 @@ describe('round-plan eval: engine', () => {
         return;
       }
       expect(r.issues.map(i => i.message)).toEqual([]);
-      expect(r.games).toHaveLength(games.length);
+      // Wolf is heard but left out until the scorecard records picks (games/availability.ts).
+      expect(r.games).toHaveLength(games.filter(g => g.type !== 'wolf').length);
       for (const want of c.engine?.games ?? []) {
         const got = r.games.find(g => g.type === want.type);
         expect(got, `${c.id}: no ${want.type} game`).toBeDefined();

@@ -151,6 +151,15 @@ test('home: the centre tab opens say-it-and-play', async ({ page }) => {
   await expect(page.getByLabel('Describe your round')).toBeVisible();
 });
 
+// The toast container went missing for months and no message ever showed. Any toast
+// counts here: copying the invite succeeds or fails depending on the browser's clipboard.
+test('toasts show: inviting your group reports what happened', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Invite friends to MATCH' }).click();
+  await expect(page.locator('[data-sonner-toast]').first()).toBeVisible({ timeout: 5_000 });
+});
+
 test('scorecard: entering a score saves it', async ({ page }) => {
   const backend = await mockBackend(page);
   await page.goto(`/round/${R_LIVE}`);
@@ -159,9 +168,61 @@ test('scorecard: entering a score saves it', async ({ page }) => {
   await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 10_000 }).toBe(true);
 });
 
+// A failed save used to live only in memory and was lost if the app closed.
+test('no signal: a score is kept on the phone and synced when back', async ({ page, context }) => {
+  const backend = await mockBackend(page);
+  await page.goto(`/round/${R_LIVE}`);
+  await expect(page.getByText('Hole 13').first()).toBeVisible({ timeout: 15_000 });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Increase score' }).first().click();
+  await expect(page.getByText(/Scores are saved on this phone/)).toBeVisible({ timeout: 10_000 });
+  expect(backend.writes.some(w => w.table === 'scores')).toBe(false);
+  const queued = await page.evaluate(() => new Promise<number>((resolve) => {
+    const req = indexedDB.open('match-golf-offline');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('pendingScores', 'readonly');
+      const all = tx.objectStore('pendingScores').getAll();
+      all.onsuccess = () => resolve(all.result.length);
+      all.onerror = () => resolve(-1);
+    };
+    req.onerror = () => resolve(-1);
+  }));
+  expect(queued).toBeGreaterThan(0);
+  await context.setOffline(false);
+  await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 15_000 }).toBe(true);
+});
+
+// App Store review: "Can't get past the login splash screen". With the backend paused,
+// sign-in failed silently (no toasts were mounted) and the app looked stuck.
+test('login: server down shows why, instead of sitting there', async ({ page }) => {
+  await mockBackend(page, { signedIn: false, auth: 'down' });
+  await page.goto('/auth');
+  await page.getByRole('button', { name: /sign in/i }).first().click();
+  await page.getByLabel(/email/i).fill('sam@example.com');
+  await page.getByLabel(/password/i).first().fill('Password123');
+  await page.locator('form').getByRole('button', { name: /^sign in/i }).click();
+  await expect(page.getByTestId('auth-form-error')).toHaveText(/Can't reach MATCH right now/, { timeout: 20_000 });
+  await expect(page.locator('form').getByRole('button', { name: /^sign in/i })).toBeEnabled();
+});
+
+// An expired session needs the server to refresh. If it never answers, the app used to
+// stay on its loading screen; now it carries on with the session saved on the phone.
+test('launch: a hung session refresh still gets you in', async ({ page }) => {
+  await mockBackend(page, { auth: 'hang' });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'New round' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('launch: the splash always clears', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await expect(page.locator('[data-splash]')).toHaveCount(0, { timeout: 6_000 });
+});
+
 test('settle up: the team match is paid out', async ({ page }) => {
   await mockBackend(page);
   await page.goto(`/round/${R_DONE}/complete`);
-  // $20 a man on the match plus Sixes: Sam is up $28.
-  await expect(page.getByText('+$28').first()).toBeVisible({ timeout: 15_000 });
+  // $20 a man on the match plus net Sixes: Sam is up $22, the same as the live tracker
+  // shows on 18. (It said $28 while settle-up scored the net Sixes game gross.)
+  await expect(page.getByText('+$22').first()).toBeVisible({ timeout: 15_000 });
 });

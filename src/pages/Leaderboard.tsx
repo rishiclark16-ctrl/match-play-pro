@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { isSoloRound } from '@/lib/soloRound';
 import { ArrowLeft, RefreshCw, Target, Sparkles } from 'lucide-react';
 import { useRounds } from '@/hooks/useRounds';
+import { ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useSupabaseRound } from '@/hooks/useSupabaseRound';
 import { PlayerWithScores } from '@/types/golf';
 import {
@@ -31,7 +32,10 @@ export default function Leaderboard() {
     players: supabasePlayers,
     scores: supabaseScores,
     isOnline,
-    loading: supabaseLoading
+    loading: supabaseLoading,
+    notFound: roundNotFound,
+    error: roundLoadError,
+    refetch: refetchRound,
   } = useSupabaseRound(id || null);
 
   const { getRoundById, getPlayersWithScores } = useRounds();
@@ -225,6 +229,10 @@ export default function Leaderboard() {
 
     return { birdiesOrBetter, pars, bogeys, doubles, total: allScores.length };
   }, [playersWithScores, round?.holeInfo]);
+
+  if (!round && roundLoadError && !roundNotFound) {
+    return <ScorecardNotFound onGoHome={() => navigate('/')} onRetry={refetchRound} />;
+  }
 
   if (!round) {
     return (

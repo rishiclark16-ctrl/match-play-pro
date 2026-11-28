@@ -77,6 +77,9 @@ export interface BackendOptions {
   match?: Record<string, unknown>;
   /** Replaces the live and finished rounds' games. */
   games?: unknown[];
+  /** 'down': auth requests fail with 503 (backend paused). 'hang': they never answer,
+   *  and the saved session is expired so launch has to refresh it. */
+  auth?: 'down' | 'hang';
 }
 
 export interface Backend {
@@ -116,7 +119,8 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
     { id: 'u-mike', full_name: 'Michael Brooks', handicap: 9.0, avatar_url: null, friend_code: 'MIKE4', home_course_name: null },
   ];
   const user = { id: UID, email: profile.email, app_metadata: {}, user_metadata: { full_name: profile.full_name }, aud: 'authenticated', role: 'authenticated', created_at: '2026-01-01T00:00:00Z' };
-  const session = { access_token: 'x', refresh_token: 'y', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: 'bearer', user };
+  const expiresAt = opts.auth === 'hang' ? Math.floor(Date.now() / 1000) - 3600 : Math.floor(Date.now() / 1000) + 3600;
+  const session = { access_token: 'x', refresh_token: 'y', expires_at: expiresAt, expires_in: 3600, token_type: 'bearer', user };
   const tables: Record<string, Record<string, unknown>[]> = {
     rounds: (() => {
       const g = opts.games ?? (opts.match ? games.map(x => (x.type === 'match' ? { ...x, ...opts.match } : x)) : games);
@@ -143,6 +147,8 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
     const method = req.method();
     const one = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     if (u.includes('/auth/v1/')) {
+      if (opts.auth === 'hang') return; // never answered: the app must not wait forever
+      if (opts.auth === 'down') return r.fulfill({ status: 503, json: { message: 'Service Unavailable' } });
       if (opts.signedIn === false) return r.fulfill({ status: 401, json: { error: 'not signed in' } });
       return r.fulfill({ json: u.includes('/user') ? user : session });
     }

@@ -14,6 +14,9 @@ interface UseNassauAutoPressArgs {
   roundScores: Score[];
   playersWithScores: PlayerWithScores[];
   onAddPress: (press: Press) => void;
+  /** Only one phone should run the check (the round creator's), or every phone in the
+   *  group adds the press, toasts and pushes. */
+  enabled?: boolean;
 }
 
 /**
@@ -29,9 +32,10 @@ export function useNassauAutoPress({
   roundScores,
   playersWithScores,
   onAddPress,
+  enabled = true,
 }: UseNassauAutoPressArgs): void {
   useEffect(() => {
-    if (!round) return;
+    if (!round || !enabled) return;
 
     const nassauGame = round.games?.find(g => g.type === 'nassau');
     if (!nassauGame || !nassauGame.autoPress) return;
@@ -83,5 +87,5 @@ export function useNassauAutoPress({
         type: 'pressTriggered',
       });
     }
-  }, [round, roundScores, playersWithScores, onAddPress]);
+  }, [round, roundScores, playersWithScores, onAddPress, enabled]);
 }

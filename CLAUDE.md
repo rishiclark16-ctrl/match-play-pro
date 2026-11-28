@@ -94,6 +94,13 @@ supabase/
 /friends                Friend management
 /groups                 Golf groups
 /stats                  Player stats
+/rounds                 All rounds
+/social                 Feed, upcoming, friends (/friends redirects here)
+/round/:id/dashboard    Finished round scorecard (from results)
+/watch/:roundId         Watch party
+/profile/:id            Public profile
+/onboarding             First-run setup
+/my-formats/*, /groups/:gid/house-game/*   AI Game Builder (house games, saved formats)
 /privacy-policy, /terms-of-service, /support  (public)
 ```
 All routes except `/auth` and legal pages require auth via `<AuthGuard>`.
@@ -125,7 +132,7 @@ All game logic lives in `src/lib/games/` as pure functions with extensive tests:
 - Golf terms: "birdie" = par-1, "bogey" = par+1, "eagle" = par-2
 - Phonetic variations: "tree"=3, "ate"=8, "fore"=4, "won"=1, "to"=2
 - Returns confidence (high/medium/low) → `VoiceConfirmationModal`
-- Uses native Web Speech API (no API key needed)
+- Audio goes through the `speech-to-text` edge function (Deepgram, OpenAI fallback) via `lib/speechProvider.ts`, so voice scoring needs a connection. (Older notes said Web Speech API and a phonetic table: both out of date; `lib/phoneticMatch.ts` is not wired in.)
 
 ### Real-time Sync
 - `useSupabaseRound` hook subscribes to Postgres changes on `scores`, `players`, `rounds`
@@ -256,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 22 files in `supabase/migrations/`
+- **Migrations:** 44 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1487 pass, 0 fail** (1484 across 69 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1484 tests)
+**1497 pass, 0 fail** (1494 across 71 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1494 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -480,7 +487,7 @@ Phase P3.2 (money calculation defects, Notion "09.2 Money Calculation Defects") 
 - **M9** New `isPenaltyPropBet()` in `types/betting.ts`; snake debits the recorded player in `settlement.ts` and `moneyTracker.ts`. `PropBetSheet` says "Who 3-putted?" / "X pays $N each".
 - **M10** `format_nines` added to `parse-house-game` VALID_IDS + prompt. `parserParity.test.ts` fails if any catalogue primitive is missing from either list. **Edge function must be redeployed for this to take effect.**
 - **M11** `useOfflineSync` upserts on `player_id,hole_number`; no false "synced" toast; failures → `logger.error` (Sentry).
-- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **157** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157)). Lower `TS_BASELINE` as errors are fixed; never raise it.
+- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **153** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153)). Lower `TS_BASELINE` as errors are fixed; never raise it.
 - New regression tests call the calculators the way the app does (`moneyTracker.callsites.test.ts`) plus randomised zero-sum invariants for Wolf and Skins.
 
 Phase P3.3 (design system v5 "Fairway Day") — 2026-11-21/22, **complete**:
@@ -614,9 +621,53 @@ Phase P3.11 (held-out evals, two money fixes, QA debt to zero) — 2026-11-26/27
 - **Result:** Opus 108/108 on the final prompt (17 carry/Stableford cases × 5 runs all pass; full × 3 before the last fix: 107/108). **`plan-round` v6 deployed** 2026-11-27 (boot verified; the eval endpoint runs the identical shared files). `plan-round-eval` is v4.
 - **QA debt: everything fixed except the deliberate zoom setting** (75 = `meta-viewport` × 25 screens × 3 devices). The paywall sheet's headline is now its `SheetTitle`/`SheetDescription` (screen readers had no name); legal links on Auth and the paywall have 44pt hit areas without changing the line (`inline-block min-w-11 py-[13/15px] -my-…`); "Go Home" on Watch is 44pt; the onboarding name field is `min-h-11`; Public Profile's "Handicap" label has full contrast; the `AppLayout` `<main>` and `PullToRefresh` scroll regions are focusable (`tabIndex=0`, inset focus ring). The QA tap-target audit now follows WCAG 2.5.8's exemption for links inside running text (legal pages).
 - Offline parser 88/88 (`LOCAL_BASELINE = 88`). Tests: **1484 unit + 3 page**, typecheck 157, lint 0 errors, QA journeys 20/20, screens 75/75.
-- **Repo vs prod:** v6 is built from this branch; merge it to `main` so a redeploy from `main` can't roll production back to v5.
+- **Merged to `main`** in PR #9 (`6f75297`), so the repo matches deployed v6. The merge includes app changes (engine fix, QA fixes), so it starts a TestFlight build.
 
-Phase P3.12 (App Store screenshots by CI) — 2026-11-27:
+Phase P3.12 (team review) — 2026-11-27:
+- **Five read-only reviewers** (pages/workflows, games/money, data/backend, AI + voice, code health). The headline findings were checked against the code. Full write-up: artifact "MATCH Golf App Review" (https://claude.ai/artifact/3eamW6opc93uUvPpeTGip3).
+- **Fixed during the review:** free users couldn't start a round after a paid Stableford was flagged. `normalizeGame` turns it into a custom game, so "Start without Custom game" sent `dropGames: ['custom']` while `buildDraft` filtered on the type as said. New `playedAsType()` in `roundPlan/games.ts`; `buildDraft` drops by type as said or as played. Test in `roundPlan.test.ts`.
+- **Open, security (verified):**
+  - ~~`sync-subscription` trusts the client's `isPro`~~ fixed in P3.13.
+  - ~~`send-push` takes any `profileIds`~~ fixed in P3.13.
+  - ~~"Editors can…" score policies~~ fixed in P3.13.
+- **Open, money (verified):**
+  - ~~Settle-up without `strokesPerHole`; strokes map only for skins/Nassau; net decided four ways; Wolf never pays; Nassau 3+ pays $0; duplicate auto-presses~~ fixed in P3.13 (Wolf hidden, not fixed).
+  - Ghost money is booked to the host on the group tab.
+  - House games: back-nine skins pays $0; par-5 double and last-hole double are partly ignored.
+- **Open, reliability (verified):**
+  - ~~No `<Toaster />`; offline queue unused; no refetch on resume; channel-name reuse; "Round not found" on a network error~~ fixed in P3.13.
+  - "Finish round" by a non-creator silently does nothing.
+  - plan-round failures aren't logged client-side.
+- **Open, simplify:**
+  - Four money paths: the live tracker, the preview, settle-up and `RoundDashboard`. Replace them with one `computeRoundMoney()` plus golden tests.
+  - Two AI rule builders: fold `parse-house-game` into plan-round.
+  - 49 unreachable files and ~25 unused packages; 3 money formatters; 946 hardcoded hex colours (tokens lack `<alpha-value>`).
+  - Auth, profile and subscription are fetched per component (45 / 10 / 13 copies).
+  - Stats hit the 1,000-row cutoff.
+  - ~1.1 MB of JS is parsed at launch (Sentry replay and PostHog are eager) and 21 MB of sign-in videos ship in the app.
+- **CLAUDE.md corrections:** routes list, migration count (41), voice pipeline, 15 lint warnings (14 `react-refresh` + 1 deps). The "untracked directories" open item is mostly gone: `out/`, `content/`, `public/audio`, `public/screens` no longer exist, while `brand/` and `previews/` are tracked.
+- Test baseline: **1485 unit + 3 page**, typecheck 157.
+
+Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchplay-golf-app-2hb6ib`:
+- **Toaster mounted** (`App.tsx`, `ui/sonner.tsx` light, top-centre). QA journey checks a toast shows.
+- **Security (all applied/deployed to prod):**
+  - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **The secret is not set yet**: until it is, Pro after purchase relies on the webhook (seconds).
+  - `send-push` v15: recipients filtered by new service-role function `push_allowed_recipients(sender, targets, round_id)` (migration `20261127000000`): friends or pending requests, co-players, group mates, or friends of a round's players for the watch-party push; blocked excluded. Max 200 recipients, title 120, body 400, data 2 KB.
+  - Migration `20261127000100_scores_scorekeepers_only`: dropped the "Editors can …" score policies; scorekeepers can insert/update/delete. Matches the app (`Scorecard.tsx` `canEditScores`).
+- **Money:**
+  - `lib/buildPlayersWithScores.ts` is shared by the live scorecard (`usePlayersWithScores`) and settle-up (`useRoundCompletePlayers`), so settle-up has per-hole strokes. `useGameResults` always builds the strokes map. Proof: the QA team-match round now settles +$22 (= live tracker), not +$28 (net Sixes scored gross).
+  - **One net rule** `games/net.ts` `gameIsNet(game)` = `game.useNet === true`. Settle-up singles/fourball match follow it (no device setting, no net default). Manual setup stores `useNet: true` on every game, like the voice builder.
+  - **Nassau with 3+ players** → custom game, everyone plays everyone (`multiNassauSpec`: front/back/total, one bet on 9 holes), by voice (`normalizeGame`, with an assumption; presses off) and by hand (`buildGamesFromToggles`, NassauSection says so).
+  - **Wolf hidden** (`games/availability.ts` `WOLF_AVAILABLE = false`): manual setup hides it, the voice builder leaves it out with a note. Re-enable once the scorecard records the wolf's picks.
+  - Presses: unique index `(round_id, start_hole, initiated_by) NULLS NOT DISTINCT` (migration `20261127000200`, prod had no duplicates); only the creator's phone runs auto-press; a 23505 insert counts as done.
+- **Sync:** `useOnResume` (native resume, visible tab, online) refetches the round; `lib/realtime.ts` `uniqueChannelName` on every round-scoped channel; failed/offline score saves are queued in IndexedDB (`SCORE_QUEUED_EVENT` updates the banner count), pending scores override server ones on load, the queue replays only the latest per hole; the last loaded round is cached and shown when there's no signal; a lost signal shows "Couldn't load this round" + Try again (Scorecard, Leaderboard), not "Round not found".
+- **Login (App Store review "Can't get past the login splash screen", Sep 16):** no sign-ups May → 23 Sep, consistent with the free-plan backend being paused, and sign-in failures were invisible (no toasts). Now: form-level error text (`lib/authErrors.ts`, "Can't reach MATCH right now…"); 15 s timeout on `/auth/v1/` requests (custom fetch in `integrations/supabase/client.ts`); launch carries on after 6 s with the session saved on the phone; the splash timer no longer restarts on re-render. **Upgrading Supabase to Pro is the real fix for pauses.**
+- Bug found by the toasts: results auto-shared (and toasted) again on every round refresh. Guarded once per round.
+- QA: journeys for offline save + sync, server-down sign-in (fails on the old code), hung refresh, splash; screen audits wait for animations. Full QA 105/105.
+- Tests **1494 unit + 3 page**, typecheck **153** (baseline lowered), lint 0 errors (15 warnings).
+- **Version 3.2** (`MARKETING_VERSION`): 3.1 was submitted to App Review from `main` 33fdb5c (App Store session) without this work, so it ships in 3.2. Don't start a review submission while 3.1 is in review (Apple allows one open submission per app); the App Store session runs `testflight.yml` with `submit_for_review`.
+
+Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 2026-11-27:
 - 3.1 screenshots (6 × iPhone 6.9" 1320×2868, 6 × iPad 13" 2064×2752) live in `ios/App/fastlane/screenshots/en-US/`. Product-page creatives (header 3840×1646, search 3840×2560, universal 5244×2950) are in `docs/appstore/product-page-images/`; they are not uploadable via the API yet, so add them in App Store Connect by hand.
 - New lane `ci_screenshots` (deliver: screenshots only, `overwrite_screenshots`, no binary/metadata, never submits).
 - **Custom Product Pages**: `appstore/product-pages.json` (4 pages: Say it and play, Betting games, Voice scoring, Settle up; promo text + screenshot order) synced by `scripts/appstore/product-pages.mjs` (`status` / `check` / `sync [--dry-run] [--submit]`) on a dependency-free API client `scripts/appstore/asc.mjs` (ES256 JWT, paging, retries, screenshot upload). Matched by name; live/in-review pages get a new draft version; never deletes. Guide: `appstore/README.md`.

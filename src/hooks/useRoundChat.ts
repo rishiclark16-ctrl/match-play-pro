@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { uniqueChannelName } from '@/lib/realtime';
 
 export interface RoundMessage {
   id: string;
@@ -69,7 +70,7 @@ export function useRoundChat(roundId: string | null) {
     fetchMessages();
 
     const channel = supabase
-      .channel(`round_messages:${roundId}`)
+      .channel(uniqueChannelName(`round_messages:${roundId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'round_messages', filter: `round_id=eq.${roundId}` },

@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { PropBet } from '@/types/betting';
 import { captureException } from '@/lib/sentry';
 import { toast } from 'sonner';
+import { uniqueChannelName } from '@/lib/realtime';
 
 export interface PropBetOperationResult {
   success: boolean;
@@ -61,7 +62,7 @@ export function usePropBets(roundId: string | undefined) {
     if (!roundId) return;
 
     const channel = supabase
-      .channel(`prop_bets_${roundId}`)
+      .channel(uniqueChannelName(`prop_bets_${roundId}`))
       .on(
         'postgres_changes',
         {
