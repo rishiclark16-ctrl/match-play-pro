@@ -621,7 +621,7 @@ Phase P3.12 (App Store screenshots by CI) — 2026-11-27:
 - New lane `ci_screenshots` (deliver: screenshots only, `overwrite_screenshots`, no binary/metadata, never submits).
 - **Custom Product Pages**: `appstore/product-pages.json` (4 pages: Say it and play, Betting games, Voice scoring, Settle up; promo text + screenshot order) synced by `scripts/appstore/product-pages.mjs` (`status` / `check` / `sync [--dry-run] [--submit]`) on a dependency-free API client `scripts/appstore/asc.mjs` (ES256 JWT, paging, retries, screenshot upload). Matched by name; live/in-review pages get a new draft version; never deletes. Guide: `appstore/README.md`.
 - Workflow `.github/workflows/appstore.yml` (replaces `appstore-screenshots.yml`): on merge to `main` touching screenshots or the config it uploads screenshots then syncs pages (as drafts); PRs run a dry-run check; manual dispatch `task` = status | product-pages | screenshots, `submit_pages`, `app_version`. Pushes from Claude's branch don't trigger Actions, so it only runs from `main`.
-- Not yet run against the live API (needs merge). Product Page Optimization and In-App Events are also in the API; not built.
+- `ios/App/fastlane/.gitignore` ignored `screenshots/**/*.png`, so the first merge (PR #10) shipped no images; now un-ignored for `en-US`. Product Page Optimization and In-App Events are also in the API; not built.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
