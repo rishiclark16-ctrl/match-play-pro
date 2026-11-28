@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface SplashScreenProps {
@@ -7,21 +7,20 @@ interface SplashScreenProps {
 
 export function SplashScreen({ onComplete }: SplashScreenProps) {
     const [show, setShow] = useState(true);
+    // The parent passes a new onComplete on every render. With it in the effect's deps
+    // the timers restarted on each re-render, so a busy launch (auth, connection
+    // status, navigation) could keep the splash up indefinitely. Run once, call latest.
+    const done = useRef(onComplete);
+    done.current = onComplete;
 
     useEffect(() => {
-        const timer = setTimeout(() => {
-            setShow(false);
-        }, 2200);
-
-        const completeTimer = setTimeout(() => {
-            onComplete();
-        }, 3000);
-
+        const timer = setTimeout(() => setShow(false), 2200);
+        const completeTimer = setTimeout(() => done.current(), 3000);
         return () => {
             clearTimeout(timer);
             clearTimeout(completeTimer);
         };
-    }, [onComplete]);
+    }, []);
 
     return (
         <AnimatePresence>

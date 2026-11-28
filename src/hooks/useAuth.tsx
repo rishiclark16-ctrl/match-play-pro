@@ -7,6 +7,10 @@ import { SignInWithApple, SignInWithAppleOptions, SignInWithAppleResponse } from
 import { initializePurchases } from '@/services/purchases';
 import { identifyUser, resetUser, capture } from '@/lib/posthog';
 import { authRateLimiter, formatResetTime } from '@/lib/rateLimiter';
+import { storedSessionUser } from '@/lib/authErrors';
+
+/** How long launch waits for the server before using the session saved on the phone. */
+const AUTH_START_TIMEOUT_MS = 6000;
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -37,14 +41,37 @@ export function useAuth() {
       }
     );
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    // THEN check for existing session. Refreshing an expired session needs the server;
+    // with no signal (or the backend down) that could hang, and the app sat on its
+    // loading screen forever. After a few seconds, carry on with the session saved on
+    // the phone (or signed out); onAuthStateChange still updates when the server answers.
+    let settled = false;
+    const fallback = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      setUser(prev => prev ?? storedSessionUser<User>());
       setLoading(false);
-    });
+    }, AUTH_START_TIMEOUT_MS);
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        settled = true;
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('[auth] getSession failed', err);
+        if (settled) return;
+        settled = true;
+        setUser(prev => prev ?? storedSessionUser<User>());
+        setLoading(false);
+      })
+      .finally(() => clearTimeout(fallback));
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(fallback);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, fullName?: string) => {

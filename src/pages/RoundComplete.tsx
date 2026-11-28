@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { Loader2 } from 'lucide-react';
@@ -97,10 +97,14 @@ export default function RoundComplete() {
     }
   }, [round, completeRound, isLocalData]);
 
-  // Auto-share with friends who were in the round
+  // Auto-share with friends who were in the round. Once per round: the effect re-runs
+  // whenever `round` is refreshed, and before this guard it shared (and toasted) again
+  // each time because `sharedWithFriends` is only set after the await.
+  const autoSharedFor = useRef<string | null>(null);
   useEffect(() => {
     const autoShare = async () => {
-      if (!round || sharedWithFriends) return;
+      if (!round || sharedWithFriends || autoSharedFor.current === round.id) return;
+      autoSharedFor.current = round.id;
 
       const { data: dbPlayers } = await supabase
         .from('players')

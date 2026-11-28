@@ -8,7 +8,19 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
+// Auth calls (sign in, refresh) give up after 15 s instead of hanging the login
+// screen when the server can't be reached. Other requests are left alone.
+const AUTH_TIMEOUT_MS = 15_000;
+const fetchWithAuthTimeout: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (!url.includes('/auth/v1/') || init?.signal || typeof AbortController === 'undefined') return fetch(input, init);
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), AUTH_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(t));
+};
+
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: { fetch: fetchWithAuthTimeout },
   auth: {
     storage: localStorage,
     persistSession: true,

@@ -192,6 +192,33 @@ test('no signal: a score is kept on the phone and synced when back', async ({ pa
   await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 15_000 }).toBe(true);
 });
 
+// App Store review: "Can't get past the login splash screen". With the backend paused,
+// sign-in failed silently (no toasts were mounted) and the app looked stuck.
+test('login: server down shows why, instead of sitting there', async ({ page }) => {
+  await mockBackend(page, { signedIn: false, auth: 'down' });
+  await page.goto('/auth');
+  await page.getByRole('button', { name: /sign in/i }).first().click();
+  await page.getByLabel(/email/i).fill('sam@example.com');
+  await page.getByLabel(/password/i).first().fill('Password123');
+  await page.locator('form').getByRole('button', { name: /^sign in/i }).click();
+  await expect(page.getByTestId('auth-form-error')).toHaveText(/Can't reach MATCH right now/, { timeout: 20_000 });
+  await expect(page.locator('form').getByRole('button', { name: /^sign in/i })).toBeEnabled();
+});
+
+// An expired session needs the server to refresh. If it never answers, the app used to
+// stay on its loading screen; now it carries on with the session saved on the phone.
+test('launch: a hung session refresh still gets you in', async ({ page }) => {
+  await mockBackend(page, { auth: 'hang' });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'New round' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('launch: the splash always clears', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await expect(page.locator('[data-splash]')).toHaveCount(0, { timeout: 6_000 });
+});
+
 test('settle up: the team match is paid out', async ({ page }) => {
   await mockBackend(page);
   await page.goto(`/round/${R_DONE}/complete`);
