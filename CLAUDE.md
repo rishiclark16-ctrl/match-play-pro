@@ -665,8 +665,9 @@ Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchpl
 - Bug found by the toasts: results auto-shared (and toasted) again on every round refresh. Guarded once per round.
 - QA: journeys for offline save + sync, server-down sign-in (fails on the old code), hung refresh, splash; screen audits wait for animations. Full QA 105/105.
 - Tests **1494 unit + 3 page**, typecheck **153** (baseline lowered), lint 0 errors (15 warnings).
+- **Version 3.2** (`MARKETING_VERSION`): 3.1 was submitted to App Review from `main` 33fdb5c (App Store session) without this work, so it ships in 3.2. Don't start a review submission while 3.1 is in review (Apple allows one open submission per app); the App Store session runs `testflight.yml` with `submit_for_review`.
 
-Phase P3.12 (App Store screenshots by CI) — 2026-11-27:
+Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 2026-11-27:
 - 3.1 screenshots (6 × iPhone 6.9" 1320×2868, 6 × iPad 13" 2064×2752) live in `ios/App/fastlane/screenshots/en-US/`. Product-page creatives (header 3840×1646, search 3840×2560, universal 5244×2950) are in `docs/appstore/product-page-images/`; they are not uploadable via the API yet, so add them in App Store Connect by hand.
 - New lane `ci_screenshots` (deliver: screenshots only, `overwrite_screenshots`, no binary/metadata, never submits).
 - **Custom Product Pages**: `appstore/product-pages.json` (4 pages: Say it and play, Betting games, Voice scoring, Settle up; promo text + screenshot order) synced by `scripts/appstore/product-pages.mjs` (`status` / `check` / `sync [--dry-run] [--submit]`) on a dependency-free API client `scripts/appstore/asc.mjs` (ES256 JWT, paging, retries, screenshot upload). Matched by name; live/in-review pages get a new draft version; never deletes. Guide: `appstore/README.md`.
