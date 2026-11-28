@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -83,7 +83,8 @@ jobs:
     needs: [screenshots]
     if: >-
       always() && needs.screenshots.result != 'failure' &&
-      github.event_name != 'pull_request' && inputs.task != 'screenshots'
+      github.event_name != 'pull_request' && inputs.task != 'screenshots' &&
+      inputs.task != 'certificates' && inputs.task != 'revoke-ci-certificates'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -99,3 +100,12 @@ jobs:
           else
             node scripts/appstore/product-pages.mjs sync
           fi
+
+  certificates:
+    if: inputs.task == 'certificates' || inputs.task == 'revoke-ci-certificates'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/appstore/certs.mjs ${{ inputs.task == 'revoke-ci-certificates' && 'revoke-ci' || 'list' }}
