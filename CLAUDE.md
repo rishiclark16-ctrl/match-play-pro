@@ -648,7 +648,7 @@ Phase P3.12 (team review) — 2026-11-27:
 - **CLAUDE.md corrections:** routes list, migration count (41), voice pipeline, 15 lint warnings (14 `react-refresh` + 1 deps). The "untracked directories" open item is mostly gone: `out/`, `content/`, `public/audio`, `public/screens` no longer exist, while `brand/` and `previews/` are tracked.
 - Test baseline: **1485 unit + 3 page**, typecheck 157.
 
-Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchplay-golf-app-2hb6ib`:
+Phase P3.13 (the "this week" list + login) — 2026-11-27/28, **merged to `main` in PR #14 (`32cef6b`)**, shipping as 3.2:
 - **Toaster mounted** (`App.tsx`, `ui/sonner.tsx` light, top-centre). QA journey checks a toast shows.
 - **Security (all applied/deployed to prod):**
   - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **The secret is not set yet**: until it is, Pro after purchase relies on the webhook (seconds).
