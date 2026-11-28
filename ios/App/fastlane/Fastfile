@@ -314,12 +314,16 @@ platform :ios do
         skip_screenshots: true,
         skip_metadata: false,
         release_notes: { "default" => release_notes, "en-US" => release_notes },
-        submit_for_review: true,
-        automatic_release: ENV["AUTOMATIC_RELEASE"].to_s.downcase != "false",
+        # Only sets "What's New" here. The submission itself is made by
+        # scripts/appstore/product-pages.mjs so the app version and every draft
+        # Custom Product Page go to App Review together (Apple allows one open
+        # submission per app). Export compliance comes from Info.plist.
+        submit_for_review: false,
         force: true, # no HTML preview / confirmation prompt on CI
-        run_precheck_before_submit: false,
-        submission_information: { export_compliance_uses_encryption: false }
+        run_precheck_before_submit: false
       )
+      ENV["APP_BUILD_NUMBER"] = next_build.to_s
+      sh("node", File.expand_path("../../../scripts/appstore/product-pages.mjs", __dir__), "submit", "--with-app")
       UI.success("MATCH Golf #{version} (#{next_build}) submitted for App Store review")
     end
   end
@@ -351,6 +355,57 @@ platform :ios do
 
   error do |lane, exception|
     puts "❌ Error in lane #{lane}: #{exception.message}"
+  end
+
+  # ==========================================
+  # SCREENSHOTS - upload App Store screenshots only (no binary, no text)
+  # ==========================================
+  # Uploads fastlane/screenshots/<locale>/*.png to the version that is open for
+  # editing ("Prepare for Submission"), replacing the screenshots there.
+  # Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (or ASC_KEY_P8_BASE64), optional APP_VERSION.
+  desc "Upload App Store screenshots (CI)"
+  lane :ci_screenshots do
+    key_p8 = ENV["ASC_KEY_P8"].to_s.strip
+    key_p8 = Base64.decode64(ENV.fetch("ASC_KEY_P8_BASE64")) if key_p8.empty?
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: key_p8,
+      is_key_content_base64: false,
+      in_house: false
+    )
+    options = {
+      api_key: api_key,
+      app_identifier: APP_IDENTIFIER,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_app_version_update: true,
+      skip_screenshots: false,
+      overwrite_screenshots: true,
+      screenshots_path: "./fastlane/screenshots",
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true
+    }
+    version = ENV["APP_VERSION"].to_s.strip
+    options[:app_version] = version unless version.empty?
+
+    # Screenshots are kept under en-US, but the listing may use another
+    # locale (Apple refuses to add a localization whose name is taken).
+    # Upload them to the locales the editable version already has.
+    app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+    edit = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    UI.user_error!("No App Store version is open for editing (Prepare for Submission).") unless edit
+    locales = edit.get_app_store_version_localizations.map(&:locale)
+    UI.message("Editable version #{edit.version_string}; listing locales: #{locales.join(', ')}")
+    staged = File.join(Dir.tmpdir, "match-screenshots")
+    FileUtils.rm_rf(staged)
+    locales.each do |locale|
+      FileUtils.mkdir_p(File.join(staged, locale))
+      FileUtils.cp(Dir[File.expand_path("screenshots/en-US/*.png", __dir__)], File.join(staged, locale))
+    end
+    options[:screenshots_path] = staged
+    upload_to_app_store(**options)
   end
 
 end

@@ -6,3 +6,6 @@ test_output/
 build/
 *.ipa
 *.dSYM.zip
+
+# App Store screenshots are committed (uploaded by .github/workflows/appstore.yml)
+!screenshots/en-US/*.png
