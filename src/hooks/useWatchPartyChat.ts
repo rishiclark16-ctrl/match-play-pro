@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { uniqueChannelName } from '@/lib/realtime';
 
 export interface WatchPartyMessage {
   id: string;
@@ -57,7 +58,7 @@ export function useWatchPartyChat(roundId: string | null) {
     fetchMessages();
 
     const channel = supabase
-      .channel(`watch_party_chat:${roundId}`)
+      .channel(uniqueChannelName(`watch_party_chat:${roundId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'watch_party_messages', filter: `round_id=eq.${roundId}` },

@@ -85,6 +85,9 @@ async function getDB(): Promise<IDBPDatabase<OfflineDBSchema>> {
   return dbInstance;
 }
 
+/** Fired on window when a score is queued on the phone (useOfflineSync updates its count). */
+export const SCORE_QUEUED_EVENT = 'match:score-queued';
+
 /**
  * Queue a score for offline sync
  */

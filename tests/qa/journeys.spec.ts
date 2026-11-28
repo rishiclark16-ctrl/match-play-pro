@@ -168,9 +168,34 @@ test('scorecard: entering a score saves it', async ({ page }) => {
   await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 10_000 }).toBe(true);
 });
 
+// A failed save used to live only in memory and was lost if the app closed.
+test('no signal: a score is kept on the phone and synced when back', async ({ page, context }) => {
+  const backend = await mockBackend(page);
+  await page.goto(`/round/${R_LIVE}`);
+  await expect(page.getByText('Hole 13').first()).toBeVisible({ timeout: 15_000 });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Increase score' }).first().click();
+  await expect(page.getByText(/Scores are saved on this phone/)).toBeVisible({ timeout: 10_000 });
+  expect(backend.writes.some(w => w.table === 'scores')).toBe(false);
+  const queued = await page.evaluate(() => new Promise<number>((resolve) => {
+    const req = indexedDB.open('match-golf-offline');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('pendingScores', 'readonly');
+      const all = tx.objectStore('pendingScores').getAll();
+      all.onsuccess = () => resolve(all.result.length);
+      all.onerror = () => resolve(-1);
+    };
+    req.onerror = () => resolve(-1);
+  }));
+  expect(queued).toBeGreaterThan(0);
+  await context.setOffline(false);
+  await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 15_000 }).toBe(true);
+});
+
 test('settle up: the team match is paid out', async ({ page }) => {
   await mockBackend(page);
   await page.goto(`/round/${R_DONE}/complete`);
-  // $20 a man on the match plus Sixes: Sam is up $28.
-  await expect(page.getByText('+$28').first()).toBeVisible({ timeout: 15_000 });
+  // $20 a man on the match plus net Sixes: Sam is up $22, the same as the live tracker
+  // shows on 18. (It said $28 while settle-up scored the net Sixes game gross.)
+  await expect(page.getByText('+$22').first()).toBeVisible({ timeout: 15_000 });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { uniqueChannelName } from '@/lib/realtime';
 
 export interface RoundComment {
   id: string;
@@ -68,7 +69,7 @@ export function useRoundComments(roundId: string | null) {
     fetchComments();
 
     const channel = supabase
-      .channel(`round_comments:${roundId}`)
+      .channel(uniqueChannelName(`round_comments:${roundId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'round_comments', filter: `round_id=eq.${roundId}` },

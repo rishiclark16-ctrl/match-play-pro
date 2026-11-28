@@ -60,6 +60,12 @@ for (const screen of SCREENS) {
     await page.locator('[data-splash]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
     if (screen.ready) await screen.ready(page);
     await page.waitForTimeout(1200); // let entrance animations settle
+    // Toasts (e.g. "Shared with 3 friends" on results) fade in; axe measures contrast
+    // mid-fade. Wait for running animations and transitions to finish.
+    await page.waitForFunction(
+      () => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+      undefined, { timeout: 5_000 },
+    ).catch(() => {});
 
     // Never the error boundary, never a blank page.
     await expect(page.getByText(/something went wrong/i)).toHaveCount(0);

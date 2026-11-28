@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Round, Player, Score, Press, GameConfig } from '@/types/golf';
 import { Json } from '@/integrations/supabase/types';
@@ -16,10 +16,50 @@ import { withRetry, isSupabaseRetryable } from '@/lib/retry';
 import { captureException } from '@/lib/sentry';
 import { toast } from 'sonner';
 import { capture } from '@/lib/posthog';
+import { uniqueChannelName } from '@/lib/realtime';
+import { useOnResume } from '@/hooks/useOnResume';
+import { queueScore, getUnsyncedScores, cacheRound, getCachedRound, SCORE_QUEUED_EVENT } from '@/lib/offlineDb';
+
+interface CachedRound { round: Round; players: Player[]; scores: Score[]; presses: Press[] }
+
+/** Scores saved on this phone that haven't reached the server yet win over the server's. */
+async function withPendingScores(roundId: string, scores: Score[]): Promise<Score[]> {
+  let pending: Awaited<ReturnType<typeof getUnsyncedScores>> = [];
+  try { pending = (await getUnsyncedScores()).filter(p => p.roundId === roundId); } catch { return scores; }
+  if (pending.length === 0) return scores;
+  const latest = new Map<string, (typeof pending)[number]>();
+  for (const p of pending) {
+    const k = `${p.playerId}:${p.holeNumber}`;
+    const prev = latest.get(k);
+    if (!prev || p.timestamp > prev.timestamp) latest.set(k, p);
+  }
+  const out = scores.filter(s => !latest.has(`${s.playerId}:${s.holeNumber}`));
+  for (const p of latest.values()) {
+    out.push({ id: `pending-${p.id}`, roundId, playerId: p.playerId, holeNumber: p.holeNumber, strokes: p.strokes });
+  }
+  return out;
+}
 
 export interface AsyncOperationResult {
   success: boolean;
   error?: string;
+}
+
+let queuedToastShown = false;
+
+async function queueOnPhone(roundId: string, playerId: string, holeNumber: number, strokes: number) {
+  try {
+    await queueScore(roundId, playerId, holeNumber, strokes);
+    window.dispatchEvent(new Event(SCORE_QUEUED_EVENT));
+    if (!queuedToastShown) {
+      queuedToastShown = true;
+      toast('No signal. Scores are saved on this phone and will sync.');
+      setTimeout(() => { queuedToastShown = false; }, 60_000);
+    }
+  } catch (e) {
+    captureException(e instanceof Error ? e : new Error(String(e)), { context: 'queueScore', roundId });
+    toast.error("Couldn't save that score. Check your signal and enter it again.");
+  }
 }
 
 export function useSupabaseRound(roundId: string | null) {
@@ -31,84 +71,93 @@ export function useSupabaseRound(roundId: string | null) {
   const [error, setError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
 
-  // Fetch initial data
-  useEffect(() => {
+  const [notFound, setNotFound] = useState(false);
+  const hasData = useRef(false);
+
+  // Load the round. `silent` refetches (app resume, reconnect) keep what's on screen.
+  const load = useCallback(async (silent: boolean) => {
     if (!roundId) {
       setLoading(false);
       return;
     }
+    if (!silent) setLoading(true);
+    setError(null);
 
-    async function fetchRound() {
-      setLoading(true);
-      setError(null);
-      
-      try {
-        // Fetch round
-        const { data: roundData, error: roundError } = await supabase
-          .from('rounds')
-          .select('*')
-          .eq('id', roundId)
-          .maybeSingle();
+    try {
+      const { data: roundData, error: roundError } = await supabase
+        .from('rounds')
+        .select('*')
+        .eq('id', roundId)
+        .maybeSingle();
 
-        if (roundError) throw roundError;
-        if (!roundData) {
-          setError('Round not found');
-          setLoading(false);
-          return;
-        }
-
-        // Fetch players with profile avatar
-        const { data: playersData, error: playersError } = await supabase
-          .from('players')
-          .select('*, profiles:profile_id(avatar_url)')
-          .eq('round_id', roundId)
-          .order('order_index');
-
-        if (playersError) throw playersError;
-
-        // Fetch scores
-        const { data: scoresData, error: scoresError } = await supabase
-          .from('scores')
-          .select('*')
-          .eq('round_id', roundId);
-
-        if (scoresError) throw scoresError;
-
-        // Fetch presses
-        const { data: pressesData, error: pressesError } = await supabase
-          .from('presses')
-          .select('*')
-          .eq('round_id', roundId);
-
-        if (pressesError) throw pressesError;
-
-        // Transform to app types
-        const transformedRound = transformRound(roundData);
-        const transformedPresses = (pressesData || []).map(p => transformPress(p));
-        
-        setRound({ ...transformedRound, presses: transformedPresses });
-        setPlayers((playersData || []).map(p => transformPlayer(p)));
-        setScores((scoresData || []).map(s => transformScore(s)));
-        setPresses(transformedPresses);
-        setIsOnline(true);
-      } catch (err) {
-        // Fetch error handled
-        setError('Failed to load round');
-        setIsOnline(false);
-      } finally {
-        setLoading(false);
+      if (roundError) throw roundError;
+      if (!roundData) {
+        // A real "no such round" (deleted, or not shared with you), not a lost signal.
+        setNotFound(true);
+        setError('Round not found');
+        return;
       }
-    }
 
-    fetchRound();
+      const [playersRes, scoresRes, pressesRes] = await Promise.all([
+        supabase.from('players').select('*, profiles:profile_id(avatar_url)').eq('round_id', roundId).order('order_index'),
+        supabase.from('scores').select('*').eq('round_id', roundId),
+        supabase.from('presses').select('*').eq('round_id', roundId),
+      ]);
+      if (playersRes.error) throw playersRes.error;
+      if (scoresRes.error) throw scoresRes.error;
+      if (pressesRes.error) throw pressesRes.error;
+
+      const transformedPresses = (pressesRes.data || []).map(p => transformPress(p));
+      const nextRound = { ...transformRound(roundData), presses: transformedPresses };
+      const nextPlayers = (playersRes.data || []).map(p => transformPlayer(p));
+      const serverScores = (scoresRes.data || []).map(s => transformScore(s));
+      const nextScores = await withPendingScores(roundId, serverScores);
+
+      setNotFound(false);
+      setRound(nextRound);
+      setPlayers(nextPlayers);
+      setScores(nextScores);
+      setPresses(transformedPresses);
+      setIsOnline(true);
+      hasData.current = true;
+      cacheRound(roundId, { round: nextRound, players: nextPlayers, scores: serverScores, presses: transformedPresses } satisfies CachedRound)
+        .catch(() => { /* cache is best effort */ });
+    } catch (err) {
+      setIsOnline(false);
+      if (hasData.current) return; // keep the round on screen; resume/reconnect refetches
+      // No signal on first open: show the last copy saved on this phone, if any.
+      const cached = await getCachedRound(roundId).catch(() => null) as CachedRound | null;
+      if (cached?.round) {
+        setRound(cached.round);
+        setPlayers(cached.players);
+        setScores(await withPendingScores(roundId, cached.scores));
+        setPresses(cached.presses);
+        hasData.current = true;
+        return;
+      }
+      captureException(err instanceof Error ? err : new Error(String(err)), { context: 'loadRound', roundId });
+      setError('Failed to load round');
+    } finally {
+      setLoading(false);
+    }
   }, [roundId]);
+
+  useEffect(() => {
+    hasData.current = false;
+    setNotFound(false);
+    load(false);
+  }, [load]);
+
+  // Realtime misses what happened while the phone was locked or offline.
+  const refetch = useCallback(() => load(true), [load]);
+  useOnResume(refetch, !!roundId);
 
   // Subscribe to realtime updates
   useEffect(() => {
     if (!roundId) return;
 
     const channel = supabase
-      .channel(`round:${roundId}`)
+      .channel(uniqueChannelName(`round:${roundId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'scores', filter: `round_id=eq.${roundId}` },
@@ -206,6 +255,13 @@ export function useSupabaseRound(roundId: string | null) {
       return [...prev, newScore];
     });
 
+    // No signal at all: keep it on the phone and sync later, don't spin on retries.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      await queueOnPhone(roundId, playerId, holeNumber, strokes);
+      setIsOnline(false);
+      return;
+    }
+
     // Sync to Supabase with retry
     try {
       await withRetry(
@@ -234,7 +290,9 @@ export function useSupabaseRound(roundId: string | null) {
     } catch (err) {
       console.error('Error saving score after retries:', err);
       setIsOnline(false);
-      // Keep optimistic update - will sync when back online
+      // Keep the optimistic update and save it on the phone; it syncs when back online.
+      // (Before, a failed save lived only in memory and was lost if the app closed.)
+      await queueOnPhone(roundId, playerId, holeNumber, strokes);
     }
   }, [roundId]);
 
@@ -331,6 +389,8 @@ export function useSupabaseRound(roundId: string | null) {
     presses,
     loading,
     error,
+    notFound,
+    refetch,
     isOnline,
     saveScore,
     addPress,
