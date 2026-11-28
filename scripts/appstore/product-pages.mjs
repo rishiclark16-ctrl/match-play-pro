@@ -216,6 +216,10 @@ async function main() {
   }
   const asc = dryRun ? null : new Asc();
   const appId = dryRun ? null : await asc.appId(BUNDLE_ID);
+  if (!dryRun && cfg.locale === 'auto') {
+    cfg.locale = (await asc.get(`/v1/apps/${appId}`)).data.attributes.primaryLocale;
+    console.log(`Using the app's primary locale: ${cfg.locale}`);
+  }
   if (cmd === 'status') return status(asc, appId);
   if (cmd === 'sync') {
     await sync(asc, appId, cfg, { dryRun, doSubmit: flags.includes('--submit') });

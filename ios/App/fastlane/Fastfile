@@ -385,6 +385,22 @@ platform :ios do
     }
     version = ENV["APP_VERSION"].to_s.strip
     options[:app_version] = version unless version.empty?
+
+    # Screenshots are kept under en-US, but the listing may use another
+    # locale (Apple refuses to add a localization whose name is taken).
+    # Upload them to the locales the editable version already has.
+    app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+    edit = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    UI.user_error!("No App Store version is open for editing (Prepare for Submission).") unless edit
+    locales = edit.get_app_store_version_localizations.map(&:locale)
+    UI.message("Editable version #{edit.version_string}; listing locales: #{locales.join(', ')}")
+    staged = File.join(Dir.tmpdir, "match-screenshots")
+    FileUtils.rm_rf(staged)
+    locales.each do |locale|
+      FileUtils.mkdir_p(File.join(staged, locale))
+      FileUtils.cp(Dir[File.expand_path("screenshots/en-US/*.png", __dir__)], File.join(staged, locale))
+    end
+    options[:screenshots_path] = staged
     upload_to_app_store(**options)
   end
 

@@ -1,6 +1,6 @@
 {
   "$comment": "Custom Product Pages for MATCH. Edit this file and run the App Store workflow (task: product-pages). Screenshots are numbers 1-6 from ios/App/fastlane/screenshots/en-US, in the order they should show. Each page needs App Review before it goes live.",
-  "locale": "en-US",
+  "locale": "auto",
   "pages": [
     {
       "name": "Say it and play",
