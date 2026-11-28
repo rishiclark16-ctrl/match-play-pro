@@ -2,6 +2,8 @@ import { buildConfig } from '@/engine/HouseGameEngine';
 import { createDefaultTeams } from './games/bestball';
 import type { GameConfig, Team } from '@/types/golf';
 import type { PersonalGameFormat } from '@/types/houseGame';
+import { multiNassauSpec } from './roundPlan/games';
+import { WOLF_AVAILABLE } from './games/availability';
 
 interface PlayerSlot { id: string; name: string }
 
@@ -30,6 +32,8 @@ interface BuildGamesArgs {
   houseGame: PersonalGameFormat | null | undefined;
   houseGameEnabled: boolean;
   selectedPersonalFormat: PersonalGameFormat | null | undefined;
+  /** Holes in the round (a 3+ player Nassau on 9 holes is one bet). Defaults to 18. */
+  holeCount?: number;
   /** Generates ids for new game configs. Injected so tests can stub. */
   generateId: () => string;
 }
@@ -61,7 +65,7 @@ export function buildGamesFromToggles(args: BuildGamesArgs): BuildGamesResult {
     defenderEnabled, defenderStakes,
     sixesEnabled, sixesStakes,
     houseGame, houseGameEnabled, selectedPersonalFormat,
-    generateId,
+    holeCount = 18, generateId,
   } = args;
 
   const games: GameConfig[] = [];
@@ -75,7 +79,11 @@ export function buildGamesFromToggles(args: BuildGamesArgs): BuildGamesResult {
     });
   }
 
-  if (nassauEnabled) {
+  if (nassauEnabled && validPlayerCount > 2) {
+    // The Nassau calculator only settles two players (3+ paid $0). With more, everyone
+    // plays everyone on each bet through the custom engine; presses need two players.
+    games.push({ id: generateId(), type: 'custom', stakes: Number(nassauStakes) || 5, spec: multiNassauSpec(holeCount) });
+  } else if (nassauEnabled) {
     games.push({
       id: generateId(),
       type: 'nassau',
@@ -103,7 +111,8 @@ export function buildGamesFromToggles(args: BuildGamesArgs): BuildGamesResult {
     games.push({ id: generateId(), type: 'bestball', stakes: 0, teams });
   }
 
-  if (wolfEnabled && (validPlayerCount === 3 || validPlayerCount === 4)) {
+  // Wolf is hidden in setup (WOLF_AVAILABLE): nothing records the wolf's picks, so it can't pay.
+  if (WOLF_AVAILABLE && wolfEnabled && (validPlayerCount === 3 || validPlayerCount === 4)) {
     games.push({
       id: generateId(),
       type: 'wolf',
@@ -187,6 +196,13 @@ export function buildGamesFromToggles(args: BuildGamesArgs): BuildGamesResult {
       if (teamMatchOptions?.matchPayout === 'per_hole') matchConfig.matchPayout = 'per_hole';
     }
     games.push(matchConfig);
+  }
+
+  // One net rule (see games/net.ts): every game set up by hand is played with
+  // handicap strokes, as the voice builder does. Players without a handicap get no
+  // strokes, so for them net is gross. Each game can be switched off in game settings.
+  for (const g of games) {
+    if (g.type !== 'house' && g.useNet === undefined) g.useNet = true;
   }
 
   return {

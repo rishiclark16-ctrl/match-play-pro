@@ -62,18 +62,16 @@ export function useGameResults({
 
     const holesPlayed = Math.max(...playersWithScores.map(p => p.holesPlayed));
 
-    // Build strokes map for net scoring (shared across games that need it)
-    let strokesPerHole: Map<string, Map<number, number>> | undefined;
-    const anyNetGame = [skinsGame, nassauGame].some(g => g?.useNet);
-    if (anyNetGame) {
-      strokesPerHole = new Map();
-      for (const player of playersWithScores) {
-        if (player.strokesPerHole) {
-          strokesPerHole.set(player.id, player.strokesPerHole);
-        }
+    // Strokes map for net scoring, shared by every game that is net. (It used to be
+    // built only when skins or Nassau was net, so net Vegas, Nines, Defender and
+    // Sixes were silently scored gross.)
+    let strokesPerHole: Map<string, Map<number, number>> | undefined = new Map();
+    for (const player of playersWithScores) {
+      if (player.strokesPerHole) {
+        strokesPerHole.set(player.id, player.strokesPerHole);
       }
-      if (strokesPerHole.size === 0) strokesPerHole = undefined;
     }
+    if (strokesPerHole.size === 0) strokesPerHole = undefined;
 
     if (skinsGame) {
       skinsResult = calculateSkins(

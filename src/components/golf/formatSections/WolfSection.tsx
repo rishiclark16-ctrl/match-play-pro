@@ -20,6 +20,7 @@ import {
   ruleNote,
 } from '../formatStepStyles';
 import { ProLabel } from './ProLabel';
+import { WOLF_AVAILABLE } from '@/lib/games/availability';
 
 export interface WolfSectionProps {
   wolfEnabled: boolean;
@@ -39,7 +40,7 @@ export function WolfSection({
   onWolfEnabledChange, onWolfStakesChange, onWolfCarryoverChange,
   onProFeatureBlock,
 }: WolfSectionProps) {
-  if (playerCount !== 3 && playerCount !== 4) return null;
+  if (!WOLF_AVAILABLE || (playerCount !== 3 && playerCount !== 4)) return null;
   const allowed = canUseGame('wolf');
   return (
     <motion.div

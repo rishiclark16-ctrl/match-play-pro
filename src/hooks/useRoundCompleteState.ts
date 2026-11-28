@@ -17,9 +17,9 @@ import { customGamesTransfers } from '@/lib/games/custom/round';
 import {
   calculateMatchPlayStrokes,
   buildMatchPlayStrokesMap,
-  calculatePlayingHandicap,
-  calculateTotalNetStrokes,
 } from '@/lib/handicapUtils';
+import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
+import { gameIsNet } from '@/lib/games/net';
 import { buildConfig } from '@/engine/HouseGameEngine';
 import type { useGameResults } from '@/hooks/useGameResults';
 
@@ -77,62 +77,11 @@ export function useRoundCompletePlayers({
   rawScores,
   useNetScoring,
 }: UseRoundCompletePlayersArgs): RoundCompletePlayersState {
-  // Calculate players with scores (including net scores)
-  const playersWithScores = useMemo((): PlayerWithScores[] => {
-    if (!round || rawPlayers.length === 0) return [];
-
-    return rawPlayers.map(player => {
-      const playerScores = rawScores.filter(s => s.playerId === player.id);
-      const totalStrokes = playerScores.reduce((sum, s) => sum + s.strokes, 0);
-
-      const totalRelativeToPar = playerScores.reduce((sum, s) => {
-        const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-        return sum + (s.strokes - (hole?.par || 4));
-      }, 0);
-
-      // Calculate net scores — respect manual handicap mode and mixed tees
-      const parTotal = round.holeInfo.reduce((sum, h) => sum + h.par, 0);
-      const isManualMode = round.handicapMode === 'manual';
-      let playingHandicap: number;
-      if (isManualMode) {
-        playingHandicap = player.manualStrokes ?? 0;
-      } else if (player.handicap !== undefined) {
-        // In mixed tees mode, use the player's specific tee data
-        const playerTee = (round.mixedTees && round.teeSets)
-          ? round.teeSets.find(t => t.id === player.teeSetId)
-          : undefined;
-        const slope = playerTee?.slope ?? round.slope ?? 113;
-        const rating = playerTee?.courseRating ?? round.rating;
-        const par = playerTee?.par ?? parTotal;
-        playingHandicap = calculatePlayingHandicap(player.handicap, slope, round.holes, rating, par);
-      } else {
-        playingHandicap = 0;
-      }
-      const totalNetStrokes = calculateTotalNetStrokes(
-        totalStrokes,
-        playingHandicap,
-        playerScores.length,
-        round.holes
-      );
-      // Use par prorated to holes actually played
-      const playedPar = playerScores.reduce((sum, s) => {
-        const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-        return sum + (hole?.par || 4);
-      }, 0);
-      const netRelativeToPar = totalNetStrokes - playedPar;
-
-      return {
-        ...player,
-        scores: playerScores,
-        totalStrokes,
-        totalRelativeToPar,
-        holesPlayed: playerScores.length,
-        playingHandicap,
-        totalNetStrokes,
-        netRelativeToPar,
-      };
-    });
-  }, [round, rawPlayers, rawScores]);
+  // Same builder as the live scorecard, so net games get the same per-hole strokes.
+  const playersWithScores = useMemo(
+    (): PlayerWithScores[] => (round && rawPlayers.length > 0 ? buildPlayersWithScores(round, rawPlayers, rawScores) : []),
+    [round, rawPlayers, rawScores],
+  );
 
   // Build strokes map for match play net scoring
   const strokesPerHoleMap = useMemo((): StrokesPerHoleMap | undefined => {
@@ -153,13 +102,18 @@ export function useRoundCompletePlayers({
   }, [round, rawPlayers]);
 
   // Calculate match play result using proper net scoring
+  // Net or gross comes from the match game itself, the same rule the live tracker and
+  // preview use. Only very old rounds (matchPlay flag, no match game) fall back to the
+  // device's net-scoring setting.
   const matchPlayResult = useMemo((): MatchPlayResult | null => {
-    if (!round?.matchPlay || playersWithScores.length !== 2) return null;
+    const matchGame = round?.games?.find(g => g.type === 'match' && g.matchPlayFormat !== 'fourball');
+    if (!round || (!round.matchPlay && !matchGame) || playersWithScores.length !== 2) return null;
+    const net = matchGame ? gameIsNet(matchGame) : useNetScoring;
     return calculateMatchPlay(
       rawScores,
       playersWithScores,
       round.holeInfo,
-      useNetScoring ? strokesPerHoleMap : undefined,
+      net ? strokesPerHoleMap : undefined,
       round.holes
     );
   }, [round, playersWithScores, rawScores, strokesPerHoleMap, useNetScoring]);
@@ -176,14 +130,14 @@ export function useRoundCompletePlayers({
 
   // Determine winner - use match play result if match play is enabled
   const winner = useMemo(() => {
-    if (round?.matchPlay && matchPlayResult?.winnerId) {
+    if (matchPlayResult?.winnerId) {
       return playersWithScores.find(p => p.id === matchPlayResult.winnerId) || sortedPlayers[0];
     }
     return sortedPlayers[0];
-  }, [round, matchPlayResult, playersWithScores, sortedPlayers]);
+  }, [matchPlayResult, playersWithScores, sortedPlayers]);
 
   const hasTie = useMemo(() => {
-    if (round?.matchPlay && matchPlayResult) {
+    if (matchPlayResult) {
       return matchPlayResult.matchStatus === 'halved';
     }
     if (sortedPlayers.length < 2) return false;
@@ -191,7 +145,7 @@ export function useRoundCompletePlayers({
       return (sortedPlayers[0]?.totalNetStrokes ?? 0) === (sortedPlayers[1]?.totalNetStrokes ?? 0);
     }
     return sortedPlayers[0]?.totalStrokes === sortedPlayers[1]?.totalStrokes;
-  }, [round, matchPlayResult, sortedPlayers, useNetScoring]);
+  }, [matchPlayResult, sortedPlayers, useNetScoring]);
 
   // Ghost player ids (used for filtering settlements)
   const ghostPlayerIds = useMemo(
@@ -243,7 +197,7 @@ export function useRoundCompleteSettlements({
     if (!round || !game || game.matchPlayFormat !== 'fourball' || game.matchPlayTeams?.length !== 2) return [];
     const strokes = new Map<string, Map<number, number>>();
     for (const p of playersWithScores) if (p.strokesPerHole) strokes.set(p.id, p.strokesPerHole);
-    const fb = calculateFourballMatchPlay(rawScores, playersWithScores, round.holeInfo, game.useNet !== false && strokes.size ? strokes : undefined, round.holes, game.matchPlayTeams, fourballOptions(game));
+    const fb = calculateFourballMatchPlay(rawScores, playersWithScores, round.holeInfo, gameIsNet(game) && strokes.size ? strokes : undefined, round.holes, game.matchPlayTeams, fourballOptions(game));
     return fourballMoney(game, fb, true);
   }, [round, playersWithScores, rawScores]);
 

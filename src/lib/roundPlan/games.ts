@@ -162,7 +162,14 @@ export function playedAsType(g: PlanGame, n: number): PlanGameType {
   return normalizeGame(g, n, []).type;
 }
 
-function normalizeGame(g: PlanGame, n: number, assumptions: DraftAssumption[]): PlanGame {
+/** A Nassau for 3+ players: everyone plays everyone, front, back and total (one bet on a nine). */
+export function multiNassauSpec(holeCount: number) {
+  const spec = PRESETS.nassau();
+  if (holeCount <= 9) spec.segments = [{ from: 1, to: 9, label: 'Nine' }];
+  return spec;
+}
+
+function normalizeGame(g: PlanGame, n: number, assumptions: DraftAssumption[], holeCount = 18): PlanGame {
   if (g.type === 'match' && n === 2 && g.perHole) {
     assumptions.push({ field: 'games', message: 'A bet per hole between two players is played as skins with no carryovers' });
     return { ...g, type: 'skins', carryover: false, teams: null, teamScoring: null, perHole: null };
@@ -174,6 +181,19 @@ function normalizeGame(g: PlanGame, n: number, assumptions: DraftAssumption[]): 
     const spec = PRESETS.stablefordBet();
     if (g.modified) spec.contests = [{ kind: 'vs_par', metric: 'score', table: MODIFIED_STABLEFORD }];
     return { ...g, type: 'custom', custom: planFromSpec({ ...spec, name: g.modified ? 'Modified Stableford' : 'Stableford' }), modified: null };
+  }
+  // The Nassau calculator only settles two players; with more it paid nothing. With 3+
+  // it is played the usual way, everyone against everyone, by the custom engine.
+  if (g.type === 'nassau' && n > 2) {
+    assumptions.push({
+      field: 'games',
+      message: g.autoPress
+        ? 'Nassau with more than two players: everyone plays everyone on each bet. Presses only work with two players, so there are none'
+        : 'Nassau with more than two players: everyone plays everyone on each bet',
+    });
+    const stake = g.stake ?? STAKE_UNIT.nassau!.default;
+    if (g.stake == null) assumptions.push({ field: 'games', message: `No amount said for Nassau, so it's ${dollars(stake)} a bet` });
+    return { ...g, type: 'custom', custom: planFromSpec(multiNassauSpec(holeCount)), stake, autoPress: null, carryover: null };
   }
   if (g.type === 'bestball' && n === 4 && g.stake != null && g.stake > 0) {
     assumptions.push({ field: 'games', message: 'Best ball for money is played as a best-ball match' });
@@ -216,7 +236,7 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
   const n = players.length;
 
   for (const said of games) {
-    const g = normalizeGame(said, n, assumptions);
+    const g = normalizeGame(said, n, assumptions, holes.length);
     // "skins ... and skins carry over" is one game; distinct custom games are not.
     const seenKey = g.type === 'custom' ? `custom:${g.custom?.name ?? ''}` : g.type;
     if (seen.has(seenKey)) continue;
@@ -227,6 +247,13 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
       continue;
     }
     const label = GAME_LABEL[g.type];
+
+    // Wolf needs the wolf's pick recorded on every hole, and nothing in the app records
+    // it yet, so a Wolf game could never pay. Left out, and said so, until it can.
+    if (g.type === 'wolf') {
+      assumptions.push({ field: 'games', message: "Wolf isn't in the app yet (it can't record the wolf's picks), so it's left out" });
+      continue;
+    }
 
     if (g.type === 'match' && g.teamScoring && g.teamScoring !== 'best' && n !== 4) {
       issues.push({ field: 'games', message: `${TEAM_SCORING_LABEL[g.teamScoring]} needs two teams of two; you have ${n} players` });
@@ -276,9 +303,8 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
           config.carryover = g.carryover ?? false;
         }
         break;
-      case 'wolf':
-        config.carryover = g.carryover ?? false;
-        break;
+      // Wolf never reaches here: it is left out above until picks can be recorded.
+      // When it returns, it needs `config.carryover = g.carryover ?? false`.
       case 'vegas': {
         config.carryover = g.carryover ?? false;
         const t = resolveTeams(g.teams, players, label);

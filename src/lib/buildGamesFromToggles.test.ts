@@ -54,7 +54,7 @@ describe('buildGamesFromToggles', () => {
 
     it('includes Nassau auto-press flag', () => {
       const { games } = buildGamesFromToggles({
-        ...baseArgs, nassauEnabled: true, nassauStakes: '10', nassauAutoPress: true,
+        ...baseArgs, validPlayerCount: 2, nassauEnabled: true, nassauStakes: '10', nassauAutoPress: true,
       });
       expect(games[0]).toMatchObject({ type: 'nassau', stakes: 10, autoPress: true });
     });
@@ -75,18 +75,19 @@ describe('buildGamesFromToggles', () => {
       expect(games).toHaveLength(0);
     });
 
-    it('includes Wolf at 3 players', () => {
-      const { games } = buildGamesFromToggles({
-        ...baseArgs, validPlayerCount: 3, wolfEnabled: true,
-      });
-      expect(games[0]?.type).toBe('wolf');
+    // Hidden until the scorecard records the wolf's picks (games/availability.ts).
+    it('leaves Wolf out while it is unavailable', () => {
+      expect(buildGamesFromToggles({ ...baseArgs, validPlayerCount: 3, wolfEnabled: true }).games).toHaveLength(0);
+      expect(buildGamesFromToggles({ ...baseArgs, validPlayerCount: 4, wolfEnabled: true }).games).toHaveLength(0);
     });
 
-    it('includes Wolf at 4 players', () => {
-      const { games } = buildGamesFromToggles({
-        ...baseArgs, validPlayerCount: 4, wolfEnabled: true,
-      });
-      expect(games[0]?.type).toBe('wolf');
+    // calculateNassau settles only two players.
+    it('plays a 3+ player Nassau as everyone against everyone', () => {
+      const { games } = buildGamesFromToggles({ ...baseArgs, validPlayerCount: 4, nassauEnabled: true, nassauStakes: '5' });
+      expect(games[0]).toMatchObject({ type: 'custom', stakes: 5, useNet: true });
+      expect(games[0].spec?.segments.map(x => x.label)).toEqual(['Front', 'Back', 'Total']);
+      const two = buildGamesFromToggles({ ...baseArgs, validPlayerCount: 2, nassauEnabled: true, nassauStakes: '5' });
+      expect(two.games[0]).toMatchObject({ type: 'nassau', stakes: 5, useNet: true });
     });
 
     it('skips Vegas unless exactly 4 players', () => {
@@ -181,6 +182,7 @@ describe('buildGamesFromToggles', () => {
     it('emits in deterministic order: side games first, house, then match', () => {
       const { games } = buildGamesFromToggles({
         ...baseArgs,
+        validPlayerCount: 2,
         skinsEnabled: true,
         nassauEnabled: true,
         matchPlay: true, stakes: '5',

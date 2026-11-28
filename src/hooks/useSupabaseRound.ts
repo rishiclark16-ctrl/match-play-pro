@@ -253,6 +253,8 @@ export function useSupabaseRound(roundId: string | null) {
           status: press.status
         });
 
+      // Another phone already added this press (unique per round, hole and player).
+      if (error && (error as { code?: string }).code === '23505') return { success: true };
       if (error) throw error;
       return { success: true };
     } catch (err) {

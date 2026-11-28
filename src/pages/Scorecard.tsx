@@ -355,7 +355,7 @@ export default function Scorecard() {
   }, [handleAddPress, round, playersWithScores]);
 
   // Auto-press check for Nassau
-  useNassauAutoPress({ round, roundScores, playersWithScores, onAddPress: handleAddPress });
+  useNassauAutoPress({ round, roundScores, playersWithScores, onAddPress: handleAddPress, enabled: isCreator });
 
   const handleUpdateGames = useCallback(async (games: GameConfig[]) => {
     if (round) {

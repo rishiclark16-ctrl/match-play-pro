@@ -167,9 +167,21 @@ describe('games', () => {
     expect(r.issues[0].message).toMatch(/Vegas needs exactly 4 players; you have 3/);
   });
   it('a missing amount uses the default and says so', () => {
-    const r = resolveGames({ games: [game({ type: 'nassau' })], players: four, isPro: true, useNet: true, generateId: gid });
+    const r = resolveGames({ games: [game({ type: 'nassau' })], players: four.slice(0, 2), isPro: true, useNet: true, generateId: gid });
     expect(r.games[0].stakes).toBe(5);
     expect(r.assumptions[0].message).toMatch(/\$5 a side/);
+  });
+  // calculateNassau only settles two players; a foursome's Nassau used to pay $0.
+  it('a Nassau with 3+ players is everyone against everyone, and says presses are off', () => {
+    const r = resolveGames({ games: [game({ type: 'nassau', stake: 5, autoPress: true })], players: four, isPro: true, useNet: true, generateId: gid });
+    expect(r.issues).toEqual([]);
+    expect(r.games[0]).toMatchObject({ type: 'custom', stakes: 5, useNet: true });
+    expect(r.games[0].spec?.segments.map(x => x.label)).toEqual(['Front', 'Back', 'Total']);
+    expect(r.assumptions.map(a => a.message).join(' ')).toMatch(/everyone plays everyone.*no(ne)? ?presses|Presses only work with two players/);
+    const nine = resolveGames({ games: [game({ type: 'nassau' })], players: four.slice(0, 3), isPro: true, useNet: true, generateId: gid, holes: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
+    expect(nine.games[0].stakes).toBe(5);
+    expect(nine.games[0].spec?.segments).toEqual([{ from: 1, to: 9, label: 'Nine' }]);
+    expect(nine.assumptions.some(a => /\$5 a bet/.test(a.message))).toBe(true);
   });
   it('blocks absurd amounts', () => {
     const r = resolveGames({ games: [game({ type: 'skins', stake: 5000 })], players: four, isPro: true, useNet: true, generateId: gid });
@@ -177,9 +189,17 @@ describe('games', () => {
     expect(r.issues[0].message).toMatch(/Check the amount/);
   });
   it('Pro games are flagged for the paywall on free accounts', () => {
-    const r = resolveGames({ games: [game({ type: 'wolf', stake: 2 }), game({ type: 'skins', stake: 2 })], players: four, isPro: false, useNet: true, generateId: gid });
-    expect(r.needsPro).toEqual(['wolf']);
+    const r = resolveGames({ games: [game({ type: 'defender', stake: 2 }), game({ type: 'skins', stake: 2 })], players: four, isPro: false, useNet: true, generateId: gid });
+    expect(r.needsPro).toEqual(['defender']);
     expect(r.games.map(g => g.type)).toEqual(['skins']);
+  });
+  // Nothing records the wolf's picks, so Wolf can't pay: left out with a note, not sold.
+  it('Wolf is left out and says why, even on free accounts', () => {
+    const r = resolveGames({ games: [game({ type: 'wolf', stake: 2 }), game({ type: 'skins', stake: 2 })], players: four, isPro: false, useNet: true, generateId: gid });
+    expect(r.needsPro).toEqual([]);
+    expect(r.issues).toEqual([]);
+    expect(r.games.map(g => g.type)).toEqual(['skins']);
+    expect(r.assumptions.some(a => /Wolf isn't in the app yet/.test(a.message))).toBe(true);
   });
   it('fourball match teams from "me and Jack vs Jim and Tim"', () => {
     const r = resolveGames({

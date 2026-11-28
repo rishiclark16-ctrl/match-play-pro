@@ -24,6 +24,8 @@ export interface NassauSectionProps {
   nassauEnabled: boolean;
   nassauStakes: string;
   nassauAutoPress: boolean;
+  /** Players in the round. With 3+ everyone plays everyone and presses are off. */
+  playerCount?: number;
   canUseGame: (game: string) => boolean;
   onNassauEnabledChange: (enabled: boolean) => void;
   onNassauStakesChange: (stakes: string) => void;
@@ -32,7 +34,7 @@ export interface NassauSectionProps {
 }
 
 export function NassauSection({
-  nassauEnabled, nassauStakes, nassauAutoPress,
+  nassauEnabled, nassauStakes, nassauAutoPress, playerCount = 2,
   canUseGame,
   onNassauEnabledChange, onNassauStakesChange, onNassauAutoPressChange,
   onProFeatureBlock,
@@ -90,14 +92,20 @@ export function NassauSection({
             <span className={stakeSuffix}>per bet</span>
           </div>
 
-          <div className={optionRow}>
-            <Checkbox
-              id="autopress" checked={nassauAutoPress}
-              className={optionCheckbox}
-              onCheckedChange={checked => onNassauAutoPressChange(checked === true)}
-            />
-            <label htmlFor="autopress">Auto-press when 2 down</label>
-          </div>
+          {playerCount > 2 ? (
+            <p className="text-[13px] text-muted-foreground leading-snug pt-1">
+              Everyone plays everyone on each bet. Presses need two players.
+            </p>
+          ) : (
+            <div className={optionRow}>
+              <Checkbox
+                id="autopress" checked={nassauAutoPress}
+                className={optionCheckbox}
+                onCheckedChange={checked => onNassauAutoPressChange(checked === true)}
+              />
+              <label htmlFor="autopress">Auto-press when 2 down</label>
+            </div>
+          )}
         </motion.div>
       )}
     </motion.div>
