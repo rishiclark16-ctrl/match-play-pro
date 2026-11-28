@@ -263,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 41 files in `supabase/migrations/`
+- **Migrations:** 44 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1488 pass, 0 fail** (1485 across 69 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1485 tests)
+**1497 pass, 0 fail** (1494 across 71 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1494 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -487,7 +487,7 @@ Phase P3.2 (money calculation defects, Notion "09.2 Money Calculation Defects") 
 - **M9** New `isPenaltyPropBet()` in `types/betting.ts`; snake debits the recorded player in `settlement.ts` and `moneyTracker.ts`. `PropBetSheet` says "Who 3-putted?" / "X pays $N each".
 - **M10** `format_nines` added to `parse-house-game` VALID_IDS + prompt. `parserParity.test.ts` fails if any catalogue primitive is missing from either list. **Edge function must be redeployed for this to take effect.**
 - **M11** `useOfflineSync` upserts on `player_id,hole_number`; no false "synced" toast; failures → `logger.error` (Sentry).
-- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **157** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157)). Lower `TS_BASELINE` as errors are fixed; never raise it.
+- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **153** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153)). Lower `TS_BASELINE` as errors are fixed; never raise it.
 - New regression tests call the calculators the way the app does (`moneyTracker.callsites.test.ts`) plus randomised zero-sum invariants for Wolf and Skins.
 
 Phase P3.3 (design system v5 "Fairway Day") — 2026-11-21/22, **complete**:
@@ -627,24 +627,15 @@ Phase P3.12 (team review) — 2026-11-27:
 - **Five read-only reviewers** (pages/workflows, games/money, data/backend, AI + voice, code health). The headline findings were checked against the code. Full write-up: artifact "MATCH Golf App Review" (https://claude.ai/artifact/3eamW6opc93uUvPpeTGip3).
 - **Fixed during the review:** free users couldn't start a round after a paid Stableford was flagged. `normalizeGame` turns it into a custom game, so "Start without Custom game" sent `dropGames: ['custom']` while `buildDraft` filtered on the type as said. New `playedAsType()` in `roundPlan/games.ts`; `buildDraft` drops by type as said or as played. Test in `roundPlan.test.ts`.
 - **Open, security (verified):**
-  - `sync-subscription` trusts the client's `isPro` and writes Pro with the service role, so anyone signed in can self-grant Pro.
-  - `send-push` takes any `profileIds` plus free-text title/body with no relationship check.
-  - The "Editors can…" score policies (migration 20260201) let any player write or delete any score.
+  - ~~`sync-subscription` trusts the client's `isPro`~~ fixed in P3.13.
+  - ~~`send-push` takes any `profileIds`~~ fixed in P3.13.
+  - ~~"Editors can…" score policies~~ fixed in P3.13.
 - **Open, money (verified):**
-  - `useRoundCompletePlayers` builds players without `strokesPerHole`, so final settle-up scores net games other than singles match play as gross.
-  - `useGameResults.ts:66` builds the strokes map only when skins or Nassau is net.
-  - Manual setup never sets `useNet`; net/gross is decided four different ways.
-  - Wolf never pays: nothing writes `wolfResults`, and `WolfSelection` is unused.
-  - `calculateNassau` settles only 2 players, so 3+ players pay $0.
-  - Duplicate auto-presses: every phone runs the effect and there is no unique index.
+  - ~~Settle-up without `strokesPerHole`; strokes map only for skins/Nassau; net decided four ways; Wolf never pays; Nassau 3+ pays $0; duplicate auto-presses~~ fixed in P3.13 (Wolf hidden, not fixed).
   - Ghost money is booked to the host on the group tab.
   - House games: back-nine skins pays $0; par-5 double and last-hole double are partly ignored.
 - **Open, reliability (verified):**
-  - **No `<Toaster />` is mounted** (removed in `c48a93a`, April), so none of the ~197 toast calls show.
-  - The offline queue (`saveScoreOffline`) is never called, so offline scores can be lost.
-  - No refetch on app resume.
-  - Realtime channel-name reuse likely breaks leaderboard live updates (confirm on device).
-  - A network error shows "Round not found" with no retry.
+  - ~~No `<Toaster />`; offline queue unused; no refetch on resume; channel-name reuse; "Round not found" on a network error~~ fixed in P3.13.
   - "Finish round" by a non-creator silently does nothing.
   - plan-round failures aren't logged client-side.
 - **Open, simplify:**
@@ -656,6 +647,24 @@ Phase P3.12 (team review) — 2026-11-27:
   - ~1.1 MB of JS is parsed at launch (Sentry replay and PostHog are eager) and 21 MB of sign-in videos ship in the app.
 - **CLAUDE.md corrections:** routes list, migration count (41), voice pipeline, 15 lint warnings (14 `react-refresh` + 1 deps). The "untracked directories" open item is mostly gone: `out/`, `content/`, `public/audio`, `public/screens` no longer exist, while `brand/` and `previews/` are tracked.
 - Test baseline: **1485 unit + 3 page**, typecheck 157.
+
+Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchplay-golf-app-2hb6ib`:
+- **Toaster mounted** (`App.tsx`, `ui/sonner.tsx` light, top-centre). QA journey checks a toast shows.
+- **Security (all applied/deployed to prod):**
+  - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **The secret is not set yet**: until it is, Pro after purchase relies on the webhook (seconds).
+  - `send-push` v15: recipients filtered by new service-role function `push_allowed_recipients(sender, targets, round_id)` (migration `20261127000000`): friends or pending requests, co-players, group mates, or friends of a round's players for the watch-party push; blocked excluded. Max 200 recipients, title 120, body 400, data 2 KB.
+  - Migration `20261127000100_scores_scorekeepers_only`: dropped the "Editors can …" score policies; scorekeepers can insert/update/delete. Matches the app (`Scorecard.tsx` `canEditScores`).
+- **Money:**
+  - `lib/buildPlayersWithScores.ts` is shared by the live scorecard (`usePlayersWithScores`) and settle-up (`useRoundCompletePlayers`), so settle-up has per-hole strokes. `useGameResults` always builds the strokes map. Proof: the QA team-match round now settles +$22 (= live tracker), not +$28 (net Sixes scored gross).
+  - **One net rule** `games/net.ts` `gameIsNet(game)` = `game.useNet === true`. Settle-up singles/fourball match follow it (no device setting, no net default). Manual setup stores `useNet: true` on every game, like the voice builder.
+  - **Nassau with 3+ players** → custom game, everyone plays everyone (`multiNassauSpec`: front/back/total, one bet on 9 holes), by voice (`normalizeGame`, with an assumption; presses off) and by hand (`buildGamesFromToggles`, NassauSection says so).
+  - **Wolf hidden** (`games/availability.ts` `WOLF_AVAILABLE = false`): manual setup hides it, the voice builder leaves it out with a note. Re-enable once the scorecard records the wolf's picks.
+  - Presses: unique index `(round_id, start_hole, initiated_by) NULLS NOT DISTINCT` (migration `20261127000200`, prod had no duplicates); only the creator's phone runs auto-press; a 23505 insert counts as done.
+- **Sync:** `useOnResume` (native resume, visible tab, online) refetches the round; `lib/realtime.ts` `uniqueChannelName` on every round-scoped channel; failed/offline score saves are queued in IndexedDB (`SCORE_QUEUED_EVENT` updates the banner count), pending scores override server ones on load, the queue replays only the latest per hole; the last loaded round is cached and shown when there's no signal; a lost signal shows "Couldn't load this round" + Try again (Scorecard, Leaderboard), not "Round not found".
+- **Login (App Store review "Can't get past the login splash screen", Sep 16):** no sign-ups May → 23 Sep, consistent with the free-plan backend being paused, and sign-in failures were invisible (no toasts). Now: form-level error text (`lib/authErrors.ts`, "Can't reach MATCH right now…"); 15 s timeout on `/auth/v1/` requests (custom fetch in `integrations/supabase/client.ts`); launch carries on after 6 s with the session saved on the phone; the splash timer no longer restarts on re-render. **Upgrading Supabase to Pro is the real fix for pauses.**
+- Bug found by the toasts: results auto-shared (and toasted) again on every round refresh. Guarded once per round.
+- QA: journeys for offline save + sync, server-down sign-in (fails on the old code), hung refresh, splash; screen audits wait for animations. Full QA 105/105.
+- Tests **1494 unit + 3 page**, typecheck **153** (baseline lowered), lint 0 errors (15 warnings).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
