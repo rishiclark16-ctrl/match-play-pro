@@ -3,7 +3,9 @@
 //
 //   node scripts/appstore/product-pages.mjs status          list pages, state and links
 //   node scripts/appstore/product-pages.mjs sync [--dry-run] create/update pages + screenshots
-//   node scripts/appstore/product-pages.mjs sync --submit    ...then send changed pages to App Review
+//   node scripts/appstore/product-pages.mjs sync --submit    ...then send every draft page to App Review
+//   node scripts/appstore/product-pages.mjs submit [--with-app]  one submission: all draft pages (+ the app
+//                                                    version, with APP_BUILD_NUMBER attached)
 //
 // Pages are matched by name. A page whose current version is already live or in
 // review gets a new draft version; it is never edited in place.
@@ -147,32 +149,72 @@ async function syncScreenshots(asc, locId, page) {
   }
 }
 
-async function submit(asc, appId, versionIds) {
-  if (!versionIds.length) return;
-  const sub = (
-    await asc.post('/v1/reviewSubmissions', {
-      data: {
-        type: 'reviewSubmissions',
-        attributes: { platform: 'IOS' },
-        relationships: { app: { data: { type: 'apps', id: appId } } },
-      },
-    })
-  ).data;
-  for (const id of versionIds) {
-    await asc.post('/v1/reviewSubmissionItems', {
-      data: {
-        type: 'reviewSubmissionItems',
-        relationships: {
-          reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.id } },
-          appCustomProductPageVersion: { data: { type: 'appCustomProductPageVersions', id } },
-        },
-      },
+// One App Review submission holding every draft custom product page and,
+// with withApp, the editable app version (build attached, release type set).
+// Apple allows one open submission per app, so everything goes in together.
+async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
+  const items = [];
+  if (withApp) {
+    const versions = await asc.all(
+      `/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED`,
+    );
+    const v = versions[0];
+    if (!v) throw new Error('No app version is open for editing.');
+    if (env.APP_BUILD_NUMBER) {
+      const q = `filter[app]=${appId}&filter[version]=${encodeURIComponent(env.APP_BUILD_NUMBER)}` +
+        `&filter[preReleaseVersion.version]=${encodeURIComponent(v.attributes.versionString)}`;
+      const build = (await asc.get(`/v1/builds?${q}`)).data?.[0];
+      if (!build) throw new Error(`Build ${env.APP_BUILD_NUMBER} of ${v.attributes.versionString} not found.`);
+      await asc.patch(`/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: build.id } });
+      console.log(`Attached build ${env.APP_BUILD_NUMBER} to ${v.attributes.versionString}.`);
+    }
+    const releaseType = env.AUTOMATIC_RELEASE === 'false' ? 'MANUAL' : 'AFTER_APPROVAL';
+    await asc.patch(`/v1/appStoreVersions/${v.id}`, {
+      data: { type: 'appStoreVersions', id: v.id, attributes: { releaseType } },
     });
+    items.push({ appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } }, label: `App ${v.attributes.versionString}` });
+  }
+  for (const p of await listPages(asc, appId)) {
+    const v = latest(p.versions);
+    if (v && EDITABLE.has(v.attributes.state)) {
+      items.push({
+        appCustomProductPageVersion: { data: { type: 'appCustomProductPageVersions', id: v.id } },
+        label: `Page "${p.attributes.name}"`,
+      });
+    }
+  }
+  if (!items.length) return console.log('Nothing to submit.');
+
+  const open = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`);
+  const sub =
+    open[0] ||
+    (
+      await asc.post('/v1/reviewSubmissions', {
+        data: {
+          type: 'reviewSubmissions',
+          attributes: { platform: 'IOS' },
+          relationships: { app: { data: { type: 'apps', id: appId } } },
+        },
+      })
+    ).data;
+  for (const { label, ...rel } of items) {
+    try {
+      await asc.post('/v1/reviewSubmissionItems', {
+        data: {
+          type: 'reviewSubmissionItems',
+          relationships: { reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.id } }, ...rel },
+        },
+      });
+      console.log(`  + ${label}`);
+    } catch (e) {
+      if (/already/i.test(e.message)) console.log(`  = ${label} (already in the submission)`);
+      else throw e;
+    }
   }
   await asc.patch(`/v1/reviewSubmissions/${sub.id}`, {
     data: { type: 'reviewSubmissions', id: sub.id, attributes: { submitted: true } },
   });
-  console.log(`Sent ${versionIds.length} page(s) to App Review.`);
+  console.log(`Sent ${items.length} item(s) to App Review.`);
 }
 
 async function status(asc, appId) {
@@ -187,7 +229,6 @@ async function status(asc, appId) {
 
 async function sync(asc, appId, cfg, { dryRun, doSubmit }) {
   const remote = dryRun ? [] : await listPages(asc, appId);
-  const toSubmit = [];
   for (const page of cfg.pages) {
     let r = remote.find((p) => p.attributes.name === page.name);
     console.log(`${r ? 'Update' : 'Create'} "${page.name}" — screenshots ${page.screenshots.join(', ')}`);
@@ -199,11 +240,10 @@ async function sync(asc, appId, cfg, { dryRun, doSubmit }) {
     const version = await editableVersion(asc, r);
     const loc = await localization(asc, cfg, version.id, page.promotionalText);
     await syncScreenshots(asc, loc.id, page);
-    toSubmit.push(version.id);
   }
   const extra = remote.filter((p) => !cfg.pages.some((c) => c.name === p.attributes.name));
   for (const p of extra) console.log(`Note: "${p.attributes.name}" is in App Store Connect but not in the config (left alone).`);
-  if (doSubmit && !dryRun) await submit(asc, appId, toSubmit);
+  if (doSubmit && !dryRun) await submit(asc, appId);
 }
 
 async function main() {
@@ -226,7 +266,11 @@ async function main() {
     if (!dryRun) await status(asc, appId);
     return;
   }
-  throw new Error(`Unknown command ${cmd}. Use status, check or sync.`);
+  if (cmd === 'submit') {
+    await submit(asc, appId, { withApp: flags.includes('--with-app') });
+    return status(asc, appId);
+  }
+  throw new Error(`Unknown command ${cmd}. Use status, check, sync or submit.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

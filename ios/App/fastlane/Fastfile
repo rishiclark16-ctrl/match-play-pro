@@ -314,12 +314,16 @@ platform :ios do
         skip_screenshots: true,
         skip_metadata: false,
         release_notes: { "default" => release_notes, "en-US" => release_notes },
-        submit_for_review: true,
-        automatic_release: ENV["AUTOMATIC_RELEASE"].to_s.downcase != "false",
+        # Only sets "What's New" here. The submission itself is made by
+        # scripts/appstore/product-pages.mjs so the app version and every draft
+        # Custom Product Page go to App Review together (Apple allows one open
+        # submission per app). Export compliance comes from Info.plist.
+        submit_for_review: false,
         force: true, # no HTML preview / confirmation prompt on CI
-        run_precheck_before_submit: false,
-        submission_information: { export_compliance_uses_encryption: false }
+        run_precheck_before_submit: false
       )
+      ENV["APP_BUILD_NUMBER"] = next_build.to_s
+      sh("node", File.expand_path("../../../scripts/appstore/product-pages.mjs", __dir__), "submit", "--with-app")
       UI.success("MATCH Golf #{version} (#{next_build}) submitted for App Store review")
     end
   end

@@ -20,7 +20,8 @@ they should appear. The same numbers are used for iPhone and iPad.
 - A new name creates a page. A changed page gets a new draft version if the
   current one is live or in review; live pages are never edited in place.
 - Pages in App Store Connect that aren't in the file are left alone.
-- Pages only go live after App Review. Tick **submit_pages** when running the
+- Pages only go live after App Review. A release run (TestFlight workflow with
+  submit_for_review) submits every draft page together with the app. Or tick **submit_pages** when running the
   workflow, or submit from App Store Connect. Apple allows one open review
   submission per app, so this fails while an app version is waiting for review.
 - Once approved, each page has its own URL (`status` prints it). Use it in ads,
