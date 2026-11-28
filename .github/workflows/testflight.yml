@@ -164,6 +164,13 @@ jobs:
         # settings, so an empty file is enough here.
         run: '[ -f App/Config.xcconfig ] || echo "// Generated on CI" > App/Config.xcconfig'
 
+      # Every cloud-signed build makes a new "Created via API" development
+      # certificate, and Apple caps them (~10). Clear the previous CI ones first.
+      # Never touches Distribution or hand-made certificates.
+      - name: Revoke old CI-made development certificates
+        if: steps.secrets.outputs.ready == 'true'
+        run: node scripts/appstore/certs.mjs revoke-ci
+
       - name: Build, sign and upload (fastlane ci_beta; submits for review when asked)
         if: steps.secrets.outputs.ready == 'true'
         working-directory: ios/App
