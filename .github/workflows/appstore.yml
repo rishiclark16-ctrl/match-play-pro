@@ -21,12 +21,20 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
         type: boolean
         default: false
+      build_number:
+        description: 'submit-release: TestFlight build number to submit'
+        required: false
+        default: ''
+      release_notes:
+        description: "submit-release: What's New text"
+        required: false
+        default: ''
       app_version:
         description: 'screenshots: version to update (blank = the one in Prepare for Submission)'
         required: false
@@ -84,7 +92,8 @@ jobs:
     if: >-
       always() && needs.screenshots.result != 'failure' &&
       github.event_name != 'pull_request' && inputs.task != 'screenshots' &&
-      inputs.task != 'certificates' && inputs.task != 'revoke-ci-certificates'
+      inputs.task != 'certificates' && inputs.task != 'revoke-ci-certificates' &&
+      inputs.task != 'submit-release'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -109,3 +118,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node scripts/appstore/certs.mjs ${{ inputs.task == 'revoke-ci-certificates' && 'revoke-ci' || 'list' }}
+
+  submit-release:
+    # Submits an already-uploaded build plus every draft product page to App Review.
+    if: inputs.task == 'submit-release'
+    runs-on: ubuntu-24.04
+    env:
+      APP_BUILD_NUMBER: ${{ inputs.build_number }}
+      RELEASE_NOTES: ${{ inputs.release_notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/appstore/product-pages.mjs submit --with-app
