@@ -327,6 +327,9 @@ export default function Scorecard() {
     completeRoundLocal,
     sendRoundCompletionNotifications,
     setShowWinnerModal,
+    // Only scorekeepers finish a synced round; a phone-only round has no server rules.
+    isServerRound: supabaseRound !== null,
+    canFinish: supabaseRound === null || canEditScores,
   });
 
   const handleAddPress = useCallback((press: Press) => {
