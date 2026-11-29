@@ -35,6 +35,10 @@ on:
         description: "submit-release: What's New text"
         required: false
         default: ''
+      age_rating:
+        description: 'submit-release: age rating answers as JSON, e.g. {"socialMedia": true}'
+        required: false
+        default: ''
       app_version:
         description: 'screenshots: version to update (blank = the one in Prepare for Submission)'
         required: false
@@ -126,6 +130,7 @@ jobs:
     env:
       APP_BUILD_NUMBER: ${{ inputs.build_number }}
       RELEASE_NOTES: ${{ inputs.release_notes }}
+      AGE_RATING_JSON: ${{ inputs.age_rating }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

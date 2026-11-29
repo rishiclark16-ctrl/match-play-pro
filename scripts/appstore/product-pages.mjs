@@ -180,6 +180,15 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       }
       console.log(`Set "What's New" on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
     }
+    // Age rating answers Apple adds over time (e.g. socialMedia). Only the
+    // owner decides these; they are passed in as JSON, never guessed.
+    if (env.AGE_RATING_JSON) {
+      const attributes = JSON.parse(env.AGE_RATING_JSON);
+      await asc.patch(`/v1/ageRatingDeclarations/${v.id}`, {
+        data: { type: 'ageRatingDeclarations', id: v.id, attributes },
+      });
+      console.log(`Age rating updated: ${JSON.stringify(attributes)}`);
+    }
     const releaseType = env.AUTOMATIC_RELEASE === 'false' ? 'MANUAL' : 'AFTER_APPROVAL';
     await asc.patch(`/v1/appStoreVersions/${v.id}`, {
       data: { type: 'appStoreVersions', id: v.id, attributes: { releaseType } },
