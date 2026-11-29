@@ -168,6 +168,18 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       await asc.patch(`/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: build.id } });
       console.log(`Attached build ${env.APP_BUILD_NUMBER} to ${v.attributes.versionString}.`);
     }
+    // "What's New" on every language the listing already has (the listing is
+    // en-CA, so tools that assume en-US fail).
+    const notes = (env.RELEASE_NOTES || '').trim();
+    if (notes) {
+      const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
+      for (const l of locs) {
+        await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
+          data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { whatsNew: notes } },
+        });
+      }
+      console.log(`Set "What's New" on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
+    }
     const releaseType = env.AUTOMATIC_RELEASE === 'false' ? 'MANUAL' : 'AFTER_APPROVAL';
     await asc.patch(`/v1/appStoreVersions/${v.id}`, {
       data: { type: 'appStoreVersions', id: v.id, attributes: { releaseType } },

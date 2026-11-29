@@ -304,24 +304,10 @@ platform :ios do
     UI.success("MATCH Golf #{version} (#{next_build}) uploaded to TestFlight")
 
     if submit
-      upload_to_app_store(
-        api_key: api_key,
-        app_identifier: APP_IDENTIFIER,
-        app_version: version,
-        build_number: next_build.to_s,
-        platform: "ios",
-        skip_binary_upload: true,
-        skip_screenshots: true,
-        skip_metadata: false,
-        release_notes: { "default" => release_notes, "en-US" => release_notes },
-        # Only sets "What's New" here. The submission itself is made by
-        # scripts/appstore/product-pages.mjs so the app version and every draft
-        # Custom Product Page go to App Review together (Apple allows one open
-        # submission per app). Export compliance comes from Info.plist.
-        submit_for_review: false,
-        force: true, # no HTML preview / confirmation prompt on CI
-        run_precheck_before_submit: false
-      )
+      # "What's New", build, release type and the review submission (with
+      # every draft Custom Product Page) are all set by product-pages.mjs, on
+      # the listing's own languages. deliver assumed en-US and failed.
+      ENV["RELEASE_NOTES"] = release_notes
       ENV["APP_BUILD_NUMBER"] = next_build.to_s
       sh("node", File.expand_path("../../../scripts/appstore/product-pages.mjs", __dir__), "submit", "--with-app")
       UI.success("MATCH Golf #{version} (#{next_build}) submitted for App Store review")
