@@ -1,19 +1,10 @@
 import { useMemo } from 'react';
-import { Player, PlayerWithScores, Round, Score } from '@/types/golf';
+import { Player, PlayerWithScores, Press, Round, Score } from '@/types/golf';
 import { PropBet } from '@/types/betting';
 import { StrokesPerHoleMap } from '@/lib/games/skins';
-import {
-  calculateSettlement,
-  NetSettlement,
-} from '@/lib/games/settlement';
-import {
-  calculateMatchPlay,
-  calculateFourballMatchPlay,
-  fourballMoney,
-  fourballOptions,
-  MatchPlayResult,
-} from '@/lib/games/matchPlay';
-import { customGamesTransfers } from '@/lib/games/custom/round';
+import { NetSettlement } from '@/lib/games/settlement';
+import { calculateMatchPlay, MatchPlayResult } from '@/lib/games/matchPlay';
+import { computeRoundMoney, gameSettlements, type GameResults, type RoundMoney } from '@/lib/games/roundMoney';
 import {
   calculateMatchPlayStrokes,
   buildMatchPlayStrokesMap,
@@ -21,9 +12,7 @@ import {
 import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
 import { gameIsNet } from '@/lib/games/net';
 import { buildConfig } from '@/engine/HouseGameEngine';
-import type { useGameResults } from '@/hooks/useGameResults';
 
-type GameResults = ReturnType<typeof useGameResults>;
 type HouseGameConfig = ReturnType<typeof buildConfig>;
 
 const JUNK_TYPES: ReadonlySet<string> = new Set(['greenie', 'sandie', 'barkie', 'oozle', 'chippy']);
@@ -45,6 +34,10 @@ export interface RoundCompletePlayersState {
 }
 
 export interface RoundCompleteSettlementsState {
+  /** The round's money (computeRoundMoney): totals, per-game breakdown, payments. */
+  money: RoundMoney | null;
+  /** Each game's result, from the same calculation. */
+  gameResults: GameResults | null;
   settlements: NetSettlement[];
   ghostPotEntries: NetSettlement[];
   ghostPotAmount: number;
@@ -168,70 +161,30 @@ interface UseRoundCompleteSettlementsArgs {
   round: Round | null;
   rawPlayers: Player[];
   rawScores: Score[];
-  playersWithScores: PlayerWithScores[];
-  matchPlayResult: MatchPlayResult | null;
+  presses?: Press[];
   ghostPlayerIds: Set<string>;
-  gameResults: GameResults;
   propBets: PropBet[];
 }
 
 /**
- * Computes settlements + the ghost-pot split + house-game derived state +
- * junk-bet summary. Depends on game-results so it MUST be called after
- * `useGameResults` in the page.
+ * The final settlement (computeRoundMoney: the same calculation as the live tracker
+ * and the in-round preview), split into the ghost pot and real players' settlements,
+ * plus house-game derived state and the junk-bet summary.
  */
 export function useRoundCompleteSettlements({
   round,
   rawPlayers,
   rawScores,
-  playersWithScores,
-  matchPlayResult,
+  presses,
   ghostPlayerIds,
-  gameResults,
   propBets,
 }: UseRoundCompleteSettlementsArgs): RoundCompleteSettlementsState {
-  // Calculate settlements
-  // Fourball (2v2) match: settled per team. The singles path above only handles 2 players.
-  const fourballPayments = useMemo(() => {
-    const game = round?.games?.find(g => g.type === 'match');
-    if (!round || !game || game.matchPlayFormat !== 'fourball' || game.matchPlayTeams?.length !== 2) return [];
-    const strokes = new Map<string, Map<number, number>>();
-    for (const p of playersWithScores) if (p.strokesPerHole) strokes.set(p.id, p.strokesPerHole);
-    const fb = calculateFourballMatchPlay(rawScores, playersWithScores, round.holeInfo, gameIsNet(game) && strokes.size ? strokes : undefined, round.holes, game.matchPlayTeams, fourballOptions(game));
-    return fourballMoney(game, fb, true);
-  }, [round, playersWithScores, rawScores]);
-
-  // Custom games (rule sets composed by the round builder).
-  const customPayments = useMemo(
-    () => (round ? customGamesTransfers(round.games, playersWithScores, rawScores, round.holeInfo, true) : []),
-    [round, playersWithScores, rawScores],
+  const money = useMemo(
+    () => (round && rawPlayers.length > 0 ? computeRoundMoney({ round, players: rawPlayers, scores: rawScores, presses, propBets }) : null),
+    [round, rawPlayers, rawScores, presses, propBets],
   );
-
-  const settlements = useMemo(() => {
-    if (!round || playersWithScores.length === 0) return [];
-
-    const matchPlayWinnerId = matchPlayResult?.winnerId || null;
-    const wolfGame = round.games?.find(g => g.type === 'wolf');
-    // Same stake source as the live preview (useSettlementPreview): the match game's own stake.
-    const matchGameStakes = round.games?.find(g => g.type === 'match')?.stakes ?? round.stakes;
-
-    return calculateSettlement(
-      rawPlayers,
-      gameResults?.skinsResult,
-      gameResults?.nassauResult,
-      matchPlayWinnerId,
-      matchGameStakes,
-      wolfGame?.wolfResults,
-      wolfGame?.stakes,
-      propBets,
-      gameResults?.houseGameResult,
-      gameResults?.vegasResult,
-      gameResults?.ninesResult,
-      gameResults?.defenderResult,
-      gameResults?.sixesResult,
-      [...fourballPayments, ...customPayments],
-    );
-  }, [round, playersWithScores, rawPlayers, rawScores, gameResults, matchPlayResult, propBets, fourballPayments, customPayments]);
+  const gameResults = money?.results ?? null;
+  const settlements = useMemo(() => money?.settlements ?? [], [money]);
 
   // Ghost pot: amounts that would flow TO ghost players — real players owe this to the pot
   const ghostPotEntries = useMemo(
@@ -257,33 +210,11 @@ export function useRoundCompleteSettlements({
     return buildConfig(houseGameEntry.activePrimitives);
   }, [round]);
 
-  // House game settlements derived from the standings (winners pay losers proportionally)
-  const houseGameSettlements = useMemo((): NetSettlement[] => {
-    const result = gameResults?.houseGameResult;
-    if (!result) return [];
-    const { standings } = result;
-    const winners = standings.filter(s => s.netEarnings > 0);
-    const losers  = standings.filter(s => s.netEarnings < 0);
-    if (winners.length === 0 || losers.length === 0) return [];
-    const totalWinnings = winners.reduce((sum, w) => sum + w.netEarnings, 0);
-    const out: NetSettlement[] = [];
-    losers.forEach(loser => {
-      winners.forEach(winner => {
-        const proportion = totalWinnings > 0 ? winner.netEarnings / totalWinnings : 1 / winners.length;
-        const amount = Math.round(proportion * Math.abs(loser.netEarnings) * 100) / 100;
-        if (amount > 0.01) {
-          out.push({
-            fromPlayerId: loser.playerId,
-            fromPlayerName: loser.playerName,
-            toPlayerId: winner.playerId,
-            toPlayerName: winner.playerName,
-            amount,
-          });
-        }
-      });
-    });
-    return out;
-  }, [gameResults?.houseGameResult]);
+  // House game money on its own (its share of the settlement above)
+  const houseGameSettlements = useMemo(
+    (): NetSettlement[] => (money ? gameSettlements(money, 'houseGame') : []),
+    [money],
+  );
 
   // Rain-shortened: did the round end early (< holes played for back 9)?
   const isRainShortened = useMemo(() => {
@@ -317,6 +248,8 @@ export function useRoundCompleteSettlements({
   }, [wonJunkBets, rawPlayers]);
 
   return {
+    money,
+    gameResults,
     settlements,
     ghostPotEntries,
     ghostPotAmount,

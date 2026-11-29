@@ -9,7 +9,8 @@ import { calculateWolfStandings } from './wolf';
 import { calculateVegas } from './vegas';
 import { calculateQuota } from './quota';
 import { calculateHouseGame } from './houseGame';
-import { calculateLiveMoney, formatMoney } from './moneyTracker';
+import { formatMoney } from './moneyTracker';
+import { liveMoney } from '@/test/roundFixtures';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
 import { Score, Player, HoleInfo, Press, WolfHoleResult } from '@/types/golf';
 import { StrokesPerHoleMap } from './skins';
@@ -81,7 +82,7 @@ describe('Issue 3: moneyTracker Nassau respects 9-hole rounds', () => {
     const players = [
       makePlayer('p1', 'Alice', undefined, 0),
       makePlayer('p2', 'Bob', undefined, 1),
-    ] as unknown as Parameters<typeof calculateLiveMoney>[0];
+    ] as unknown as Parameters<typeof liveMoney>[0];
     // Give them PlayerWithScores shape
     players.forEach((p) => { (p as Record<string, unknown>).scores = []; (p as Record<string, unknown>).totalStrokes = 0; (p as Record<string, unknown>).totalRelativeToPar = 0; (p as Record<string, unknown>).holesPlayed = 9; });
 
@@ -93,7 +94,7 @@ describe('Issue 3: moneyTracker Nassau respects 9-hole rounds', () => {
     ]).flat();
 
     const nassauGame = { id: 'g1', type: 'nassau' as const, stakes: 10, useNet: false };
-    const result = calculateLiveMoney(players, scores, [nassauGame], holeInfo, [], 9);
+    const result = liveMoney(players, scores, [nassauGame], holeInfo, [], 9);
 
     // p1 should win the front9 + overall = $20
     const p1Money = result.players.find(p => p.playerId === 'p1');
@@ -112,7 +113,7 @@ describe('Issue 5: moneyTracker Wolf consistent with wolf.ts', () => {
       makePlayer('p2', 'Bob', undefined, 1),
       makePlayer('p3', 'Charlie', undefined, 2),
       makePlayer('p4', 'Dan', undefined, 3),
-    ] as unknown as Parameters<typeof calculateLiveMoney>[0];
+    ] as unknown as Parameters<typeof liveMoney>[0];
     players.forEach((p) => { (p as Record<string, unknown>).scores = []; (p as Record<string, unknown>).totalStrokes = 0; (p as Record<string, unknown>).totalRelativeToPar = 0; (p as Record<string, unknown>).holesPlayed = 1; });
 
     const holeInfo = makeHoleInfo(18);
@@ -127,7 +128,7 @@ describe('Issue 5: moneyTracker Wolf consistent with wolf.ts', () => {
     }];
 
     const wolfGame = { id: 'g1', type: 'wolf' as const, stakes: 2, wolfResults };
-    const moneyResult = calculateLiveMoney(players, scores, [wolfGame], holeInfo, [], 1);
+    const moneyResult = liveMoney(players, scores, [wolfGame], holeInfo, [], 1);
 
     // Compare with direct call
     const standings = calculateWolfStandings(wolfResults, players, 2);
