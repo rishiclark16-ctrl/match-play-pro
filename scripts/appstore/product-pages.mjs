@@ -168,6 +168,34 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       await asc.patch(`/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: build.id } });
       console.log(`Attached build ${env.APP_BUILD_NUMBER} to ${v.attributes.versionString}.`);
     }
+    // "What's New" on every language the listing already has (the listing is
+    // en-CA, so tools that assume en-US fail).
+    const notes = (env.RELEASE_NOTES || '').trim();
+    if (notes) {
+      const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
+      for (const l of locs) {
+        await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
+          data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { whatsNew: notes } },
+        });
+      }
+      console.log(`Set "What's New" on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
+    }
+    // Age rating answers Apple adds over time (e.g. socialMedia). Only the
+    // owner decides these; they are passed in as JSON, never guessed.
+    if (env.AGE_RATING_JSON) {
+      const attributes = JSON.parse(env.AGE_RATING_JSON);
+      // The declaration hangs off the app info record being edited (not the
+      // live one), not off the version.
+      const infos = await asc.all(`/v1/apps/${appId}/appInfos`);
+      const editing = infos.filter((i) => !/READY_FOR_(SALE|DISTRIBUTION)/.test(i.attributes.appStoreState || i.attributes.state || ''));
+      for (const info of editing.length ? editing : infos) {
+        const decl = (await asc.get(`/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
+        await asc.patch(`/v1/ageRatingDeclarations/${decl.id}`, {
+          data: { type: 'ageRatingDeclarations', id: decl.id, attributes },
+        });
+        console.log(`Age rating updated on app info ${info.id}: ${JSON.stringify(attributes)}`);
+      }
+    }
     const releaseType = env.AUTOMATIC_RELEASE === 'false' ? 'MANUAL' : 'AFTER_APPROVAL';
     await asc.patch(`/v1/appStoreVersions/${v.id}`, {
       data: { type: 'appStoreVersions', id: v.id, attributes: { releaseType } },
