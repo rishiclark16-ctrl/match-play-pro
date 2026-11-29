@@ -184,10 +184,17 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
     // owner decides these; they are passed in as JSON, never guessed.
     if (env.AGE_RATING_JSON) {
       const attributes = JSON.parse(env.AGE_RATING_JSON);
-      await asc.patch(`/v1/ageRatingDeclarations/${v.id}`, {
-        data: { type: 'ageRatingDeclarations', id: v.id, attributes },
-      });
-      console.log(`Age rating updated: ${JSON.stringify(attributes)}`);
+      // The declaration hangs off the app info record being edited (not the
+      // live one), not off the version.
+      const infos = await asc.all(`/v1/apps/${appId}/appInfos`);
+      const editing = infos.filter((i) => !/READY_FOR_(SALE|DISTRIBUTION)/.test(i.attributes.appStoreState || i.attributes.state || ''));
+      for (const info of editing.length ? editing : infos) {
+        const decl = (await asc.get(`/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
+        await asc.patch(`/v1/ageRatingDeclarations/${decl.id}`, {
+          data: { type: 'ageRatingDeclarations', id: decl.id, attributes },
+        });
+        console.log(`Age rating updated on app info ${info.id}: ${JSON.stringify(attributes)}`);
+      }
     }
     const releaseType = env.AUTOMATIC_RELEASE === 'false' ? 'MANUAL' : 'AFTER_APPROVAL';
     await asc.patch(`/v1/appStoreVersions/${v.id}`, {
