@@ -54,7 +54,15 @@ export class Asc {
       const text = await res.text();
       const json = text ? JSON.parse(text) : null;
       if (!res.ok) {
-        const detail = json?.errors?.map((e) => `${e.title}: ${e.detail}`).join('; ') || text;
+        const lines = [];
+        for (const e of json?.errors || []) {
+          lines.push(`${e.title}: ${e.detail}`);
+          // Apple puts the real reasons (missing fields etc.) here.
+          for (const [where, list] of Object.entries(e.meta?.associatedErrors || {})) {
+            for (const a of list) lines.push(`  - ${where}: ${a.title || ''} ${a.detail || a.code || ''}`.trim());
+          }
+        }
+        const detail = lines.join('\n') || text;
         throw new Error(`${method} ${path} → ${res.status} ${detail}`);
       }
       return json;
