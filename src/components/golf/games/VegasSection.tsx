@@ -3,7 +3,7 @@ import { PlayerWithScores } from '@/types/golf';
 import { VegasResult } from '@/lib/games/vegas';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge, SPRING } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function VegasSection({
   vegasGame,
@@ -49,7 +49,7 @@ export function VegasSection({
             'text-[11px] font-bold tabular-nums',
             vegasResult.teamAEarnings >= 0 ? 'text-[#14532D]' : 'text-[#B42318]',
           )}>
-            {signedMoney(vegasResult.teamAEarnings)}
+            {formatMoney(vegasResult.teamAEarnings)}
           </p>
         </div>
         <div className={cn(
@@ -67,7 +67,7 @@ export function VegasSection({
             'text-[11px] font-bold tabular-nums',
             vegasResult.teamBEarnings >= 0 ? 'text-[#14532D]' : 'text-[#B42318]',
           )}>
-            {signedMoney(vegasResult.teamBEarnings)}
+            {formatMoney(vegasResult.teamBEarnings)}
           </p>
         </div>
       </div>

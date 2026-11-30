@@ -2,7 +2,7 @@ import { PlayerWithScores } from '@/types/golf';
 import { NinesResult } from '@/lib/games/nines';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function NinesSection({
   ninesGame,
@@ -52,7 +52,7 @@ export function NinesSection({
                 standing.earnings === 0 && 'text-[#5A6B61]',
               )}
             >
-              {signedMoney(standing.earnings)}
+              {formatMoney(standing.earnings)}
             </span>
           </div>
         ))}

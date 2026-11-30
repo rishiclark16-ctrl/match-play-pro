@@ -20,10 +20,10 @@ import { sendPushToProfiles } from '@/lib/pushUtils';
 import { cn } from '@/lib/utils';
 import {
   computeMinimumSettlements,
-  formatAmount,
   formatDate,
   ledgerSpringTransition,
 } from './ledger/ledgerHelpers';
+import { formatMoney } from '@/lib/formatMoney';
 import { HouseGameCard } from './ledger/HouseGameCard';
 import { GroupFormatAssignmentCard } from './ledger/GroupFormatAssignmentCard';
 import { RunningTabList } from './ledger/RunningTabList';
@@ -164,7 +164,7 @@ export function GroupLedgerView({ group, onBack }: GroupLedgerViewProps) {
 
   const me = balances.find(b => b.profileId === user?.id);
   const myNet = me?.netBalance ?? 0;
-  const myNetLabel = Math.abs(myNet) < 0.005 ? 'Even' : `${myNet > 0 ? '+' : '-'}${formatAmount(myNet)}`;
+  const myNetLabel = Math.abs(myNet) < 0.005 ? 'Even' : `${myNet > 0 ? '+' : '-'}${formatMoney(myNet, { signed: false })}`;
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background relative">

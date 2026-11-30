@@ -2,7 +2,7 @@ import { PlayerWithScores } from '@/types/golf';
 import { PropBet, getPropBetIcon, getPropBetLabel } from '@/types/betting';
 import { cn } from '@/lib/utils';
 import { LiveDot } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function PropBetsSection({
   propBets,
@@ -49,7 +49,7 @@ export function PropBetsSection({
                 </div>
               </div>
               <span className={cn('text-sm font-bold', stats.earnings < 0 ? 'text-loss' : 'text-[#14532D]')}>
-                {signedMoney(stats.earnings)}
+                {formatMoney(stats.earnings)}
               </span>
             </div>
           );

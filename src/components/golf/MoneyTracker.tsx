@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, TrendingDown, Flame, Sparkles, ChevronRight } from 'lucide-react';
 import { PlayerWithScores, Round, Score } from '@/types/golf';
 import { PropBet } from '@/types/betting';
-import { calculateLiveMoney, formatMoney, getMoneyColor } from '@/lib/games/moneyTracker';
+import { calculateLiveMoney, getMoneyColor } from '@/lib/games/moneyTracker';
+import { formatMoney } from '@/lib/formatMoney';
 import { liveMoneyThroughHole } from '@/lib/scorecardProgress';
 import { BettingBreakdownSheet } from './BettingBreakdownSheet';
 import { cn } from '@/lib/utils';
@@ -129,7 +130,7 @@ export function MoneyTracker({
                 <Sparkles className="w-3 h-3" />
               )}
               <span>
-                {currentMoney.biggestSwing.playerName.split(' ')[0]} {formatMoney(currentMoney.biggestSwing.amount)}
+                {currentMoney.biggestSwing.playerName.split(' ')[0]} {formatMoney(currentMoney.biggestSwing.amount, { cents: 'always' })}
               </span>
             </motion.div>
           )}
@@ -196,7 +197,7 @@ export function MoneyTracker({
                       ) : (
                         <TrendingDown className="w-3 h-3" />
                       )}
-                      <span>{formatMoney(player.change)}</span>
+                      <span>{formatMoney(player.change, { cents: 'always' })}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
