@@ -99,8 +99,10 @@ export function ScorecardBottomBar({
 
   // Determine what the main action button does
   const showNextHole = !isSpectator && !isLastHole && playoffHole === 0 && allCurrentHoleScored;
-  const showFinishButton = isFinishState;
-  const showPlayoffEnd = isPlayoffState && !isSpectator;
+  // Only scorekeepers can finish (the server refuses anyone else); other players are told who will.
+  const showFinishButton = isFinishState && canEditScores;
+  const showPlayoffEnd = isPlayoffState && !isSpectator && canEditScores;
+  const waitingForScorekeeper = !isSpectator && !canEditScores && (isFinishState || isPlayoffState);
 
   const scoredCount = players.filter(p => p.scores.some(s => s.holeNumber === currentHole)).length;
   const hasCountdown = autoAdvanceCountdown !== null && autoAdvanceCountdown !== undefined;
@@ -262,7 +264,11 @@ export function ScorecardBottomBar({
                 <span className="text-[15px] font-semibold text-[#0F1F17]">
                   {isSpectator ? 'Spectating' : `Hole ${currentHole} of ${totalHoles}`}
                 </span>
-                {!isSpectator && players.length > 0 && (
+                {waitingForScorekeeper ? (
+                  <span className="text-[12px] font-medium text-[#5A6B61]">
+                    The scorekeeper finishes the round
+                  </span>
+                ) : !isSpectator && players.length > 0 && (
                   <span className="text-[12px] font-medium text-[#5A6B61] tabular-nums">
                     {scoredCount} of {players.length} scored
                   </span>

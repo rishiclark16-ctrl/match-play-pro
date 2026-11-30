@@ -17,6 +17,7 @@ import { captureException } from '@/lib/sentry';
 import { toast } from 'sonner';
 import { capture } from '@/lib/posthog';
 import { uniqueChannelName } from '@/lib/realtime';
+import { finishRoundOnServer, NOT_SCOREKEEPER_MESSAGE } from '@/lib/finishRound';
 import { useOnResume } from '@/hooks/useOnResume';
 import { queueScore, getUnsyncedScores, cacheRound, getCachedRound, SCORE_QUEUED_EVENT } from '@/lib/offlineDb';
 
@@ -328,29 +329,26 @@ export function useSupabaseRound(roundId: string | null) {
     }
   }, [roundId]);
 
-  // Complete round
+  // Complete round. Scorekeepers may finish (see lib/finishRound.ts); a refusal or a
+  // failed request is always shown, never swallowed.
   const completeRound = useCallback(async (): Promise<AsyncOperationResult> => {
     if (!roundId) return { success: false, error: 'No round ID' };
 
-    try {
-      const { error } = await supabase
-        .from('rounds')
-        .update({ status: 'complete', updated_at: new Date().toISOString() })
-        .eq('id', roundId);
-
-      if (error) throw error;
+    const outcome = await finishRoundOnServer(supabase, roundId);
+    if (outcome.ok) {
       setRound(prev => prev ? { ...prev, status: 'complete' } : null);
       return { success: true };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to complete round';
-      // Complete error handled
-      captureException(err instanceof Error ? err : new Error(message), {
-        context: 'completeRound',
-        roundId
-      });
-      toast.error('Failed to complete round', { description: 'Please try again' });
-      return { success: false, error: message };
     }
+
+    if (outcome.reason === 'not_scorekeeper') {
+      toast.error(NOT_SCOREKEEPER_MESSAGE);
+      return { success: false, error: outcome.message };
+    }
+
+    const err = outcome.error instanceof Error ? outcome.error : new Error(outcome.message);
+    captureException(err, { context: 'completeRound', roundId });
+    toast.error("Couldn't finish the round", { description: 'Check your signal and try again' });
+    return { success: false, error: outcome.message };
   }, [roundId]);
 
   // Update games configuration
