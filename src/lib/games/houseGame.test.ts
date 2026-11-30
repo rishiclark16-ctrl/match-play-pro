@@ -17,9 +17,9 @@ const D = player('D', 3);
 
 /** Par 4 everywhere except the par 5s listed. */
 function course(holes: number, par5s: number[] = []): HoleInfo[] {
-  return Array.from({ length: holes }, (_, i) => ({
-    number: i + 1, par: par5s.includes(i + 1) ? 5 : 4, strokeIndex: i + 1,
-  } as HoleInfo));
+  return Array.from({ length: holes }, (_, i): HoleInfo => ({
+    number: i + 1, par: par5s.includes(i + 1) ? 5 : 4, handicap: i + 1,
+  }));
 }
 
 /** scores({ 5: { A: 4, B: 5 } }) → Score rows. */

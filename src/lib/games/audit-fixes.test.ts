@@ -96,11 +96,13 @@ describe('Issue 3: moneyTracker Nassau respects 9-hole rounds', () => {
     const nassauGame = { id: 'g1', type: 'nassau' as const, stakes: 10, useNet: false };
     const result = liveMoney(players, scores, [nassauGame], holeInfo, [], 9);
 
-    // p1 should win the front9 + overall = $20
+    // p1 wins the one bet a 9-hole Nassau has: $10. (This used to assert $20, front
+    // nine + "overall", which charged the same nine holes twice. A 3+ player Nassau on
+    // nine holes is also one bet: multiNassauSpec.)
     const p1Money = result.players.find(p => p.playerId === 'p1');
     const p2Money = result.players.find(p => p.playerId === 'p2');
-    expect(p1Money!.currentBalance).toBe(20);
-    expect(p2Money!.currentBalance).toBe(-20);
+    expect(p1Money!.currentBalance).toBe(10);
+    expect(p2Money!.currentBalance).toBe(-10);
   });
 });
 
