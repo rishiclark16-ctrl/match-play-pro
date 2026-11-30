@@ -4,7 +4,7 @@
  * numeric args. Before the fix, Nines/Defender/Sixes paid $0 and Vegas scored ≤ 1 hole.
  */
 import { describe, it, expect } from 'vitest';
-import { calculateLiveMoney } from './moneyTracker';
+import { liveMoney } from '@/test/roundFixtures';
 import { GameConfig, HoleInfo, PlayerWithScores, Score } from '@/types/golf';
 
 const holeInfo: HoleInfo[] = Array.from({ length: 18 }, (_, i) => ({
@@ -30,7 +30,7 @@ function mkScores(players: PlayerWithScores[], holes: number): Score[] {
 }
 
 function totals(players: PlayerWithScores[], scores: Score[], game: GameConfig, holes: number) {
-  const res = calculateLiveMoney(players, scores, [game], holeInfo, [], holes);
+  const res = liveMoney(players, scores, [game], holeInfo, [], holes);
   return players.map(p => res.breakdown.get(p.id)!);
 }
 
@@ -81,7 +81,7 @@ describe('live money — production call shape', () => {
 describe('live money — snake (M9)', () => {
   it('debits the player recorded on a snake', () => {
     const ps = mkPlayers(3);
-    const res = calculateLiveMoney(ps, mkScores(ps, 1), [], holeInfo, [], 1, undefined, [
+    const res = liveMoney(ps, mkScores(ps, 1), [], holeInfo, [], 1, undefined, [
       { id: 's', roundId: 'r1', type: 'snake', holeNumber: 1, stakes: 2, winnerId: 'p1', createdAt: new Date() },
     ]);
     expect(res.breakdown.get('p1')!.propBets).toBe(-4);

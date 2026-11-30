@@ -107,11 +107,9 @@ export function ScorecardBody({
         {playoffHole === 0 && (round.games?.length > 0 || propBets.some(pb => pb.winnerId)) && (
           <div className="pt-3">
             <MoneyTracker
+              round={round}
               players={playersWithScores}
               scores={roundScores}
-              games={round.games || []}
-              holeInfo={round.holeInfo}
-              presses={round.presses || []}
               currentHole={currentHole}
               propBets={propBets}
             />
