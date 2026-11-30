@@ -107,6 +107,23 @@ function buildStrokesMap(
   return map;
 }
 
+/**
+ * Pairwise settlement of points: every pair settles the point difference × unit.
+ * Used to add the extra points a doubled hole is worth to the points games.
+ */
+function pairwiseMoney(points: Record<string, number>, players: Player[], unitValue: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  players.forEach(p => { out[p.id] = 0; });
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      const diff = ((points[players[i].id] ?? 0) - (points[players[j].id] ?? 0)) * unitValue;
+      out[players[i].id] += diff;
+      out[players[j].id] -= diff;
+    }
+  }
+  return out;
+}
+
 export function calculateHouseGame(
   scores: Score[],
   players: Player[],
@@ -132,6 +149,23 @@ export function calculateHouseGame(
 
   const strokesMap = buildStrokesMap(players, holeInfo, config, slopeRating, totalHoles);
 
+  // ── Doubled holes ─────────────────────────────────────────────────────────
+  // "Par 5s double" and "last hole doubles" multiply every per-hole bet on the hole:
+  // skins (incl. skins carried onto it), birdie/eagle bonuses, greenies, Stableford
+  // points, Bingo Bango Bongo, Vegas, Nines and Defender points. Match-style bets
+  // (Nassau, Sixes, Rabbit) and Quota have no per-hole stake, so they are unchanged.
+  // Both on one hole (a par-5 last hole) = 4×.
+  const lastHoleNumber = Math.max(...holeInfo.map(h => h.number));
+  const parOf = new Map(holeInfo.map(h => [h.number, h.par]));
+  const holeMultiplier = (holeNum: number): number =>
+    (config.par5Double && parOf.get(holeNum) === 5 ? 2 : 1) *
+    (config.lastHoleDouble && holeNum === lastHoleNumber ? 2 : 1);
+  const playerEarnings: Record<string, number> = {};
+  players.forEach(p => { playerEarnings[p.id] = 0; });
+  const addMoney = (money: Record<string, number>) => {
+    for (const [pid, amt] of Object.entries(money)) playerEarnings[pid] = (playerEarnings[pid] ?? 0) + amt;
+  };
+
   // Track which stubs are actually active
   for (const stub of STUBS) {
     // Check if any of the stub's config keys are true
@@ -142,25 +176,30 @@ export function calculateHouseGame(
   // ── Skins ─────────────────────────────────────────────────────────────────
   let skinsResult: ReturnType<typeof calculateSkins> | undefined;
   if (config.skins) {
-    // Back-9-only skins only applies to 18-hole rounds
+    // Back-9-only skins only applies to 18-hole rounds: holes 10 through 18. (This
+    // used to pass "9 holes" with only back-nine scores, so the calculator looked at
+    // holes 1-9, found no scores and back-nine skins always paid $0.)
     const useBack9Only = config.skinsBackNineOnly && totalHoles === 18;
-    const skinsHoles = useBack9Only
-      ? holeInfo.filter(h => h.number > 9)
-      : holeInfo;
-    const skinsScores = useBack9Only
-      ? scores.filter(s => s.holeNumber > 9)
-      : scores;
     skinsResult = calculateSkins(
-      skinsScores,
+      scores,
       players,
-      skinsHoles.length,
+      lastHoleNumber,
       config.unitValue,
       true, // Skins always carry over; carryoverSkinsHalved is a modifier, not the toggle
       strokesMap,
       config.carryoverCap,
       config.carryoverJackpot18,
       config.carryoverSkinsHalved,
+      useBack9Only ? 10 : 1,
     );
+    // A skin won on a doubled hole (with anything carried onto it) pays its multiplier.
+    for (const r of skinsResult.results) {
+      const extra = (holeMultiplier(r.holeNumber) - 1) * r.value * config.unitValue;
+      if (!r.winnerId || extra <= 0) continue;
+      for (const p of players) {
+        playerEarnings[p.id] += p.id === r.winnerId ? extra * (players.length - 1) : -extra;
+      }
+    }
   }
 
   // ── Nassau ────────────────────────────────────────────────────────────────
@@ -178,8 +217,6 @@ export function calculateHouseGame(
 
   // ── Per-hole earnings aggregation ─────────────────────────────────────────
   const holeResults: HouseGameHoleResult[] = [];
-  const playerEarnings: Record<string, number> = {};
-  players.forEach(p => { playerEarnings[p.id] = 0; });
 
   const scoredHoles = [...new Set(scores.map(s => s.holeNumber))].sort((a, b) => a - b);
 
@@ -206,6 +243,7 @@ export function calculateHouseGame(
     const holeEarnings: Record<string, number> = {};
     players.forEach(p => { holeEarnings[p.id] = 0; });
     const activeBonuses: string[] = [];
+    const mult = holeMultiplier(holeNum);
 
     // Birdie / eagle bonuses — use NET scores
     // birdieUnitBonus / eagleUnitBonus is the flat $ amount each other player pays the maker
@@ -214,14 +252,14 @@ export function calculateHouseGame(
         const netDiff = netScores[s.playerId] - hole.par;
         const otherCount = players.length - 1;
         if (netDiff === -1 && config.birdieUnitBonus > 0) {
-          const perPlayer = config.birdieUnitBonus;
+          const perPlayer = config.birdieUnitBonus * mult;
           holeEarnings[s.playerId] = (holeEarnings[s.playerId] ?? 0) + perPlayer * otherCount;
           players.filter(p => p.id !== s.playerId).forEach(p => {
             holeEarnings[p.id] = (holeEarnings[p.id] ?? 0) - perPlayer;
           });
           activeBonuses.push('bonus_birdie_unit');
         } else if (netDiff <= -2 && config.eagleUnitBonus > 0) {
-          const perPlayer = config.eagleUnitBonus;
+          const perPlayer = config.eagleUnitBonus * mult;
           holeEarnings[s.playerId] = (holeEarnings[s.playerId] ?? 0) + perPlayer * otherCount;
           players.filter(p => p.id !== s.playerId).forEach(p => {
             holeEarnings[p.id] = (holeEarnings[p.id] ?? 0) - perPlayer;
@@ -231,9 +269,12 @@ export function calculateHouseGame(
       }
     }
 
-    // Par 5 double multiplier — applied to skins/nassau hole value, tracked here as a label
+    // Doubled-hole labels (the money is applied bet by bet via holeMultiplier)
     if (config.par5Double && hole.par === 5) {
       activeBonuses.push('bonus_par5_double');
+    }
+    if (config.lastHoleDouble && holeNum === lastHoleNumber) {
+      activeBonuses.push('bonus_last_hole_double');
     }
 
     holeResults.push({ holeNumber: holeNum, par: hole.par, netScores, grossScores, earnings: holeEarnings, activeBonuses });
@@ -254,36 +295,30 @@ export function calculateHouseGame(
       config.modifiedStableford,
       strokesMap,
     );
-    // Pairwise points settlement: each point differential × unitValue
-    const ptsByPlayer = new Map<string, number>(
-      stablefordResult.standings.map(s => [s.playerId, s.totalPoints])
-    );
-    for (const player of players) {
-      const ptsA = ptsByPlayer.get(player.id) ?? 0;
-      let earning = 0;
-      for (const other of players) {
-        if (other.id === player.id) continue;
-        const ptsB = ptsByPlayer.get(other.id) ?? 0;
-        earning += (ptsA - ptsB) * config.unitValue;
-      }
-      playerEarnings[player.id] = (playerEarnings[player.id] ?? 0) + earning;
+    // Pairwise points settlement: each point differential × unitValue, with points
+    // on a doubled hole counted at its multiplier.
+    const weighted: Record<string, number> = {};
+    for (const s of stablefordResult.standings) {
+      weighted[s.playerId] = s.holePoints.reduce((sum, h) => sum + h.points * holeMultiplier(h.hole), 0);
     }
+    addMoney(pairwiseMoney(weighted, players, config.unitValue));
   }
 
   // ── Bingo Bango Bongo scoring ─────────────────────────────────────────────
   if (config.bingoBangoBongo && bbbResults && bbbResults.length > 0) {
-    const award = (winnerId: string | null) => {
+    const award = (winnerId: string | null, mult: number) => {
       if (!winnerId) return;
-      const earn = config.unitValue * (players.length - 1);
-      playerEarnings[winnerId] = (playerEarnings[winnerId] ?? 0) + earn;
+      const unit = config.unitValue * mult;
+      playerEarnings[winnerId] = (playerEarnings[winnerId] ?? 0) + unit * (players.length - 1);
       players.filter(p => p.id !== winnerId).forEach(p => {
-        playerEarnings[p.id] = (playerEarnings[p.id] ?? 0) - config.unitValue;
+        playerEarnings[p.id] = (playerEarnings[p.id] ?? 0) - unit;
       });
     };
     for (const result of bbbResults) {
-      award(result.bingoPlayerId);
-      award(result.bangoPlayerId);
-      award(result.bongoPlayerId);
+      const mult = holeMultiplier(result.holeNumber);
+      award(result.bingoPlayerId, mult);
+      award(result.bangoPlayerId, mult);
+      award(result.bongoPlayerId, mult);
     }
   }
 
@@ -314,11 +349,13 @@ export function calculateHouseGame(
   if (config.vegas && players.length >= 4) {
     vegasResult = calculateVegas(scores, players, holeInfo, config.unitValue, holeInfo.length, strokesMap);
     // Vegas earnings: team-based
+    // Each hole's point difference counts at the hole's multiplier.
     if (vegasResult.holeResults.length > 0) {
       const teamAIds = [players[0].id, players[1].id];
+      const teamAPoints = vegasResult.holeResults.reduce((sum, r) => sum + r.pointDiff * holeMultiplier(r.holeNumber), 0);
+      const teamAEarnings = teamAPoints * config.unitValue;
       for (const player of players) {
-        const isTeamA = teamAIds.includes(player.id);
-        const earnings = isTeamA ? vegasResult.teamAEarnings : vegasResult.teamBEarnings;
+        const earnings = teamAIds.includes(player.id) ? teamAEarnings : -teamAEarnings;
         playerEarnings[player.id] = (playerEarnings[player.id] ?? 0) + earnings;
       }
     }
@@ -331,6 +368,13 @@ export function calculateHouseGame(
     for (const standing of ninesResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
+    // Extra points for doubled holes
+    const extra: Record<string, number> = {};
+    for (const h of ninesResult.holeResults) {
+      const m = holeMultiplier(h.holeNumber) - 1;
+      for (const [pid, pts] of Object.entries(h.playerPoints)) extra[pid] = (extra[pid] ?? 0) + pts * m;
+    }
+    addMoney(pairwiseMoney(extra, players, config.unitValue));
   }
 
   // ── Defender ─────────────────────────────────────────────────────────────
@@ -340,6 +384,15 @@ export function calculateHouseGame(
     for (const standing of defenderResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
+    // Extra points for doubled holes
+    const extra: Record<string, number> = {};
+    for (const h of defenderResult.holeResults) {
+      const m = holeMultiplier(h.holeNumber) - 1;
+      for (const p of players) {
+        extra[p.id] = (extra[p.id] ?? 0) + (p.id === h.defenderId ? h.defenderPoints : h.attackerPoints) * m;
+      }
+    }
+    addMoney(pairwiseMoney(extra, players, config.unitValue));
   }
 
   // ── Sixes (Round Robin) ──────────────────────────────────────────────────
@@ -348,19 +401,6 @@ export function calculateHouseGame(
     sixesResult = calculateSixes(scores, players, holeInfo.length, config.unitValue, strokesMap);
     for (const standing of sixesResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
-    }
-  }
-
-  // ── Last Hole Double ──────────────────────────────────────────────────────
-  if (config.lastHoleDouble) {
-    const lastHole = totalHoles === 18 ? 18 : 9;
-    const lastResult = holeResults.find(h => h.holeNumber === lastHole);
-    if (lastResult) {
-      // Double all earnings on the last hole
-      for (const [pid, amt] of Object.entries(lastResult.earnings)) {
-        playerEarnings[pid] = (playerEarnings[pid] ?? 0) + amt; // add another copy = 2x
-      }
-      lastResult.activeBonuses.push('bonus_last_hole_double');
     }
   }
 
@@ -383,10 +423,10 @@ export function calculateHouseGame(
       const second = netEntries[1];
       // Award only if unique lowest AND made par or better
       if (best.net < second.net && best.net <= hole.par) {
-        const earn = config.unitValue * (players.length - 1);
-        playerEarnings[best.playerId] = (playerEarnings[best.playerId] ?? 0) + earn;
+        const unit = config.unitValue * holeMultiplier(holeNum);
+        playerEarnings[best.playerId] = (playerEarnings[best.playerId] ?? 0) + unit * (players.length - 1);
         players.filter(p => p.id !== best.playerId).forEach(p => {
-          playerEarnings[p.id] = (playerEarnings[p.id] ?? 0) - config.unitValue;
+          playerEarnings[p.id] = (playerEarnings[p.id] ?? 0) - unit;
         });
         if (hr) hr.activeBonuses.push('bonus_greenie');
       }
