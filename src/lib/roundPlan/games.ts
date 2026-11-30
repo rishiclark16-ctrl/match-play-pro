@@ -11,6 +11,7 @@ import type { DraftAssumption, DraftIssue, DraftPlayer, PlanGame, PlanGameType }
 import { normalizeName, sameFirstName } from './names';
 import { planFromSpec, resolveCustom } from './customPlan';
 import { PRESETS } from '@/lib/games/custom/presets';
+import { WOLF_AVAILABLE } from '@/lib/games/availability';
 
 /** The pros' Modified Stableford table (eagle 5, birdie 2, par 0, bogey -1, double or worse -3). */
 const MODIFIED_STABLEFORD = { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3, worse: -3 };
@@ -248,9 +249,9 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
     }
     const label = GAME_LABEL[g.type];
 
-    // Wolf needs the wolf's pick recorded on every hole, and nothing in the app records
-    // it yet, so a Wolf game could never pay. Left out, and said so, until it can.
-    if (g.type === 'wolf') {
+    // Wolf pays from the pick the scorekeeper records on each hole (WolfPickBar). If it
+    // is ever switched off again (WOLF_AVAILABLE), it is left out and said so.
+    if (g.type === 'wolf' && !WOLF_AVAILABLE) {
       assumptions.push({ field: 'games', message: "Wolf isn't in the app yet (it can't record the wolf's picks), so it's left out" });
       continue;
     }
@@ -303,8 +304,10 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
           config.carryover = g.carryover ?? false;
         }
         break;
-      // Wolf never reaches here: it is left out above until picks can be recorded.
-      // When it returns, it needs `config.carryover = g.carryover ?? false`.
+      case 'wolf':
+        config.carryover = g.carryover ?? false;
+        config.wolfPicks = [];
+        break;
       case 'vegas': {
         config.carryover = g.carryover ?? false;
         const t = resolveTeams(g.teams, players, label);

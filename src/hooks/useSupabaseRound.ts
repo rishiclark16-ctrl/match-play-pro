@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Round, Player, Score, Press, GameConfig } from '@/types/golf';
+import { Round, Player, Score, Press, GameConfig, WolfPick } from '@/types/golf';
+import { applyWolfPick } from '@/lib/games/wolf';
+import { withWolfResults } from '@/lib/games/wolfRound';
 import { Json } from '@/integrations/supabase/types';
 import {
   transformRound,
@@ -382,8 +384,24 @@ export function useSupabaseRound(roundId: string | null) {
     }
   }, [roundId]);
 
+  // Record the wolf's pick on a hole. Starts from the server's games so the write never
+  // drops another phone's change, and stores the re-scored wolfResults alongside.
+  const saveWolfPick = useCallback(async (gameId: string, pick: WolfPick): Promise<AsyncOperationResult> => {
+    if (!roundId || !round) return { success: false, error: 'No round' };
+    let base: GameConfig[] = round.games ?? [];
+    try {
+      const { data } = await supabase.from('rounds').select('games').eq('id', roundId).maybeSingle();
+      if (Array.isArray(data?.games)) base = data.games as unknown as GameConfig[];
+    } catch { /* offline: use what's on screen */ }
+    const next = withWolfResults({ ...round, games: applyWolfPick(base, gameId, pick) }, players, scores);
+    return updateGames(next.games);
+  }, [roundId, round, players, scores, updateGames]);
+
+  // Wolf hole results come from the recorded picks and the current scores.
+  const roundWithWolf = useMemo(() => withWolfResults(round, players, scores), [round, players, scores]);
+
   return {
-    round,
+    round: roundWithWolf,
     players,
     scores,
     presses,
@@ -396,5 +414,6 @@ export function useSupabaseRound(roundId: string | null) {
     addPress,
     completeRound,
     updateGames,
+    saveWolfPick,
   };
 }

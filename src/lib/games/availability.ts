@@ -1,9 +1,9 @@
 /**
- * Games that are built but not offered yet.
+ * Switches for games that can be hidden from setup.
  *
- * Wolf: the calculator pays from `wolfResults` (who the wolf picked on each hole), but
- * no screen records the pick (`WolfSelection` is not wired into the scorecard), so a
- * Wolf game always paid $0. Hidden in manual setup and left out by the voice builder
- * until the scorecard records picks.
+ * Wolf: pays from the pick the scorekeeper records on each hole (`GameConfig.wolfPicks`,
+ * recorded with `WolfPickBar` on the scorecard; hole results are derived by
+ * `resolveWolfResults`). Offered in manual setup and by the voice builder. Set to false
+ * to hide it again (manual setup hides it, the voice builder leaves it out with a note).
  */
-export const WOLF_AVAILABLE = false;
+export const WOLF_AVAILABLE = true;
