@@ -6,6 +6,7 @@ import { WatchPartyEmptyState } from './WatchPartyEmptyState';
 import { WatchPartyMessage } from '@/hooks/useWatchPartyChat';
 import { cn } from '@/lib/utils';
 import { hapticLight } from '@/lib/haptics';
+import { useBlockedUsers, withoutBlocked } from '@/hooks/useModeration';
 
 interface WatchPartyChatProps {
   messages: WatchPartyMessage[];
@@ -17,7 +18,10 @@ interface WatchPartyChatProps {
 
 const TIME_GROUP_GAP_MS = 5 * 60 * 1000; // 5 minutes
 
-export function WatchPartyChat({ messages, currentUserId, isRoundComplete, submitting, onSend }: WatchPartyChatProps) {
+export function WatchPartyChat({ messages: allMessages, currentUserId, isRoundComplete, submitting, onSend }: WatchPartyChatProps) {
+  // Messages from people the viewer blocked are never shown.
+  const { blockedIds } = useBlockedUsers();
+  const messages = withoutBlocked(allMessages, blockedIds, m => m.authorId);
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);

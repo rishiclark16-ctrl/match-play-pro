@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { WatchPartyMessage } from '@/hooks/useWatchPartyChat';
+import { ModerationMenu } from '@/components/social/ModerationMenu';
 
 interface WatchPartyChatBubbleProps {
   message: WatchPartyMessage;
@@ -72,6 +73,16 @@ export function WatchPartyChatBubble({ message, isSelf, showSender, showTimestam
           {message.body}
         </div>
       </div>
+
+      {/* Report / block, on other people's messages only */}
+      {!isSelf && (
+        <ModerationMenu
+          target={{ targetType: 'watch_party_message', targetId: message.id, targetUserId: message.authorId }}
+          targetName={message.authorName}
+          noun="message"
+          className="-ml-1 self-end"
+        />
+      )}
     </motion.div>
   );
 }
