@@ -216,7 +216,7 @@ export function WolfPickBar({ round, players, scores, currentHole, canEdit, onSa
 
       {otherNeeded.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {otherNeeded.map(h => (
+          {otherNeeded.slice(0, 3).map(h => (
             <button
               key={h}
               type="button"
@@ -226,6 +226,11 @@ export function WolfPickBar({ round, players, scores, currentHole, canEdit, onSa
               Hole {h} needs a pick
             </button>
           ))}
+          {otherNeeded.length > 3 && (
+            <span className="h-11 px-2 flex items-center text-[14px] font-semibold text-[#B42318]">
+              +{otherNeeded.length - 3} more
+            </span>
+          )}
         </div>
       )}
     </section>

@@ -104,7 +104,8 @@ export function WolfSection({
             <label htmlFor="wolfcarryover">Carryovers (pushes roll over)</label>
           </div>
           <div className={ruleNote}>
-            Lone Wolf: 3x • Blind Wolf: 6x
+            Partners: 2 points a man • Lone wolf: 4 from each • Blind wolf: 8 from each.
+            The scorekeeper records the wolf's pick on every hole.
           </div>
         </motion.div>
       )}

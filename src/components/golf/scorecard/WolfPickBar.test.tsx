@@ -89,6 +89,13 @@ describe('WolfPickBar', () => {
     expect(onGoToHole).toHaveBeenCalledWith(2);
   });
 
+  it('lists at most three earlier holes, then a count', () => {
+    const scores = [2, 3, 4, 5, 6].flatMap(h => players.map(p => score(p.id, h)));
+    setup({ hole: 7, scores });
+    expect(screen.getAllByRole('button', { name: /needs a pick/ })).toHaveLength(3);
+    expect(screen.getByText('+2 more')).toBeTruthy();
+  });
+
   it('players who are not scorekeepers see the pick but cannot make it', () => {
     setup({ canEdit: false });
     expect(screen.queryByRole('button', { name: /Lone wolf/ })).toBeNull();

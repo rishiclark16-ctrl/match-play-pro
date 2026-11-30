@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Round, Player, Score, Press, GameConfig, WolfPick } from '@/types/golf';
 import { applyWolfPick } from '@/lib/games/wolf';
 import { withWolfResults } from '@/lib/games/wolfRound';
-import { Json } from '@/integrations/supabase/types';
+import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import {
   transformRound,
   transformPlayer,
@@ -359,29 +359,24 @@ export function useSupabaseRound(roundId: string | null) {
   const updateGames = useCallback(async (games: GameConfig[]): Promise<AsyncOperationResult> => {
     if (!roundId) return { success: false, error: 'No round ID' };
 
-    try {
-      const { error } = await supabase
-        .from('rounds')
-        .update({
-          games: games as unknown as Json,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', roundId);
-
-      if (error) throw error;
+    // Through set_round_games() so promoted scorekeepers can write too; a write that
+    // RLS filters out (zero rows) is reported, not treated as saved.
+    const outcome = await saveRoundGames(supabase as unknown as SaveGamesClient, roundId, games);
+    if (outcome.ok) {
       setRound(prev => prev ? { ...prev, games } : null);
       return { success: true };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to update games';
-      // Games error handled
-      captureException(err instanceof Error ? err : new Error(message), {
+    }
+    if (outcome.reason === 'not_scorekeeper') {
+      toast.error(outcome.message);
+    } else {
+      captureException(outcome.error instanceof Error ? outcome.error : new Error(outcome.message), {
         context: 'updateGames',
         roundId,
         gameTypes: games.map(g => g.type)
       });
-      toast.error('Failed to update games', { description: 'Please try again' });
-      return { success: false, error: message };
+      toast.error("Couldn't save that change", { description: 'Check your signal and try again' });
     }
+    return { success: false, error: outcome.message };
   }, [roundId]);
 
   // Record the wolf's pick on a hole. Starts from the server's games so the write never
