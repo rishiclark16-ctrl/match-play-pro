@@ -117,6 +117,19 @@ test('custom game on the scorecard: rules, points and live money', async ({ page
   await expect(card).toContainText('1 point for the better high ball');
 });
 
+test('wolf: the scorekeeper records the pick on the scorecard', async ({ page }) => {
+  // The live round is scored through 12 with no picks: those holes need one, and the
+  // scorecard opens on 13 (rotation: Sam is the wolf).
+  await mockBackend(page, { games: [{ id: 'gw', type: 'wolf', stakes: 2, carryover: false, useNet: true, wolfPicks: [] }] });
+  await page.goto(`/round/${R_LIVE}`);
+  const bar = page.getByTestId('wolf-pick-bar');
+  await expect(bar).toBeVisible({ timeout: 15_000 });
+  await expect(bar.getByTestId('wolf-name')).toContainText('is the wolf');
+  await expect(bar.getByRole('button', { name: 'Hole 1 needs a pick' })).toBeVisible();
+  await bar.getByRole('button', { name: /^Lone wolf/ }).click();
+  await expect(bar.getByTestId('wolf-pick')).toContainText('lone wolf');
+});
+
 test('no AI: the offline parser still sets the round up, and says so', async ({ page }) => {
   await mockBackend(page, { ai: false });
   await page.goto('/play');

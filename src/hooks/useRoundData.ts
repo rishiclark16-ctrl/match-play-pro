@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { withWolfResults } from '@/lib/games/wolfRound';
 import { supabase } from '@/integrations/supabase/client';
 import { useRounds } from '@/hooks/useRounds';
 import { Round, Player, Score, Press, HoleInfo, GameConfig } from '@/types/golf';
@@ -149,8 +150,11 @@ export function useRoundData(roundId: string | undefined): UseRoundDataResult {
   const players = localRound ? getPlayersForRound(roundId || '') : supabasePlayers;
   const presses = localRound ? getPressesForRound(roundId || '') : supabasePresses;
 
+  // Wolf hole results come from the recorded picks and the scores.
+  const roundWithWolf = useMemo(() => withWolfResults(round, players, scores), [round, players, scores]);
+
   return {
-    round,
+    round: roundWithWolf,
     players,
     scores,
     presses,

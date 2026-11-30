@@ -75,10 +75,17 @@ describe('buildGamesFromToggles', () => {
       expect(games).toHaveLength(0);
     });
 
-    // Hidden until the scorecard records the wolf's picks (games/availability.ts).
-    it('leaves Wolf out while it is unavailable', () => {
-      expect(buildGamesFromToggles({ ...baseArgs, validPlayerCount: 3, wolfEnabled: true }).games).toHaveLength(0);
-      expect(buildGamesFromToggles({ ...baseArgs, validPlayerCount: 4, wolfEnabled: true }).games).toHaveLength(0);
+    // The scorecard records the wolf's picks (WolfPickBar), so Wolf is offered again.
+    it('adds Wolf for 3 or 4 players, ready to record picks', () => {
+      for (const n of [3, 4]) {
+        const { games } = buildGamesFromToggles({ ...baseArgs, validPlayerCount: n, wolfEnabled: true, wolfStakes: '3', wolfCarryover: true });
+        expect(games).toHaveLength(1);
+        expect(games[0]).toMatchObject({ type: 'wolf', stakes: 3, carryover: true, wolfPicks: [], useNet: true });
+      }
+    });
+
+    it('skips Wolf with 5 players', () => {
+      expect(buildGamesFromToggles({ ...baseArgs, validPlayerCount: 5, wolfEnabled: true }).games).toHaveLength(0);
     });
 
     // calculateNassau settles only two players.

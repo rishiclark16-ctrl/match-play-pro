@@ -248,12 +248,6 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
     }
     const label = GAME_LABEL[g.type];
 
-    // Wolf needs the wolf's pick recorded on every hole, and nothing in the app records
-    // it yet, so a Wolf game could never pay. Left out, and said so, until it can.
-    if (g.type === 'wolf') {
-      assumptions.push({ field: 'games', message: "Wolf isn't in the app yet (it can't record the wolf's picks), so it's left out" });
-      continue;
-    }
 
     if (g.type === 'match' && g.teamScoring && g.teamScoring !== 'best' && n !== 4) {
       issues.push({ field: 'games', message: `${TEAM_SCORING_LABEL[g.teamScoring]} needs two teams of two; you have ${n} players` });
@@ -303,8 +297,11 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
           config.carryover = g.carryover ?? false;
         }
         break;
-      // Wolf never reaches here: it is left out above until picks can be recorded.
-      // When it returns, it needs `config.carryover = g.carryover ?? false`.
+      // Wolf pays from the pick the scorekeeper records on each hole (WolfPickBar).
+      case 'wolf':
+        config.carryover = g.carryover ?? false;
+        config.wolfPicks = [];
+        break;
       case 'vegas': {
         config.carryover = g.carryover ?? false;
         const t = resolveTeams(g.teams, players, label);

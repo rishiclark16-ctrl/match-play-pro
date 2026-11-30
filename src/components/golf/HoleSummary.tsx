@@ -103,15 +103,16 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
 
   // Get Wolf context
   const wolfContext = useMemo(() => {
-    if (!wolfGame || players.length !== 4) return null;
+    if (!wolfGame || (players.length !== 3 && players.length !== 4)) return null;
     return getWolfHoleContext(
       players,
       currentHole,
       wolfGame.wolfResults || [],
       wolfGame.stakes,
-      wolfGame.carryover ?? true
+      wolfGame.carryover ?? false,
+      { picks: wolfGame.wolfPicks, totalHoles: round.holes }
     );
-  }, [wolfGame, players, currentHole]);
+  }, [wolfGame, players, currentHole, round.holes]);
 
   // House game context — skins pot + active bonuses for this hole
   const houseGameEntry = round.games?.find(g => g.type === 'house');
@@ -220,8 +221,9 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
   if (wolfContext) {
     tiles.push({
       key: 'wolf',
-      label: wolfContext.isBlindWolf ? 'Blind wolf' : wolfContext.isLoneWolf ? 'Lone wolf' : 'Wolf',
-      value: `$${wolfContext.potValue}${wolfContext.carryovers > 0 ? ` +${wolfContext.carryovers}` : ''}`,
+      label: (wolfContext.isBlindWolf ? 'Blind wolf' : wolfContext.isLoneWolf ? 'Lone wolf' : 'Wolf')
+        + (wolfContext.carryovers > 0 ? ` · ${wolfContext.carryovers} carried` : ''),
+      value: `$${wolfContext.potValue}`,
       sub: wolfContext.message,
       hot: true,
     });

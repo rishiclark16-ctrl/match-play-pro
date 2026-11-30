@@ -111,13 +111,15 @@ export function buildGamesFromToggles(args: BuildGamesArgs): BuildGamesResult {
     games.push({ id: generateId(), type: 'bestball', stakes: 0, teams });
   }
 
-  // Wolf is hidden in setup (WOLF_AVAILABLE): nothing records the wolf's picks, so it can't pay.
+  // Wolf pays from the pick the scorekeeper records on each hole (wolfPicks, filled in on
+  // the scorecard). WOLF_AVAILABLE is the switch if it ever has to be hidden again.
   if (WOLF_AVAILABLE && wolfEnabled && (validPlayerCount === 3 || validPlayerCount === 4)) {
     games.push({
       id: generateId(),
       type: 'wolf',
       stakes: Number(wolfStakes) || 2,
       carryover: wolfCarryover,
+      wolfPicks: [],
     });
   }
 

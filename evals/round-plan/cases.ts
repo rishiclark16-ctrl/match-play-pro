@@ -280,13 +280,13 @@ export const CASES: EvalCase[] = [
     id: 'wolf', catalog: ['wolf'],
     text: 'wolf for a dollar a point with Jack Jim and Tim',
     expect: { players: FOUR, games: [{ type: 'wolf', stake: 1 }] },
-    // The model should still hear Wolf; the app leaves it out until it can record picks.
-    engine: { assumption: "Wolf isn't in the app yet" },
+    engine: { games: [{ type: 'wolf', stakes: 1, carryover: false, wolfPicks: [] }] },
   },
   {
     id: 'wolf-carry', catalog: ['wolf'],
     text: '$2 wolf with carryovers, me Jim Tim and Jack',
     expect: { players: ['Jim', 'Tim', 'Jack'], games: [{ type: 'wolf', stake: 2, carryover: true }] },
+    engine: { games: [{ type: 'wolf', stakes: 2, carryover: true, wolfPicks: [] }] },
   },
   {
     id: 'vegas-quarter', catalog: ['vegas'],

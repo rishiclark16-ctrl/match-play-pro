@@ -6,7 +6,8 @@ import { calculateSkins, StrokesPerHoleMap } from '@/lib/games/skins';
 import { calculateNassau, canPress, createPress } from '@/lib/games/nassau';
 import { calculateStableford } from '@/lib/games/stableford';
 import { calculateBestBall } from '@/lib/games/bestball';
-import { calculateWolf } from '@/lib/games/wolf';
+import { calculateWolf, wolfPickNeededHoles } from '@/lib/games/wolf';
+import { isWolfWithPicks } from '@/lib/games/wolfRound';
 import { calculateMatchPlay, calculateFourballMatchPlay, fourballOptions } from '@/lib/games/matchPlay';
 import { calculateVegas } from '@/lib/games/vegas';
 import { calculateNines } from '@/lib/games/nines';
@@ -111,8 +112,13 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
 
   const wolfResult = useMemo(() => {
     if (!wolfGame || (players.length !== 3 && players.length !== 4)) return null;
-    return calculateWolf(scores, players, wolfGame.wolfResults || [], wolfGame.stakes, wolfGame.carryover ?? true, round.holes);
+    return calculateWolf(scores, players, wolfGame.wolfResults || [], wolfGame.stakes, wolfGame.carryover ?? false, round.holes);
   }, [wolfGame, scores, players, round.holes]);
+
+  const wolfPickNeeded = useMemo(() => {
+    if (!wolfGame || !isWolfWithPicks(wolfGame) || (players.length !== 3 && players.length !== 4)) return [];
+    return wolfPickNeededHoles(wolfGame, players, scores, round.holeInfo);
+  }, [wolfGame, scores, players, round.holeInfo]);
 
   const vegasResult = useMemo(() => {
     if (!vegasGame || players.length !== 4) return null;
@@ -236,7 +242,7 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
   }
 
   if (wolfGame && wolfResult) {
-    sections.push(<WolfSection key="wolf" wolfGame={wolfGame} wolfResult={wolfResult} players={players} currentHole={currentHole} />);
+    sections.push(<WolfSection key="wolf" wolfGame={wolfGame} wolfResult={wolfResult} players={players} currentHole={currentHole} totalHoles={round.holes} pickNeeded={wolfPickNeeded} />);
   }
 
   if (vegasGame && vegasResult) {
