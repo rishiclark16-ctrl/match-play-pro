@@ -1,17 +1,26 @@
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
-/** Full-screen crossfading golf video background for the sign-in landing page. */
+/**
+ * Full-screen crossfading golf video background for the sign-in landing page.
+ *
+ * The videos are 720p H.264, no audio, ~1 MB each. A still of the first
+ * video's first frame sits underneath, so the screen is never empty while a
+ * video loads, when autoplay is blocked (iOS Low Power Mode) or when the user
+ * prefers reduced motion (then no video is loaded at all). Nothing on the
+ * sign-in screen waits for a video.
+ */
 const GOLF_VIDEOS = [
   '/videos/golf-bg-1.mp4',
   '/videos/golf-bg-2.mp4',
   '/videos/golf-bg-3.mp4',
 ];
+const GOLF_POSTER = '/videos/golf-bg-poster.jpg';
 
 const VIDEO_CROSSFADE = 1.8; // seconds for crossfade transition
 const CROSSFADE_LEAD = 2.0; // start crossfade this many seconds before video ends
 
-export function GolfCanvas() {
+function GolfVideos() {
   const [activeIndex, setActiveIndex] = useState(0);
   const videoRefs = [
     useRef<HTMLVideoElement>(null),
@@ -21,17 +30,20 @@ export function GolfCanvas() {
   const transitionScheduled = useRef(false);
 
   useEffect(() => {
-    // Start playing the first video and preload all others
-    videoRefs.forEach((ref, i) => {
-      const el = ref.current;
-      if (!el) return;
-      if (i === 0) {
-        el.play().catch(() => {});
-      } else {
-        // Preload by loading enough data
-        el.load();
-      }
+    const first = videoRefs[0].current;
+    first?.play().catch(() => {
+      // Autoplay refused (e.g. Low Power Mode): the poster stays visible.
     });
+
+    // Load the next video only once the current one is playing, so the first
+    // one gets the bandwidth (matters on the web; in the app they're local).
+    const preloadNext = (index: number) => () => {
+      const next = videoRefs[(index + 1) % GOLF_VIDEOS.length].current;
+      if (next && next.preload !== 'auto') {
+        next.preload = 'auto';
+        next.load();
+      }
+    };
 
     // Poll timeupdate to start crossfade before current video ends
     const handleTimeUpdate = (index: number) => () => {
@@ -64,11 +76,14 @@ export function GolfCanvas() {
       if (el) {
         const tuHandler = handleTimeUpdate(i);
         const endHandler = handleEnded(i);
+        const playingHandler = preloadNext(i);
         el.addEventListener('timeupdate', tuHandler);
         el.addEventListener('ended', endHandler);
+        el.addEventListener('playing', playingHandler);
         cleanups.push(() => {
           el.removeEventListener('timeupdate', tuHandler);
           el.removeEventListener('ended', endHandler);
+          el.removeEventListener('playing', playingHandler);
         });
       }
     });
@@ -80,7 +95,7 @@ export function GolfCanvas() {
   }, []);
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <>
       {GOLF_VIDEOS.map((src, i) => (
         <motion.video
           key={src}
@@ -88,12 +103,33 @@ export function GolfCanvas() {
           src={src}
           muted
           playsInline
-          preload="auto"
+          aria-hidden="true"
+          preload={i === 0 ? 'auto' : 'none'}
+          initial={false}
           animate={{ opacity: activeIndex === i ? 1 : 0 }}
           transition={{ duration: VIDEO_CROSSFADE, ease: [0.4, 0, 0.2, 1] }}
           className="absolute inset-0 w-full h-full object-cover"
         />
       ))}
+    </>
+  );
+}
+
+export function GolfCanvas() {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      {/* Still frame: shows instantly, and is all that shows with reduced motion */}
+      <img
+        src={GOLF_POSTER}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover"
+      />
+
+      {!reduceMotion && <GolfVideos />}
 
       {/* Dark overlay for text readability */}
       <div className="absolute inset-0 pointer-events-none" style={{
