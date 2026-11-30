@@ -144,3 +144,26 @@ export function netPayments(players: Named[], payments: Payment[]): NetSettlemen
   }
   return out.sort((x, y) => y.amount - x.amount);
 }
+
+export interface GhostSplit {
+  /** What real players owe a ghost: the ghost pot (settled outside the round's money). */
+  potEntries: NetSettlement[];
+  potAmount: number;
+  /** Settlements between real players only. What a ghost "owes" is dropped: nobody pays it. */
+  realSettlements: NetSettlement[];
+}
+
+/**
+ * Splits settlements into the ghost pot and real players' money. A ghost (an absent
+ * member scored at net par) isn't a person, so money owed to one goes into a pot and
+ * money a ghost "owes" isn't paid by anyone. The results screen and the group tab
+ * both use this, so they always agree.
+ */
+export function splitGhostMoney(settlements: NetSettlement[], ghostIds: ReadonlySet<string>): GhostSplit {
+  const potEntries = settlements.filter(s => ghostIds.has(s.toPlayerId) && !ghostIds.has(s.fromPlayerId));
+  return {
+    potEntries,
+    potAmount: cents(potEntries.reduce((sum, s) => sum + s.amount, 0)),
+    realSettlements: settlements.filter(s => !ghostIds.has(s.fromPlayerId) && !ghostIds.has(s.toPlayerId)),
+  };
+}

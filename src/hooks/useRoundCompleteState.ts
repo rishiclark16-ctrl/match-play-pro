@@ -5,6 +5,7 @@ import { StrokesPerHoleMap } from '@/lib/games/skins';
 import { NetSettlement } from '@/lib/games/settlement';
 import { calculateMatchPlay, MatchPlayResult } from '@/lib/games/matchPlay';
 import { computeRoundMoney, gameSettlements, type GameResults, type RoundMoney } from '@/lib/games/roundMoney';
+import { splitGhostMoney } from '@/lib/games/moneyLedger';
 import {
   calculateMatchPlayStrokes,
   buildMatchPlayStrokesMap,
@@ -186,22 +187,12 @@ export function useRoundCompleteSettlements({
   const gameResults = money?.results ?? null;
   const settlements = useMemo(() => money?.settlements ?? [], [money]);
 
-  // Ghost pot: amounts that would flow TO ghost players — real players owe this to the pot
-  const ghostPotEntries = useMemo(
-    () => settlements.filter(s => ghostPlayerIds.has(s.toPlayerId)),
-    [settlements, ghostPlayerIds]
-  );
-
-  const ghostPotAmount = useMemo(
-    () => ghostPotEntries.reduce((sum, s) => sum + s.amount, 0),
-    [ghostPotEntries]
-  );
-
-  // Exclude all ghost-involving settlements from regular settlement tracking
-  const nonGhostSettlements = useMemo(
-    () => settlements.filter(s => !ghostPlayerIds.has(s.fromPlayerId) && !ghostPlayerIds.has(s.toPlayerId)),
-    [settlements, ghostPlayerIds]
-  );
+  // Ghost pot (what real players owe a ghost) and real players' settlements. The group
+  // tab uses the same split (buildLedgerEntries), so the two always agree.
+  const ghostSplit = useMemo(() => splitGhostMoney(settlements, ghostPlayerIds), [settlements, ghostPlayerIds]);
+  const ghostPotEntries = ghostSplit.potEntries;
+  const ghostPotAmount = ghostSplit.potAmount;
+  const nonGhostSettlements = ghostSplit.realSettlements;
 
   // House game derived config (used for banners + rain-shortened detection)
   const houseGameConfig = useMemo<HouseGameConfig | null>(() => {
