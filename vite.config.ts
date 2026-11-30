@@ -146,7 +146,11 @@ export default defineConfig(({ mode }) => ({
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-query': ['@tanstack/react-query'],
           'vendor-utils': ['date-fns', 'clsx', 'tailwind-merge', 'sonner'],
-          'vendor-sentry': ['@sentry/react'],
+          // Sentry is not grouped here on purpose: lib/sentrySdk.ts and
+          // lib/sentryReplay.ts are both dynamically imported after first paint,
+          // and leaving Sentry ungrouped lets Rollup split Session Replay (the
+          // biggest part) into its own chunk that loads a few seconds later.
+          // PostHog is likewise only reached through a dynamic import.
           'vendor-posthog': ['posthog-js'],
           'vendor-capacitor': [
             '@capacitor/core',
