@@ -263,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 44 files in `supabase/migrations/`
+- **Migrations:** 46 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1497 pass, 0 fail** (1494 across 71 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1494 tests)
+**1610 pass, 0 fail** (1607 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1607 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -487,7 +487,7 @@ Phase P3.2 (money calculation defects, Notion "09.2 Money Calculation Defects") 
 - **M9** New `isPenaltyPropBet()` in `types/betting.ts`; snake debits the recorded player in `settlement.ts` and `moneyTracker.ts`. `PropBetSheet` says "Who 3-putted?" / "X pays $N each".
 - **M10** `format_nines` added to `parse-house-game` VALID_IDS + prompt. `parserParity.test.ts` fails if any catalogue primitive is missing from either list. **Edge function must be redeployed for this to take effect.**
 - **M11** `useOfflineSync` upserts on `player_id,hole_number`; no false "synced" toast; failures → `logger.error` (Sentry).
-- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **153** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153)). Lower `TS_BASELINE` as errors are fixed; never raise it.
+- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **137** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153 → 137)). Lower `TS_BASELINE` as errors are fixed; never raise it.
 - New regression tests call the calculators the way the app does (`moneyTracker.callsites.test.ts`) plus randomised zero-sum invariants for Wolf and Skins.
 
 Phase P3.3 (design system v5 "Fairway Day") — 2026-11-21/22, **complete**:
@@ -632,19 +632,17 @@ Phase P3.12 (team review) — 2026-11-27:
   - ~~"Editors can…" score policies~~ fixed in P3.13.
 - **Open, money (verified):**
   - ~~Settle-up without `strokesPerHole`; strokes map only for skins/Nassau; net decided four ways; Wolf never pays; Nassau 3+ pays $0; duplicate auto-presses~~ fixed in P3.13 (Wolf hidden, not fixed).
-  - Ghost money is booked to the host on the group tab.
-  - House games: back-nine skins pays $0; par-5 double and last-hole double are partly ignored.
+  - ~~Ghost money booked to the host on the group tab; house-game back-nine skins / par-5 / last-hole doubles~~ fixed in P3.15.
 - **Open, reliability (verified):**
   - ~~No `<Toaster />`; offline queue unused; no refetch on resume; channel-name reuse; "Round not found" on a network error~~ fixed in P3.13.
-  - "Finish round" by a non-creator silently does nothing.
-  - plan-round failures aren't logged client-side.
+  - ~~"Finish round" by a non-creator; plan-round failures not logged~~ fixed in P3.15.
 - **Open, simplify:**
-  - Four money paths: the live tracker, the preview, settle-up and `RoundDashboard`. Replace them with one `computeRoundMoney()` plus golden tests.
+  - ~~Four money paths~~ one `computeRoundMoney()` + golden tests (P3.15).
   - Two AI rule builders: fold `parse-house-game` into plan-round.
   - 49 unreachable files and ~25 unused packages; 3 money formatters; 946 hardcoded hex colours (tokens lack `<alpha-value>`).
   - Auth, profile and subscription are fetched per component (45 / 10 / 13 copies).
   - Stats hit the 1,000-row cutoff.
-  - ~1.1 MB of JS is parsed at launch (Sentry replay and PostHog are eager) and 21 MB of sign-in videos ship in the app.
+  - ~~1.1 MB of JS at launch, 21 MB of sign-in videos~~ 733 kB and 3 MB (P3.15).
 - **CLAUDE.md corrections:** routes list, migration count (41), voice pipeline, 15 lint warnings (14 `react-refresh` + 1 deps). The "untracked directories" open item is mostly gone: `out/`, `content/`, `public/audio`, `public/screens` no longer exist, while `brand/` and `previews/` are tracked.
 - Test baseline: **1485 unit + 3 page**, typecheck 157.
 
@@ -677,6 +675,21 @@ Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 
 - Pages created 2026-11-28 (drafts): Say it and play `ppid=e9799cb6-257c-40ec-8c18-588d3cfbca84`, Betting games `b8b0542c-9d39-4cf5-b5c5-e19ce2aef199`, Voice scoring `1cf8ee69-c2bb-4efc-9db7-07343e660ce7`, Settle up `f4dd5d74-741b-4442-b45b-68d0a7abe9f1`, MATCH GOLF (user-made) `3971b989-dab7-47e5-94ab-91cfdcfcfc57`. App Store id `6758272932`.
 - 3.1 was never submitted; 3.2 (PR #14, the app session's login/money/sync/security fixes) is the release submitted with the 5 pages.
 - **Certificate limit:** every cloud-signed CI build creates a "Created via API" Apple Development certificate; at ~10 Apple refuses ("Your account has reached the maximum number of certificates"). `scripts/appstore/certs.mjs` (`list` / `revoke-ci`, App Store workflow tasks `certificates` / `revoke-ci-certificates`) lists them and revokes only DEVELOPMENT certs named "Created via API". `testflight.yml` now runs `revoke-ci` before every build. On 2026-11-28 the team had 10 CI certs + Rishi's own development, Developer ID Application and iOS Distribution certs; the 10 were revoked.
+
+Phase P3.15 (agent team: one money calculation, Wolf, reliability, launch speed) — 2026-11-29/30, on `claude/matchplay-golf-app-2hb6ib`:
+- **How it ran:** the orchestrator (this session) split the work into four agents, each in its own git worktree (`.claude/worktrees/agent-*`), with no file overlap; they couldn't push, deploy or touch prod. Two container restarts interrupted three of them; their worktrees survived and replacement agents finished from the uncommitted state. The orchestrator reviewed each branch, merged it, re-ran every check on the combined code, applied the migrations and ran the full QA suite. Lesson: agents should commit after each item, so a restart loses little.
+- **One money calculation (Agent A):** `src/lib/games/roundMoney.ts` `computeRoundMoney(input)` (+ `moneyLedger.ts` for netting, `hooks/useRoundMoney.ts`) is the only money source for the live tracker (`calculateLiveMoney` is a wrapper), the preview (`useSettlementPreview`), settle-up (`useRoundCompleteSettlements`) and `RoundDashboard`. `settlement.ts`, `moneyTracker.ts`, `useGameResults` lost ~1,000 lines of duplicated logic. `roundMoney.golden.test.ts`: 10 hand-checked rounds, each through all four screens, equal totals summing to zero (net match, Nassau + auto-press, skins with carries, best-ball match, low total per hole, the QA round Sam +$22, 3-player Nassau custom, props with a snake, a ghost round, a 9-hole round). Game cards (`GamesSection`) follow the same rules: the match card uses `gameIsNet`, the skins card counts every fully scored hole, a snake shows as what the player pays.
+  - **Ghost money:** the group tab (`buildLedgerEntries`, `useAddToTab`) leaves every ghost settlement off, like the results screen's ghost pot (shared `splitGhostMoney`); it no longer books it to the host.
+  - **House games:** back-nine skins paid $0 (holes 1-9 searched for back-nine scores); `calculateSkins` takes a first hole. "Par 5s double" only added a label and "last hole doubles" only doubled bonuses on hole 18/9: both now multiply every per-hole bet (skins incl. carries, bonuses, greenies, Stableford, BBB, Vegas, Nines, Defender) on the round's last hole; both together = ×4. Nassau/Sixes/Rabbit/Quota have no per-hole stake (the rules screen says so).
+  - **2-player Nassau on 9 holes** pays one bet (front and overall were the same holes, paid twice).
+- **Wolf is back (Agent D):** `WOLF_AVAILABLE = true`. Scorecard card `scorecard/WolfPickBar.tsx`: "Sam is the wolf", the scorekeeper taps a partner, Lone wolf or Blind wolf (blind only before anyone scores the hole; always alone; pays `blindWolfMultiplier`, default 2×), Change keeps the wolf. The stored truth is `GameConfig.wolfPicks`; `lib/games/wolfRound.ts` `resolveWolfResults`/`withWolfResults` derives `wolfResults` from picks + scores (score corrections re-score), attached in `useSupabaseRound`/`useRoundData`, so money still flows through `calculateWolfStandings`. A fully scored hole with no pick is "Pick needed" and stays out of the money (chips jump to earlier holes). Catch-up on 17-18 (18-hole only): last on points, ties to the earliest seat; a saved pick keeps its wolf. `wolf.ts` bugs fixed: running carryover never reset; Wolf card carryover default `?? true` → false; hole summary for 3 players. Setup note corrected (partners 2 a man, lone 4 from each, blind 8). Voice builder plans Wolf again (carryover, empty picks).
+- **Scorekeeper writes (Agents B + D), migrations applied to prod:**
+  - `20261128000000_finish_round_scorekeepers`: `finish_round(round_id)` (SECURITY DEFINER, `is_scorekeeper`, sets only `status`/`updated_at`). The only `rounds` UPDATE policy is creator-only, so a promoted scorekeeper's finish matched 0 rows, PostgREST said 200 and the app navigated to results while the round stayed live. `lib/finishRound.ts` (falls back to the UPDATE + `.select('id')` before the function exists); `useFinishRound` awaits the server and stays put on failure; non-scorekeepers don't see Finish / End round early ("The scorekeeper finishes the round").
+  - `20261128000100_set_round_games_scorekeepers`: `set_round_games(round_id, games jsonb)` (scorekeepers only; array ≤256 KB; sets only `games`/`updated_at`). `lib/saveRoundGames.ts`; every `updateGames` goes through it; failures toast instead of vanishing. Any scorekeeper can now rewrite the round's games (incl. stakes), which matches the game settings sheet they already see.
+- **AI fallback logging (Agent B):** `lib/planRoundClient.ts` returns `{plan}` or `{plan: null, fallback: {reason: timeout|http_error|network|invalid_response, ms, status?, server_error?}}`; `reportPlanFallback` → `logger.error` (Sentry) + PostHog `ai_round_fallback` (offline network failures only a breadcrumb). Never logs the sentence or friends' names (tested).
+- **Launch speed (Agent C):** startup JS (entry + modulepreloads) **1,169 → 733 kB raw, 371 → 227 kB gzip**; web bundle 34.7 → 16.9 MB. Sentry (`lib/sentrySdk.ts`), Session Replay (`sentryReplay.ts`, +5 s) and PostHog (`posthogSdk.ts`) load by dynamic import after first paint (`lib/whenIdle.ts`). `lib/sentry.ts`/`posthog.ts` are facades that queue calls in order (max 100) and replay them; `initSentry()` catches uncaught errors/rejections until Sentry's handlers take over, and an early error loads the SDK at once. Tested in `sentry.test.ts`/`posthog.test.ts`. Sign-in videos 20.8 → 3.0 MB (re-encoded, no audio) + `golf-bg-poster.jpg` shown first; the form never waits on a video.
+- Measured with `bun run build` and a script summing `dist/index.html`'s entry + modulepreload chunks.
+- Checks on the merged code: **1607 unit + 3 page**, typecheck **137**, lint 0 errors (14 warnings), build OK, **QA 107/107** (incl. the new Wolf journey).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
