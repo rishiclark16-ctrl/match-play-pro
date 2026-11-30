@@ -11,7 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useAuth } from '@/hooks/useAuth';
 import { useModeration } from '@/hooks/useModeration';
 import { ReportSheet, type ReportTarget } from './ReportSheet';
 import { cn } from '@/lib/utils';
@@ -35,14 +34,13 @@ type Mode = null | 'menu' | 'report' | 'block';
  * Renders nothing on the user's own content.
  */
 export function ModerationMenu({ target, targetName, noun, tone = 'default', className }: ModerationMenuProps) {
-  const { user } = useAuth();
-  const { block, unblock, isBlocked } = useModeration();
+  const { userId, block, unblock, isBlocked } = useModeration();
   const [mode, setMode] = useState<Mode>(null);
   const [working, setWorking] = useState(false);
 
   const personId = target.targetUserId ?? null;
-  const ownContent = !!user && (personId === user.id || (target.targetType === 'profile' && target.targetId === user.id));
-  if (!user || ownContent) return null;
+  const ownContent = personId === userId || (target.targetType === 'profile' && target.targetId === userId);
+  if (!userId || ownContent) return null;
 
   const name = firstName(targetName);
   const blocked = isBlocked(personId);

@@ -47,6 +47,16 @@ export const REPORT_DETAILS_MAX = 500;
 
 const UNIQUE_VIOLATION = '23505';
 
+// The client is read through `db` so tests can hand in a stand-in directly (bun shares
+// module mocks of the Supabase client across test files, so spying on it is unreliable).
+type Db = Pick<typeof supabase, 'from'>;
+let db: Db = supabase;
+
+/** Test seam: use a stand-in client (null restores the real one). */
+export function __setModerationClientForTests(client: Db | null) {
+  db = client ?? supabase;
+}
+
 // ---------------------------------------------------------------------------
 // Blocked-users store (shared by every component, loaded once per user)
 // ---------------------------------------------------------------------------
@@ -82,7 +92,7 @@ export async function loadBlockedUsers(userId: string): Promise<void> {
   if (blockState.userId === userId && (blockState.status === 'loading' || blockState.status === 'ready')) return;
   setBlockState({ userId, ids: blockState.userId === userId ? blockState.ids : EMPTY, status: 'loading' });
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('user_blocks')
       .select('blocked_id')
       .eq('blocker_id', userId);
@@ -110,10 +120,17 @@ function removeBlocked(userId: string, blockedId: string) {
   setBlockState({ ...blockState, ids });
 }
 
+/**
+ * The blocked set right now, without subscribing to changes. For code that only needs
+ * it when it runs (search, list filtering on the next render).
+ */
+export function blockedIdsFor(userId: string | null | undefined): ReadonlySet<string> {
+  return userId && blockState.userId === userId ? blockState.ids : EMPTY;
+}
+
 /** Test seam: reset the shared store between tests. */
 export function __resetBlockStoreForTests() {
   blockState = { userId: null, ids: EMPTY, status: 'idle' };
-  listeners.forEach((l) => l());
 }
 
 /** Drops anything authored by a blocked user. */
@@ -166,7 +183,7 @@ export function useModeration() {
     if (!input.targetId) return { success: false, error: "Couldn't send your report. Try again." };
     const details = input.details?.trim().slice(0, REPORT_DETAILS_MAX) || null;
     try {
-      const { error } = await supabase.from('content_reports').insert({
+      const { error } = await db.from('content_reports').insert({
         reporter_id: userId,
         target_type: input.targetType,
         target_id: input.targetId,
@@ -191,7 +208,7 @@ export function useModeration() {
     if (!userId) return { success: false, error: 'Sign in to block.' };
     if (!blockedId || blockedId === userId) return { success: false, error: "You can't block yourself." };
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('user_blocks')
         .insert({ blocker_id: userId, blocked_id: blockedId });
       if (error && errorCode(error) !== UNIQUE_VIOLATION) throw error;
@@ -206,7 +223,7 @@ export function useModeration() {
     // Blocking ends any friendship or friend request between the two. The block
     // already stands if this fails, so it is logged, not returned as an error.
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('friendships')
         .delete()
         .or(`and(user_id.eq.${userId},friend_id.eq.${blockedId}),and(user_id.eq.${blockedId},friend_id.eq.${userId})`);
@@ -220,7 +237,7 @@ export function useModeration() {
   const unblock = useCallback(async (blockedId: string): Promise<ModerationResult> => {
     if (!userId) return { success: false, error: 'Sign in to unblock.' };
     try {
-      const { error } = await supabase
+      const { error } = await db
         .from('user_blocks')
         .delete()
         .eq('blocker_id', userId)
@@ -235,5 +252,5 @@ export function useModeration() {
     return { success: true };
   }, [userId]);
 
-  return { report, block, unblock, blockedIds, isBlocked };
+  return { userId, report, block, unblock, blockedIds, isBlocked };
 }

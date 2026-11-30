@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 // spyOn (not vi.mock) for shared modules, so nothing leaks into other test files.
-import { supabase } from '@/integrations/supabase/client';
 import * as authModule from '@/hooks/useAuth';
 import * as posthogModule from '@/lib/posthog';
-import { useModeration, useBlockedUsers, withoutBlocked, __resetBlockStoreForTests } from './useModeration';
+import { useModeration, useBlockedUsers, withoutBlocked, __resetBlockStoreForTests, __setModerationClientForTests } from './useModeration';
+
+// The hook reads Supabase through a test seam: other test files replace the client
+// module with their own stand-ins (bun shares module mocks), so spying on it is unreliable.
+type FromImpl = (table: string) => unknown;
+function setFrom(impl: FromImpl) {
+  __setModerationClientForTests({ from: impl } as unknown as Parameters<typeof __setModerationClientForTests>[0]);
+}
 
 const ME = 'me-1';
 const JACK = 'jack-2';
@@ -40,12 +46,12 @@ let captureSpy: ReturnType<typeof vi.fn>;
 
 function mockTables(tables: Tables) {
   calls = {};
-  vi.spyOn(supabase, 'from').mockImplementation(((table: string) => {
+  setFrom(((table: string) => {
     const t = tables[table as keyof Tables];
     const result = typeof t === 'function' ? t() : t ?? { data: [], error: null };
     calls[table] ??= {};
     return chain(result, calls[table]);
-  }) as unknown as typeof supabase.from);
+  }));
 }
 
 beforeEach(() => {
@@ -57,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  __setModerationClientForTests(null);
   __resetBlockStoreForTests();
 });
 
@@ -115,7 +122,7 @@ describe('useModeration.report', () => {
   });
 
   it('returns an error (never throws) when the network call throws', async () => {
-    vi.spyOn(supabase, 'from').mockImplementation((() => { throw new Error('offline'); }) as unknown as typeof supabase.from);
+    setFrom((() => { throw new Error('offline'); }));
     const { result } = renderHook(() => useModeration());
 
     let res: Awaited<ReturnType<typeof result.current.report>> | undefined;

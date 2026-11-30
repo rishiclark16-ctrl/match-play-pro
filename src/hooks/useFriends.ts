@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { sendPushToProfiles } from '@/lib/pushUtils';
@@ -9,7 +9,7 @@ import {
   formatResetTime,
 } from '@/lib/rateLimiter';
 import { normalizePhone } from '@/lib/validation';
-import { useBlockedUsers } from './useModeration';
+import { blockedIdsFor, loadBlockedUsers } from './useModeration';
 
 export interface Friend {
   id: string;
@@ -54,13 +54,14 @@ export function useFriends() {
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(0);
   // People the user blocked never show up in search results or friend requests.
-  const { blockedIds } = useBlockedUsers();
-  const blockedRef = useRef(blockedIds);
-  blockedRef.current = blockedIds;
-  const visiblePendingRequests = useMemo(
-    () => (blockedIds.size === 0 ? pendingRequests : pendingRequests.filter(r => !blockedIds.has(r.senderId))),
-    [pendingRequests, blockedIds],
-  );
+  // Read when needed rather than subscribed: blocking deletes the friendship rows, and
+  // the realtime refetch that follows re-renders this hook.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void loadBlockedUsers(userId);
+  }, [userId]);
+  const isBlockedNow = (id: string) => blockedIdsFor(userId).has(id);
+  const visiblePendingRequests = pendingRequests.filter(r => !isBlockedNow(r.senderId));
 
   const fetchFriends = useCallback(async (pageNum: number = 0, append: boolean = false) => {
     if (!user) return;
@@ -520,7 +521,7 @@ export function useFriends() {
       // Deduplicate by id (in case both name and email match)
       const seen = new Set<string>();
       return data.filter(d => {
-        if (seen.has(d.id) || blockedRef.current.has(d.id)) return false;
+        if (seen.has(d.id) || blockedIdsFor(user.id).has(d.id)) return false;
         seen.add(d.id);
         return true;
       }).map(d => ({
@@ -551,7 +552,7 @@ export function useFriends() {
         .single();
 
       if (error || !data) return null;
-      if (blockedRef.current.has(data.id)) return null;
+      if (blockedIdsFor(user.id).has(data.id)) return null;
 
       return {
         id: data.id,
