@@ -132,13 +132,8 @@ export default defineConfig(({ mode }) => ({
             '@radix-ui/react-dropdown-menu',
             '@radix-ui/react-tabs',
             '@radix-ui/react-switch',
-            '@radix-ui/react-select',
-            '@radix-ui/react-accordion',
             '@radix-ui/react-checkbox',
-            '@radix-ui/react-toast',
             '@radix-ui/react-tooltip',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-scroll-area',
           ],
           'vendor-motion': ['framer-motion'],
           // html5-qrcode is dynamically imported inside QRCodeScanner so it
