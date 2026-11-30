@@ -9,7 +9,8 @@ import * as socialFeedModule from '@/hooks/useSocialFeed';
 import * as leaderboardModule from './SeasonLeaderboard';
 import * as detailSheetModule from './RoundDetailSheet';
 import { __resetBlockStoreForTests, __setModerationClientForTests } from '@/hooks/useModeration';
-import { ReportSheet, REPORT_REASONS, REPORT_THANKS } from './ReportSheet';
+import { ReportSheet } from './ReportSheet';
+import { REPORT_REASONS, REPORT_THANKS } from '@/lib/moderationText';
 import { ModerationMenu } from './ModerationMenu';
 import { FeedItem } from './FeedItem';
 import { SocialFeedTab } from './SocialFeedTab';
@@ -201,8 +202,8 @@ describe('Social feed', () => {
 
   it("hides rounds posted by someone you blocked", async () => {
     mockBackend({ blocked: [JACK] });
-    vi.spyOn(leaderboardModule, 'SeasonLeaderboard').mockImplementation(() => null);
-    vi.spyOn(detailSheetModule, 'RoundDetailSheet').mockImplementation(() => null);
+    vi.spyOn(leaderboardModule, 'SeasonLeaderboard').mockImplementation((() => null) as unknown as typeof leaderboardModule.SeasonLeaderboard);
+    vi.spyOn(detailSheetModule, 'RoundDetailSheet').mockImplementation((() => null) as unknown as typeof detailSheetModule.RoundDetailSheet);
     vi.spyOn(socialFeedModule, 'useSocialFeed').mockReturnValue({
       items: [feedItem('r1', JACK, 'Jack Thompson', 'Jack Course'), feedItem('r2', SAM, 'Sam Lee', 'Sam Course')],
       loading: false,

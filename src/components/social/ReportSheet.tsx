@@ -3,18 +3,8 @@ import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useModeration, REPORT_DETAILS_MAX, type ReportReason, type ReportTargetType } from '@/hooks/useModeration';
+import { REPORT_REASONS, REPORT_THANKS } from '@/lib/moderationText';
 import { cn } from '@/lib/utils';
-
-export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'harassment', label: 'Harassment or bullying' },
-  { value: 'hate', label: 'Hate speech' },
-  { value: 'sexual', label: 'Sexual content' },
-  { value: 'spam', label: 'Spam' },
-  { value: 'violence', label: 'Violence or threats' },
-  { value: 'other', label: 'Something else' },
-];
-
-export const REPORT_THANKS = "Thanks. We'll review it within 24 hours.";
 
 export interface ReportTarget {
   targetType: ReportTargetType;
