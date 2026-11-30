@@ -8,3 +8,5 @@ verify_jwt = false
 
 [functions.sentry-webhook]
 verify_jwt = false
+[functions.site-game-builder]
+verify_jwt = false

@@ -262,7 +262,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
 - **Migrations:** 44 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
@@ -677,6 +677,10 @@ Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 
 - Pages created 2026-11-28 (drafts): Say it and play `ppid=e9799cb6-257c-40ec-8c18-588d3cfbca84`, Betting games `b8b0542c-9d39-4cf5-b5c5-e19ce2aef199`, Voice scoring `1cf8ee69-c2bb-4efc-9db7-07343e660ce7`, Settle up `f4dd5d74-741b-4442-b45b-68d0a7abe9f1`, MATCH GOLF (user-made) `3971b989-dab7-47e5-94ab-91cfdcfcfc57`. App Store id `6758272932`.
 - 3.1 was never submitted; 3.2 (PR #14, the app session's login/money/sync/security fixes) is the release submitted with the 5 pages.
 - **Certificate limit:** every cloud-signed CI build creates a "Created via API" Apple Development certificate; at ~10 Apple refuses ("Your account has reached the maximum number of certificates"). `scripts/appstore/certs.mjs` (`list` / `revoke-ci`, App Store workflow tasks `certificates` / `revoke-ci-certificates`) lists them and revokes only DEVELOPMENT certs named "Created via API". `testflight.yml` now runs `revoke-ci` before every build. On 2026-11-28 the team had 10 CI certs + Rishi's own development, Developer ID Application and iOS Distribution certs; the 10 were revoked.
+
+Phase P3.15 (website live AI builder) — 2026-11-30:
+- New edge function **`site-game-builder`** (v1, `verify_jwt = false` in `config.toml`) powers the "Now try it with your group's game" demo on matchgolf.info (`matchgolf` repo, `src/components/site/GameBuilderDemo.tsx`). It is a copy of `parse-house-game` (same prompt, Haiku model list and sanitising; **keep them in step** when the prompt changes) with website-only guards: only `Origin` matchgolf.info / www / the workers.dev preview, per-IP 5/min and 20/hour, 300 parses/hour per instance, 400-character cap, nothing stored. Verified live: 200 in ~3.5 s from matchgolf.info, 403 from any other origin. Cost is Haiku-sized (fractions of a cent per parse) on the project `ANTHROPIC_API_KEY`.
+- Not used by the app. Deploy with the Supabase MCP `deploy_edge_function` (the management API returns 403 through this proxy).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
