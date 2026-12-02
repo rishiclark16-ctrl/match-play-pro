@@ -229,6 +229,7 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
         },
       })
     ).data;
+  let skipped = 0;
   for (const { label, ...rel } of items) {
     try {
       await asc.post('/v1/reviewSubmissionItems', {
@@ -240,13 +241,16 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       console.log(`  + ${label}`);
     } catch (e) {
       if (/already/i.test(e.message)) console.log(`  = ${label} (already in the submission)`);
-      else throw e;
+      else if (rel.appCustomProductPageVersion && /screenshot missing/i.test(e.message)) {
+        console.log(`  ! ${label} left out: it has no screenshots yet. Add them, then submit it on its own.`);
+        skipped++;
+      } else throw e;
     }
   }
   await asc.patch(`/v1/reviewSubmissions/${sub.id}`, {
     data: { type: 'reviewSubmissions', id: sub.id, attributes: { submitted: true } },
   });
-  console.log(`Sent ${items.length} item(s) to App Review.`);
+  console.log(`Sent ${items.length - skipped} item(s) to App Review.`);
 }
 
 async function status(asc, appId) {
@@ -265,6 +269,11 @@ async function sync(asc, appId, cfg, { dryRun, doSubmit }) {
     let r = remote.find((p) => p.attributes.name === page.name);
     console.log(`${r ? 'Update' : 'Create'} "${page.name}" — screenshots ${page.screenshots.join(', ')}`);
     if (dryRun) continue;
+    const cur = r && latest(r.versions);
+    if (cur && !EDITABLE.has(cur.attributes.state) && !/ACCEPTED|APPROVED|READY_FOR_DISTRIBUTION|REPLACED_WITH_NEW_VERSION/.test(cur.attributes.state)) {
+      console.log(`    skipped: waiting for review (${cur.attributes.state})`);
+      continue;
+    }
     if (!r) {
       r = await createPage(asc, appId, cfg, page);
       r.versions = await asc.all(`/v1/appCustomProductPages/${r.id}/appCustomProductPageVersions`);
