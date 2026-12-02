@@ -2,7 +2,7 @@ import { LegalPageLayout } from '@/components/layout/LegalPageLayout';
 
 export default function TermsOfService() {
   return (
-    <LegalPageLayout title="Terms of Service" updated="January 15, 2026">
+    <LegalPageLayout title="Terms of Service" updated="November 30, 2026">
 
           <section className="space-y-6">
             <div>
@@ -88,7 +88,21 @@ export default function TermsOfService() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold mb-3">8. Privacy</h2>
+              <h2 className="text-xl font-bold mb-3">8. Objectionable Content and Abusive Users</h2>
+              <p className="text-muted-foreground mb-2">
+                MATCH Golf has no tolerance for objectionable content or abusive users. You may not
+                post messages, comments, names or photos that harass, threaten, demean or sexually
+                target anyone, that are hateful, or that are spam.
+              </p>
+              <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+                <li>You can report a message, comment, round or profile from the ⋯ menu next to it</li>
+                <li>You can block another user from the same menu or from their profile. You will no longer see their messages, comments or rounds, and they can't send you friend requests or notifications</li>
+                <li>We review reports within 24 hours. We remove content that breaks these rules and remove the accounts of users who post it</li>
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold mb-3">9. Privacy</h2>
               <p className="text-muted-foreground">
                 Your use of the App is also governed by our{' '}
                 <a href="/privacy-policy" className="text-primary underline">Privacy Policy</a>,
@@ -97,7 +111,7 @@ export default function TermsOfService() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold mb-3">9. Disclaimers</h2>
+              <h2 className="text-xl font-bold mb-3">10. Disclaimers</h2>
               <p className="text-muted-foreground mb-2">
                 THE APP IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND. WE DO NOT GUARANTEE:
               </p>
@@ -110,7 +124,7 @@ export default function TermsOfService() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold mb-3">10. Limitation of Liability</h2>
+              <h2 className="text-xl font-bold mb-3">11. Limitation of Liability</h2>
               <p className="text-muted-foreground mb-2">
                 TO THE MAXIMUM EXTENT PERMITTED BY LAW, MATCH GOLF SHALL NOT BE LIABLE FOR:
               </p>
@@ -123,7 +137,7 @@ export default function TermsOfService() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold mb-3">11. Termination</h2>
+              <h2 className="text-xl font-bold mb-3">12. Termination</h2>
               <p className="text-muted-foreground">
                 We may suspend or terminate your access to the App at any time for violation of
                 these terms or for any other reason. You may delete your account at any time
@@ -132,7 +146,7 @@ export default function TermsOfService() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold mb-3">12. Changes to Terms</h2>
+              <h2 className="text-xl font-bold mb-3">13. Changes to Terms</h2>
               <p className="text-muted-foreground">
                 We may update these Terms of Service from time to time. Continued use of the App
                 after changes constitutes acceptance of the new terms.
@@ -140,7 +154,7 @@ export default function TermsOfService() {
             </div>
 
             <div className="pb-8">
-              <h2 className="text-xl font-bold mb-3">13. Contact Us</h2>
+              <h2 className="text-xl font-bold mb-3">14. Contact Us</h2>
               <p className="text-muted-foreground">
                 For questions about these Terms of Service, please contact us at:{' '}
                 <a href="mailto:support@matchgolf.dev" className="text-primary underline">

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Flag } from 'lucide-react';
 import { useSocialFeed } from '@/hooks/useSocialFeed';
 import { useAuth } from '@/hooks/useAuth';
+import { useBlockedUsers, withoutBlocked } from '@/hooks/useModeration';
 import { FeedItem } from './FeedItem';
 import { FeedItemSkeleton } from './FeedItemSkeleton';
 import { RoundDetailSheet } from './RoundDetailSheet';
@@ -10,7 +11,10 @@ import { SeasonLeaderboard } from './SeasonLeaderboard';
 
 export function SocialFeedTab() {
   const { user } = useAuth();
-  const { items, loading, error, refetch } = useSocialFeed();
+  const { items: allItems, loading, error, refetch } = useSocialFeed();
+  // Rounds posted by people the viewer blocked are never shown.
+  const { blockedIds } = useBlockedUsers();
+  const items = withoutBlocked(allItems, blockedIds, i => i.creatorId);
   const [selectedRoundId, setSelectedRoundId] = useState<string | null>(null);
   const selectedItem = items.find(i => i.roundId === selectedRoundId);
 
