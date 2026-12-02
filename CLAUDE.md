@@ -682,6 +682,11 @@ Phase P3.15 (website live AI builder) — 2026-11-30:
 - New edge function **`site-game-builder`** (v1, `verify_jwt = false` in `config.toml`) powers the "Now try it with your group's game" demo on matchgolf.info (`matchgolf` repo, `src/components/site/GameBuilderDemo.tsx`). It is a copy of `parse-house-game` (same prompt, Haiku model list and sanitising; **keep them in step** when the prompt changes) with website-only guards: only `Origin` matchgolf.info / www / the workers.dev preview, per-IP 5/min and 20/hour, 300 parses/hour per instance, 400-character cap, nothing stored. Verified live: 200 in ~3.5 s from matchgolf.info, 403 from any other origin. Cost is Haiku-sized (fractions of a cent per parse) on the project `ANTHROPIC_API_KEY`.
 - Not used by the app. Deploy with the Supabase MCP `deploy_edge_function` (the management API returns 403 through this proxy).
 
+Phase P3.16 (3.2 submission) — 2026-12-02:
+- 3.2 (13) built from `main` 29959f9 (Report and Block + PR #22 test fix). Two macOS runs failed on npm downloads (hung install, then tarball integrity errors): just re-run.
+- `product-pages.mjs`: `latest()` prefers a page's editable draft; `sync` skips pages already waiting for review; `submit` leaves out a page with no screenshots (Apple: "App screenshot missing") and names it, instead of failing the app submission.
+- Merging a PR from a Claude session may not start `testflight.yml`; dispatch it by hand on `main`.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
