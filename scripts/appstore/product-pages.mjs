@@ -56,7 +56,11 @@ async function listPages(asc, appId) {
   return pages;
 }
 
+// The draft a page is being edited in, if any; otherwise its newest version.
+// Version numbers can be missing or equal, so prefer the editable draft
+// explicitly — otherwise sync and submit can pick different versions.
 const latest = (versions) =>
+  versions.find((v) => EDITABLE.has(v.attributes.state)) ||
   [...versions].sort((a, b) => Number(b.attributes.version || 0) - Number(a.attributes.version || 0))[0];
 
 async function createPage(asc, appId, cfg, page) {
