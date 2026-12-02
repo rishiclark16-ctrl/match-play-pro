@@ -68,6 +68,12 @@ beforeEach(() => {
   vi.spyOn(posthogModule, 'capture').mockImplementation((() => {}) as typeof posthogModule.capture);
   vi.spyOn(toast, 'success').mockImplementation((() => '') as unknown as typeof toast.success);
   vi.spyOn(toast, 'error').mockImplementation((() => '') as unknown as typeof toast.error);
+  // Another test file replaces the whole 'sonner' module with vi.fn()s, and bun shares
+  // that across files. Spying on an existing mock returns that mock, calls and all, so
+  // a toast from the previous test would still count here. Start each test at zero.
+  for (const fn of [toast.success, toast.error, posthogModule.capture]) {
+    (fn as unknown as ReturnType<typeof vi.fn>).mockClear();
+  }
 });
 
 afterEach(() => {
