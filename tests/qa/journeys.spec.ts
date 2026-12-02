@@ -3,7 +3,7 @@
  * checked as well as what it shows. Phone sizes only (iPad uses the same flows).
  */
 import { test, expect } from '@playwright/test';
-import { mockBackend, R_DONE, R_LIVE, SENTENCE } from './mockBackend';
+import { mockBackend, R_DONE, R_LIVE, SENTENCE, UID } from './mockBackend';
 import { PRESETS } from '../../src/lib/games/custom/presets';
 import { planFromSpec } from '../../src/lib/roundPlan/customPlan';
 
@@ -238,4 +238,43 @@ test('settle up: the team match is paid out', async ({ page }) => {
   // $20 a man on the match plus net Sixes: Sam is up $22, the same as the live tracker
   // shows on 18. (It said $28 while settle-up scored the net Sixes game gross.)
   await expect(page.getByText('+$22').first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('report a watch-party message and block its author', async ({ page }) => {
+  const at = '2026-11-23T16:00:00Z';
+  const backend = await mockBackend(page, {
+    watchMessages: [
+      { id: 'wm-1', author_id: 'u-jack', author_name: 'Jack Turner', author_avatar: null, body: 'You owe me twenty, loser', is_post_reveal: false, is_player: true, created_at: at },
+      { id: 'wm-2', author_id: 'u-james', author_name: 'James Reid', author_avatar: null, body: 'Great match', is_post_reveal: false, is_player: true, created_at: at },
+      { id: 'wm-3', author_id: UID, author_name: 'Sam Carter', author_avatar: null, body: 'Thanks all', is_post_reveal: false, is_player: true, created_at: at },
+    ],
+  });
+  const firstRow = (b: unknown) => (Array.isArray(b) ? b[0] : b) as Record<string, unknown>;
+
+  await page.goto(`/watch/${R_DONE}`);
+  await expect(page.getByText('You owe me twenty, loser')).toBeVisible({ timeout: 15_000 });
+  // Your own message has no Report/Block.
+  await expect(page.getByRole('button', { name: /More options for Sam/ })).toHaveCount(0);
+
+  // Report it.
+  await page.getByRole('button', { name: "More options for Jack's message" }).click();
+  await page.getByRole('button', { name: 'Report message' }).click();
+  await page.getByRole('radio', { name: 'Harassment or bullying' }).click();
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(page.getByText("Thanks. We'll review it within 24 hours.")).toBeVisible();
+  const report = backend.writes.find(w => w.table === 'content_reports');
+  expect(firstRow(report?.body)).toMatchObject({
+    reporter_id: UID, target_type: 'watch_party_message', target_id: 'wm-1', target_user_id: 'u-jack', reason: 'harassment',
+  });
+
+  // Block the author: confirm, then their messages are gone and the friendship is removed.
+  await page.getByRole('button', { name: "More options for Jack's message" }).click();
+  await page.getByRole('button', { name: 'Block Jack' }).click();
+  await expect(page.getByText('Block Jack?')).toBeVisible();
+  await expect(page.getByText(/they can't send you friend requests or notifications/)).toBeVisible();
+  await page.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(page.getByText('You owe me twenty, loser')).toHaveCount(0);
+  await expect(page.getByText('Great match')).toBeVisible();
+  expect(firstRow(backend.writes.find(w => w.table === 'user_blocks')?.body)).toMatchObject({ blocker_id: UID, blocked_id: 'u-jack' });
+  expect(backend.writes.some(w => w.table === 'friendships' && w.method === 'DELETE')).toBe(true);
 });

@@ -118,6 +118,12 @@ if (typeof document === 'undefined') {
   (globalThis as Record<string, unknown>).Element = win.Element;
   (globalThis as Record<string, unknown>).Node = win.Node;
   (globalThis as Record<string, unknown>).NodeList = win.NodeList;
+  // Radix FocusScope (dialogs, sheets) walks the DOM with NodeFilter.
+  (globalThis as Record<string, unknown>).NodeFilter = win.NodeFilter;
+  for (const name of ['HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'HTMLSelectElement', 'HTMLAnchorElement', 'SVGElement', 'DocumentFragment', 'ShadowRoot', 'FocusEvent', 'PointerEvent']) {
+    const ctor = (win as unknown as Record<string, unknown>)[name];
+    if (ctor && !(name in globalThis)) (globalThis as Record<string, unknown>)[name] = ctor;
+  }
   (globalThis as Record<string, unknown>).Event = win.Event;
   (globalThis as Record<string, unknown>).CustomEvent = win.CustomEvent;
   (globalThis as Record<string, unknown>).MouseEvent = win.MouseEvent;

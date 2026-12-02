@@ -262,8 +262,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 46 files in `supabase/migrations/`
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Migrations:** 47 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
@@ -690,6 +690,21 @@ Phase P3.15 (agent team: one money calculation, Wolf, reliability, launch speed)
 - **Launch speed (Agent C):** startup JS (entry + modulepreloads) **1,169 → 733 kB raw, 371 → 227 kB gzip**; web bundle 34.7 → 16.9 MB. Sentry (`lib/sentrySdk.ts`), Session Replay (`sentryReplay.ts`, +5 s) and PostHog (`posthogSdk.ts`) load by dynamic import after first paint (`lib/whenIdle.ts`). `lib/sentry.ts`/`posthog.ts` are facades that queue calls in order (max 100) and replay them; `initSentry()` catches uncaught errors/rejections until Sentry's handlers take over, and an early error loads the SDK at once. Tested in `sentry.test.ts`/`posthog.test.ts`. Sign-in videos 20.8 → 3.0 MB (re-encoded, no audio) + `golf-bg-poster.jpg` shown first; the form never waits on a video.
 - Measured with `bun run build` and a script summing `dist/index.html`'s entry + modulepreload chunks.
 - Checks on the merged code: **1607 unit + 3 page**, typecheck **137**, lint 0 errors (14 warnings), build OK, **QA 107/107** (incl. the new Wolf journey).
+
+Phase P3.16 (website live AI builder; numbered P3.15 on its own branch) — 2026-11-30:
+- New edge function **`site-game-builder`** (v1, `verify_jwt = false` in `config.toml`) powers the "Now try it with your group's game" demo on matchgolf.info (`matchgolf` repo, `src/components/site/GameBuilderDemo.tsx`). It is a copy of `parse-house-game` (same prompt, Haiku model list and sanitising; **keep them in step** when the prompt changes) with website-only guards: only `Origin` matchgolf.info / www / the workers.dev preview, per-IP 5/min and 20/hour, 300 parses/hour per instance, 400-character cap, nothing stored. Verified live: 200 in ~3.5 s from matchgolf.info, 403 from any other origin. Cost is Haiku-sized (fractions of a cent per parse) on the project `ANTHROPIC_API_KEY`.
+- Not used by the app. Deploy with the Supabase MCP `deploy_edge_function` (the management API returns 403 through this proxy).
+
+Phase P3.17 (Report + Block for App Review 1.2) — 2026-11-30/12-02, **merged to `main` in PR #21 (`a8fa8f7`)**, shipping in 3.2:
+- **Why:** answering the age rating's social-media question "yes" made Apple require "user-generated content: yes", and with it Guideline 1.2: users must be able to report offensive content and block abusive users, and reports must be acted on. The app had neither. The user chose to ship only this fix in 3.2 (built on `claude/report-block-3-2` off `main`); P3.15 waits for 3.3.
+- **Report:** `components/social/ModerationMenu.tsx` (44pt ⋯ on other people's content, never your own) → `ReportSheet.tsx` (six reasons, optional details ≤500, "Thanks. We'll review it within 24 hours."). Surfaces: watch-party chat, round chat, round comments, feed rounds, public profiles. Stored in **`content_reports`** (reporter, target type/id, target user, reason, details, status open/reviewed/actioned; unique per reporter+target, duplicates count as success; RLS: insert/select own only).
+- **Block:** same menu + profile header, with a confirm. **`user_blocks`** (blocker-only RLS). Blocking deletes any friendship/request between the two; hides their messages, comments, feed rounds and profile ("You blocked [name]" + Unblock), their friend requests and search results. Server side: friendships INSERT policy `NOT is_blocked_with(friend_id)` (new SECURITY DEFINER `is_blocked_with`, pinned to `auth.uid()`), and `push_allowed_recipients` excludes blocks both ways. Shared store `useBlockedUsers` in `hooks/useModeration.ts`.
+- **Terms:** section 8 "Objectionable Content and Abusive Users".
+- **Owner review:** reports in `content_reports` (Supabase SQL editor); remove the content row or delete the account, then set `status = 'actioned'` (or `'reviewed'`). PostHog `content_reported` (type + reason only) for a Slack destination (**not set up yet: owner to add one to #match-alerts**); also `user_blocked` / `user_unblocked`.
+- Migration **`20261130000000_content_reports_and_blocks` applied to prod** (the existing friendships INSERT policy name was checked first so the block check replaces it rather than sitting beside it).
+- Test infra: `src/test/setup.ts` exposes jsdom's `NodeFilter` and input/textarea/button classes (dialog/sheet tests); `useModeration` has a `__setModerationClientForTests` seam (other files replace the Supabase module).
+- QA journey "report a watch-party message and block its author" (`mockBackend({ watchMessages })`). A worktree needs the gitignored `.env.local` copied in or every QA screen renders blank.
+- Checks on the PR: 1515 unit + 3 page, typecheck 153, lint 0 errors, QA 107/107, CI green.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

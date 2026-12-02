@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, UserPlus, UserCheck, Clock, Flag, Home, Loader2 } from 'lucide-react';
+import { ArrowLeft, UserPlus, UserCheck, Clock, Flag, Home, Loader2, Ban } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { useFriends } from '@/hooks/useFriends';
+import { useModeration } from '@/hooks/useModeration';
+import { ModerationMenu } from '@/components/social/ModerationMenu';
+import { BLOCK_WARNING, firstName } from '@/lib/moderationText';
 import { supabase } from '@/integrations/supabase/client';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
@@ -37,6 +40,9 @@ export default function PublicProfile() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [roundCount, setRoundCount] = useState(0);
+  const { isBlocked, unblock } = useModeration();
+  const [unblocking, setUnblocking] = useState(false);
+  const blocked = isBlocked(profileId);
 
   // Determine friendship status
   const friendStatus: FriendStatus = (() => {
@@ -95,6 +101,15 @@ export default function PublicProfile() {
     setSending(false);
   };
 
+  const handleUnblock = async () => {
+    if (!profileId || unblocking) return;
+    setUnblocking(true);
+    const result = await unblock(profileId);
+    setUnblocking(false);
+    if (result.success) toast.success(`You unblocked ${firstName(profile?.full_name)}.`);
+    else toast.error(result.error ?? "Couldn't unblock. Try again.");
+  };
+
   const headerContent = (
     <div className="px-5 pt-safe-content pb-3">
       <div className="flex items-center gap-3">
@@ -106,7 +121,15 @@ export default function PublicProfile() {
         >
           <ArrowLeft className="h-5 w-5 text-foreground" />
         </motion.button>
-        <h1 className="text-[24px] font-extrabold tracking-[-0.03em] text-foreground leading-none">Golfer</h1>
+        <h1 className="flex-1 text-[24px] font-extrabold tracking-[-0.03em] text-foreground leading-none">Golfer</h1>
+        {profile && profileId && (
+          <ModerationMenu
+            target={{ targetType: 'profile', targetId: profileId, targetUserId: profileId }}
+            targetName={profile.full_name}
+            noun="profile"
+            className="bg-muted rounded-[14px] text-foreground"
+          />
+        )}
       </div>
     </div>
   );
@@ -131,6 +154,33 @@ export default function PublicProfile() {
             </div>
             <h2 className="text-[16px] font-semibold text-foreground">Profile not found</h2>
             <p className="mt-1 text-[13px] text-muted-foreground">This player doesn't have a MATCH account.</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  // A blocked golfer's profile shows nothing but the way back.
+  if (blocked) {
+    return (
+      <AppLayout header={headerContent}>
+        <div className="px-5 pt-1">
+          <div className="rounded-[20px] border border-border bg-card px-6 py-10 text-center" data-testid="blocked-profile">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-[16px] bg-muted text-foreground">
+              <Ban className="h-6 w-6" />
+            </div>
+            <h2 className="text-[18px] font-bold text-foreground">You blocked {profile.full_name ?? 'this golfer'}</h2>
+            <p className="mx-auto mt-1 max-w-[260px] text-[14px] leading-relaxed text-muted-foreground">
+              {BLOCK_WARNING}
+            </p>
+            <motion.button
+              whileTap={{ scale: 0.97 }}
+              onClick={handleUnblock}
+              disabled={unblocking}
+              className="mx-auto mt-5 flex h-[52px] min-w-[180px] items-center justify-center rounded-[16px] bg-primary px-5 text-[15px] font-bold text-primary-foreground disabled:opacity-50"
+            >
+              {unblocking ? <Loader2 className="h-5 w-5 animate-spin" /> : `Unblock ${firstName(profile.full_name)}`}
+            </motion.button>
           </div>
         </div>
       </AppLayout>

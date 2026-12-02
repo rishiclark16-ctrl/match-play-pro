@@ -5,6 +5,8 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useRoundChat } from '@/hooks/useRoundChat';
 import { useAuth } from '@/hooks/useAuth';
+import { useBlockedUsers, withoutBlocked } from '@/hooks/useModeration';
+import { ModerationMenu } from './ModerationMenu';
 import { cn } from '@/lib/utils';
 import type { UpcomingRound } from '@/hooks/useUpcomingRounds';
 
@@ -35,7 +37,10 @@ function timeAgo(iso: string): string {
 
 export function RoundChatSheet({ round, onClose }: RoundChatSheetProps) {
   const { user } = useAuth();
-  const { messages, loading, submitting, sendMessage, deleteMessage } = useRoundChat(round?.roundId ?? null);
+  const { messages: allMessages, loading, submitting, sendMessage, deleteMessage } = useRoundChat(round?.roundId ?? null);
+  // Messages from people the viewer blocked are never shown.
+  const { blockedIds } = useBlockedUsers();
+  const messages = withoutBlocked(allMessages, blockedIds, m => m.authorId);
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -146,13 +151,20 @@ export function RoundChatSheet({ round, onClose }: RoundChatSheetProps) {
                       </div>
                       <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed">{m.body}</p>
                     </div>
-                    {m.authorId === user?.id && (
+                    {m.authorId === user?.id ? (
                       <button
                         onClick={() => deleteMessage(m.id)}
                         className="opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 rounded-lg hover:bg-muted"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
                       </button>
+                    ) : (
+                      <ModerationMenu
+                        target={{ targetType: 'round_message', targetId: m.id, targetUserId: m.authorId }}
+                        targetName={m.authorName}
+                        noun="message"
+                        className="-mr-2 -mt-2"
+                      />
                     )}
                   </motion.div>
                 ))}
