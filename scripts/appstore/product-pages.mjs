@@ -216,9 +216,16 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       });
     }
   }
-  if (!items.length) return console.log('Nothing to submit.');
-
   const open = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`);
+  if (!items.length) {
+    // Items from an earlier, interrupted run can sit in an unsent submission.
+    if (!open[0]) return console.log('Nothing to submit.');
+    await asc.patch(`/v1/reviewSubmissions/${open[0].id}`, {
+      data: { type: 'reviewSubmissions', id: open[0].id, attributes: { submitted: true } },
+    });
+    return console.log(`Sent the waiting submission ${open[0].id} to App Review.`);
+  }
+
   const sub =
     open[0] ||
     (
