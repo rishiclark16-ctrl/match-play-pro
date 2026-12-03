@@ -28,3 +28,5 @@ they should appear. The same numbers are used for iPhone and iPad.
   or pick the page in Apple Search Ads.
 
 Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
+
+`promotionalText` is optional: leave it out to keep the text already set in App Store Connect (the hand-made MATCH GOLF page does this).

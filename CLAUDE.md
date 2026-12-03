@@ -686,6 +686,7 @@ Phase P3.16 (3.2 submission) — 2026-12-02:
 - 3.2 (13) built from `main` 29959f9 (Report and Block + PR #22 test fix). Two macOS runs failed on npm downloads (hung install, then tarball integrity errors): just re-run.
 - `product-pages.mjs`: `latest()` prefers a page's editable draft; `sync` skips pages already waiting for review; `submit` leaves out a page with no screenshots (Apple: "App screenshot missing") and names it, instead of failing the app submission.
 - Merging a PR from a Claude session may not start `testflight.yml`; dispatch it by hand on `main`.
+- Submitted 2026-12-02: 3.2 (13) + Say it and play, Betting games, Voice scoring, Settle up (Waiting for Review). MATCH GOLF was left out (no screenshots); it is now in `product-pages.json` with screenshots 1-6 and no `promotionalText`, which keeps the text written in App Store Connect. Submit it once the 3.2 review closes (one open submission per app).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
