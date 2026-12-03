@@ -261,6 +261,19 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
   console.log(`Sent ${items.length - skipped} item(s) to App Review.`);
 }
 
+// Takes product pages back out of a submission that was never sent, so they
+// can be edited again (e.g. to replace a screenshot whose upload got stuck).
+async function unsubmit(asc, appId) {
+  const open = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`);
+  if (!open[0]) return console.log('No unsent submission.');
+  const items = await asc.all(`/v1/reviewSubmissions/${open[0].id}/items?include=appCustomProductPageVersion`);
+  for (const it of items) {
+    if (!it.relationships?.appCustomProductPageVersion?.data) continue;
+    await asc.del(`/v1/reviewSubmissionItems/${it.id}`);
+    console.log(`  - removed ${it.relationships.appCustomProductPageVersion.data.id}`);
+  }
+}
+
 async function status(asc, appId) {
   const versions = await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=3`);
   for (const v of versions.slice(0, 3)) console.log(`App ${v.attributes.versionString}: ${v.attributes.appStoreState}`);
@@ -323,7 +336,11 @@ async function main() {
     await submit(asc, appId, { withApp: flags.includes('--with-app') });
     return status(asc, appId);
   }
-  throw new Error(`Unknown command ${cmd}. Use status, check, sync or submit.`);
+  if (cmd === 'unsubmit') {
+    await unsubmit(asc, appId);
+    return status(asc, appId);
+  }
+  throw new Error(`Unknown command ${cmd}. Use status, check, sync, submit or unsubmit.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
