@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -139,10 +139,10 @@ jobs:
 
   submit-pages:
     # Submits every draft product page as it is now (no screenshot upload, no app version).
-    if: inputs.task == 'submit-pages'
+    if: inputs.task == 'submit-pages' || inputs.task == 'unsubmit-pages'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node scripts/appstore/product-pages.mjs submit
+      - run: node scripts/appstore/product-pages.mjs ${{ inputs.task == 'unsubmit-pages' && 'unsubmit' || 'submit' }}
