@@ -120,7 +120,8 @@ async function localization(asc, cfg, versionId, promotionalText) {
         },
       })
     ).data;
-  } else if (loc.attributes.promotionalText !== promotionalText) {
+  } else if (promotionalText !== undefined && loc.attributes.promotionalText !== promotionalText) {
+    // No promotionalText in the config: keep whatever App Store Connect has.
     await asc.patch(`/v1/appCustomProductPageLocalizations/${loc.id}`, {
       data: { type: 'appCustomProductPageLocalizations', id: loc.id, attributes: { promotionalText } },
     });
