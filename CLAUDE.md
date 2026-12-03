@@ -687,6 +687,7 @@ Phase P3.16 (3.2 submission) — 2026-12-02:
 - `product-pages.mjs`: `latest()` prefers a page's editable draft; `sync` skips pages already waiting for review; `submit` leaves out a page with no screenshots (Apple: "App screenshot missing") and names it, instead of failing the app submission.
 - Merging a PR from a Claude session may not start `testflight.yml`; dispatch it by hand on `main`.
 - Submitted 2026-12-02: 3.2 (13) + Say it and play, Betting games, Voice scoring, Settle up (Waiting for Review). MATCH GOLF was left out (no screenshots); it is now in `product-pages.json` with screenshots 1-6 and no `promotionalText`, which keeps the text written in App Store Connect. Submit it once the 3.2 review closes (one open submission per app).
+- **3.2 approved and live** (`READY_FOR_SALE`, review submission COMPLETE) on 2026-12-03, with the four pages. New App Store task `submit-pages` submits drafts without uploading: `product-pages` re-uploads screenshots, and Apple refuses to submit a page while its screenshots are processing ("Asset is being processed"). Status now prints app versions and review submissions.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
