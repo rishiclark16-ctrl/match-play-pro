@@ -185,6 +185,20 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       }
       console.log(`Set "What's New" on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
     }
+    // Description from appstore/description.txt (Apple only accepts it on a
+    // version that is open for editing, so it ships with the next release).
+    const descPath = new URL('../../appstore/description.txt', import.meta.url);
+    const fs = await import('node:fs');
+    if (fs.existsSync(descPath)) {
+      const description = fs.readFileSync(descPath, 'utf8').trim();
+      const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
+      for (const l of locs) {
+        await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
+          data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { description } },
+        });
+      }
+      console.log(`Set the description on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
+    }
     // Age rating answers Apple adds over time (e.g. socialMedia). Only the
     // owner decides these; they are passed in as JSON, never guessed.
     if (env.AGE_RATING_JSON) {
