@@ -7,10 +7,10 @@
  * would refuse.
  */
 import type { GameConfig, Team } from '@/types/golf';
-import type { DraftAssumption, DraftIssue, DraftPlayer, PlanGame, PlanGameType } from './types';
+import type { DraftAssumption, DraftFix, DraftIssue, DraftOverrides, DraftPlayer, PlanGame, PlanGameType } from './types';
 import { normalizeName, sameFirstName } from './names';
 import { planFromSpec, resolveCustom } from './customPlan';
-import { PRESETS } from '@/lib/games/custom/presets';
+import { FRONT_BACK_TOTAL, PRESETS } from '@/lib/games/custom/presets';
 
 /** The pros' Modified Stableford table (eagle 5, birdie 2, par 0, bogey -1, double or worse -3). */
 const MODIFIED_STABLEFORD = { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3, worse: -3 };
@@ -96,6 +96,39 @@ function countsText(counts: number[]): string {
   return contiguous ? `${counts[0]}–${counts[counts.length - 1]}` : counts.join(' or ');
 }
 
+/** Stable id of a game within a round: its type, or "custom:<name>" (two custom games can differ). */
+export function gameKey(g: Pick<PlanGame, 'type' | 'custom'>): string {
+  return g.type === 'custom' ? `custom:${(g.custom?.name ?? '').toLowerCase()}` : g.type;
+}
+
+/** The nearest games that do work for this many players, most alike first. */
+const SIMILAR: Partial<Record<PlanGameType, PlanGameType[]>> = {
+  vegas: ['sixes', 'nines', 'defender', 'match', 'skins'],
+  sixes: ['vegas', 'nines', 'defender', 'match', 'skins'],
+  nines: ['sixes', 'defender', 'wolf', 'match', 'skins'],
+  defender: ['nines', 'wolf', 'sixes', 'match', 'skins'],
+  wolf: ['defender', 'nines', 'sixes', 'match', 'skins'],
+  match: ['skins', 'nines'],
+  bestball: ['skins'],
+};
+
+/** Up to two games that work for `n` players instead of `type` (Skins always offered when it fits). */
+export function alternativesFor(type: PlanGameType, n: number): PlanGameType[] {
+  if (n < 2) return [];
+  const fits = (t: PlanGameType) => PLAYER_COUNTS[t].includes(n);
+  const out: PlanGameType[] = [];
+  const first = (SIMILAR[type] ?? []).find(fits);
+  if (first) out.push(first);
+  if (first !== 'skins' && type !== 'skins' && fits('skins')) out.push('skins');
+  return out.slice(0, 2);
+}
+
+/** A stake carries over to the swapped game only when it means the same thing ($1 a point -> $1 a point). */
+function swapStake(from: PlanGameType, to: PlanGameType, stake: number | null): number | null {
+  const a = STAKE_UNIT[from]?.unit;
+  return a && a === STAKE_UNIT[to]?.unit ? stake : null;
+}
+
 const SELF_WORDS = new Set(['me', 'i', 'myself', 'you', 'mine']);
 
 /** Resolves a spoken team member ("me", "Jack") to a draft player key. */
@@ -113,6 +146,16 @@ function findPlayerKey(spoken: string, players: DraftPlayer[]): string | null {
   return byFirst.length === 1 ? byFirst[0].key : null;
 }
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function teamsIssue(key: string, label: string, issue: string | null): DraftIssue {
+  return {
+    field: 'games', code: 'teams', key,
+    message: issue ?? `${label}: pick the teams`,
+    fixes: [{ label: 'Pick the teams', open: 'teams', target: key }, { label: `Leave out ${label}`, apply: { dropKeys: [key] } }],
+  };
+}
+
 function teamName(keys: string[], players: DraftPlayer[]): string {
   return keys.map(k => players.find(p => p.key === k)?.name.split(' ')[0] ?? '?').join(' & ');
 }
@@ -125,8 +168,16 @@ function resolveTeams(
   spoken: [string[], string[]] | null,
   players: DraftPlayer[],
   label: string,
+  picked?: [string[], string[]],
 ): { teams: [string[], string[]] | null; issue: string | null; assumed: boolean } {
   if (players.length !== 4) return { teams: null, issue: null, assumed: false };
+  // Picked on the review screen: draft keys, checked like spoken teams.
+  if (picked) {
+    const keys = new Set(players.map(p => p.key));
+    const [a, b] = picked;
+    const valid = a.length === 2 && b.length === 2 && [...a, ...b].every(k => keys.has(k)) && new Set([...a, ...b]).size === 4;
+    if (valid) return { teams: [a, b], issue: null, assumed: false };
+  }
   if (!spoken || (!spoken[0].length && !spoken[1].length)) {
     // Nothing said: the user and the next player vs the other two, like the manual default.
     return { teams: [[players[0].key, players[1].key], [players[2].key, players[3].key]], issue: null, assumed: true };
@@ -184,6 +235,28 @@ function normalizeGame(g: PlanGame, n: number, assumptions: DraftAssumption[], h
   }
   // The Nassau calculator only settles two players; with more it paid nothing. With 3+
   // it is played the usual way, everyone against everyone, by the custom engine.
+  // "Me and Jack vs Jim and Tim, $5 Nassau": a best-ball (or low total) Nassau between the
+  // teams, not everyone against everyone.
+  if (g.type === 'nassau' && n === 4 && g.teams && g.teams[0].length && g.teams[1].length) {
+    const metric: 'total' | 'best' = g.teamScoring === 'aggregate' ? 'total' : 'best';
+    assumptions.push({
+      field: 'games',
+      message: g.autoPress
+        ? `Team Nassau, ${metric === 'total' ? 'low total' : 'best ball'} a man. Presses aren't set up for a team Nassau`
+        : `Team Nassau, ${metric === 'total' ? 'low total' : 'best ball'}, a man on each bet`,
+    });
+    const stake = g.stake ?? STAKE_UNIT.nassau!.default;
+    if (g.stake == null) assumptions.push({ field: 'games', message: `No amount said for the Nassau, so it's ${dollars(stake)} a man a bet` });
+    const spec = {
+      ...PRESETS.nassau(),
+      name: 'Team Nassau',
+      sides: { kind: 'teams' as const, teams: [g.teams[0], g.teams[1]] },
+      contests: [{ kind: 'low_wins' as const, metric, points: 1 }],
+      segments: holeCount <= 9 ? [{ from: 1, to: 9, label: 'Nine' }] : FRONT_BACK_TOTAL,
+      money: 'per_man' as const,
+    };
+    return { ...g, type: 'custom', custom: planFromSpec(spec), stake, autoPress: null, carryover: null, teams: null, teamScoring: null };
+  }
   if (g.type === 'nassau' && n > 2) {
     assumptions.push({
       field: 'games',
@@ -210,6 +283,10 @@ export interface ResolveGamesInput {
   generateId: () => string;
   /** Hole numbers of the round (custom games are validated against them). Default 1–18. */
   holes?: number[];
+  /** Review-screen choices: swaps, amounts, teams, games left out. */
+  overrides?: Pick<DraftOverrides, 'swapGames' | 'stakeFor' | 'teamsFor' | 'dropKeys'>;
+  /** The golfer is playing for a beer (or similar): a game with no amount said has no money. */
+  noMoney?: boolean;
 }
 
 export interface ResolvedGames {
@@ -226,7 +303,9 @@ export interface ResolvedGames {
   playerOrder: string[] | null;
 }
 
-export function resolveGames({ games, players, isPro, useNet, generateId, holes = Array.from({ length: 18 }, (_, i) => i + 1) }: ResolveGamesInput): ResolvedGames {
+export function resolveGames({
+  games, players, isPro, useNet, generateId, holes = Array.from({ length: 18 }, (_, i) => i + 1), overrides = {}, noMoney = false,
+}: ResolveGamesInput): ResolvedGames {
   const out: GameConfig[] = [];
   const issues: DraftIssue[] = [];
   const assumptions: DraftAssumption[] = [];
@@ -235,29 +314,70 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
   const seen = new Set<string>();
   const n = players.length;
 
+  const dropKeys = new Set(overrides.dropKeys ?? []);
+  const leaveOut = (key: string, label: string): DraftFix => ({ label: `Leave out ${label}`, apply: { dropKeys: [key] } });
+  /** "Play Nines instead · $1 a point" for each game that fits, then "Leave out". */
+  const countFixes = (from: PlanGameType, key: string, label: string, stake: number | null): DraftFix[] => [
+    ...alternativesFor(from, n).map(to => {
+      const s = swapStake(from, to, stake) ?? STAKE_UNIT[to]?.default ?? null;
+      return {
+        label: `Play ${GAME_LABEL[to]} instead${s ? ` · ${formatStake(to, s)}` : ''}${!isPro && !FREE_GAMES.has(to) ? ' (Pro)' : ''}`,
+        apply: { swapGames: { [from]: to } },
+      };
+    }),
+    leaveOut(key, label),
+  ];
+
   for (const said of games) {
-    const g = normalizeGame(said, n, assumptions, holes.length);
+    // "Play Nines instead": the swap the golfer picked for this player count.
+    const swapTo = overrides.swapGames?.[said.type];
+    const swapped: PlanGame = swapTo && swapTo !== said.type
+      ? { ...said, type: swapTo, stake: swapStake(said.type, swapTo, said.stake), teamScoring: null, perHole: null, custom: null, modified: null }
+      : said;
+    if (swapped !== said) {
+      assumptions.push({ field: 'games', message: `Playing ${GAME_LABEL[swapped.type]} instead of ${GAME_LABEL[said.type]} (${n} players)` });
+    }
+    // A copy: the plan is kept and re-resolved on every review-screen change.
+    const g = { ...normalizeGame(swapped, n, assumptions, holes.length) };
+    const key = gameKey(g);
     // "skins ... and skins carry over" is one game; distinct custom games are not.
-    const seenKey = g.type === 'custom' ? `custom:${g.custom?.name ?? ''}` : g.type;
-    if (seen.has(seenKey)) continue;
-    seen.add(seenKey);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (dropKeys.has(key) || dropKeys.has(gameKey(said))) continue;
     // A game type from a newer server than this app: say so rather than fail.
     if (!(g.type in PLAYER_COUNTS)) {
-      issues.push({ field: 'games', message: `"${String(g.type)}" needs a newer version of the app` });
+      issues.push({
+        field: 'games', code: 'needs_update', message: `"${String(g.type)}" needs a newer version of the app`,
+        fixes: [{ label: 'Leave it out', apply: { dropKeys: [key] } }],
+      });
       continue;
     }
     const label = GAME_LABEL[g.type];
-
+    const name = g.type === 'custom' ? g.custom?.name || label : label;
+    // An amount picked on the review screen replaces what was said.
+    const picked = overrides.stakeFor?.[key];
+    if (picked != null) g.stake = picked;
 
     if (g.type === 'match' && g.teamScoring && g.teamScoring !== 'best' && n !== 4) {
-      issues.push({ field: 'games', message: `${TEAM_SCORING_LABEL[g.teamScoring]} needs two teams of two; you have ${n} players` });
+      issues.push({
+        field: 'games', code: 'player_count', key,
+        message: n === 1
+          ? `${cap(TEAM_SCORING_LABEL[g.teamScoring])} needs two teams of two. It's just you`
+          : `${cap(TEAM_SCORING_LABEL[g.teamScoring])} needs two teams of two; you have ${n} players`,
+        fixes: n === 1 ? [{ label: 'Just keep score', apply: { dropKeys: [key] } }, { label: 'Add players', open: 'edit' }] : countFixes('match', key, label, null),
+      });
       continue;
     }
 
     if (!PLAYER_COUNTS[g.type].includes(n)) {
       issues.push({
-        field: 'games',
-        message: `${label} needs ${countsText(PLAYER_COUNTS[g.type])} players; you have ${n}`,
+        field: 'games', code: 'player_count', key,
+        message: n === 1
+          ? `${name} needs someone to play against. It's just you`
+          : `${name} needs ${countsText(PLAYER_COUNTS[g.type])} players; you have ${n}`,
+        fixes: n === 1
+          ? [{ label: 'Just keep score', apply: { dropKeys: [key] } }, { label: 'Add players', open: 'edit' }]
+          : g.type === 'custom' ? [leaveOut(key, name)] : countFixes(g.type, key, label, g.stake),
       });
       continue;
     }
@@ -269,17 +389,28 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
     let stake = 0;
     const unit = STAKE_UNIT[g.type];
     if (unit) {
-      if (g.stake == null) {
+      if (g.stake == null && noMoney) {
+        // Playing for a beer: the game is scored, nothing is owed.
+        assumptions.push({ field: 'games', message: `${name} with no money` });
+      } else if (g.stake == null) {
         stake = unit.default;
         const shown = g.type === 'match' && n === 4
           ? `${dollars(stake)} ${matchUnit({ matchPlayFormat: 'fourball', matchPayout: g.perHole ? 'per_hole' : 'match', teamScoring: g.teamScoring ?? 'best' })}`
           : formatStake(g.type, stake);
         assumptions.push({ field: 'games', message: `${label} at ${shown}. No amount was said` });
+      } else if (g.stake === 0 && picked === 0) {
+        // "No money" picked on the review screen.
       } else if (!(g.stake > 0) || !Number.isFinite(g.stake)) {
-        issues.push({ field: 'games', message: `${label}: the amount didn't come through` });
+        issues.push({
+          field: 'games', code: 'stake_missing', key, message: `${name}: the amount didn't come through`,
+          fixes: [{ label: 'Set the amount', open: 'stake', target: key }, leaveOut(key, name)],
+        });
         continue;
       } else if (g.stake > MAX_STAKE) {
-        issues.push({ field: 'games', message: `${label} at ${dollars(g.stake)}? Check the amount` });
+        issues.push({
+          field: 'games', code: 'stake_high', key, message: `${name} at ${dollars(g.stake)}? That's over the $${MAX_STAKE} limit. Check the amount`,
+          fixes: [{ label: 'Change the amount', open: 'stake', target: key }, leaveOut(key, name)],
+        });
         continue;
       } else {
         stake = Math.round(g.stake * 100) / 100;
@@ -304,9 +435,9 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
         break;
       case 'vegas': {
         config.carryover = g.carryover ?? false;
-        const t = resolveTeams(g.teams, players, label);
+        const t = resolveTeams(g.teams, players, label, overrides.teamsFor?.[key]);
         if (!t.teams) {
-          issues.push({ field: 'games', message: t.issue ?? `${label}: pick the teams` });
+          issues.push(teamsIssue(key, label, t.issue));
           continue;
         }
         const [a, b] = t.teams[0].includes('you') || !t.teams[1].includes('you') ? t.teams : [t.teams[1], t.teams[0]];
@@ -327,9 +458,9 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
         if (n === 2) {
           config.matchPlayFormat = 'singles';
         } else {
-          const t = resolveTeams(g.teams, players, label);
+          const t = resolveTeams(g.teams, players, label, overrides.teamsFor?.[key]);
           if (!t.teams) {
-            issues.push({ field: 'games', message: t.issue ?? `${label}: pick the teams` });
+            issues.push(teamsIssue(key, label, t.issue));
             continue;
           }
           config.matchPlayFormat = 'fourball';
@@ -348,9 +479,9 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
       case 'bestball': {
         let teams: Team[];
         if (n === 4) {
-          const t = resolveTeams(g.teams, players, label);
+          const t = resolveTeams(g.teams, players, label, overrides.teamsFor?.[key]);
           if (!t.teams) {
-            issues.push({ field: 'games', message: t.issue ?? `${label}: pick the teams` });
+            issues.push(teamsIssue(key, label, t.issue));
             continue;
           }
           teams = t.teams.map((keys, i) => ({
@@ -368,12 +499,19 @@ export function resolveGames({ games, players, isPro, useNet, generateId, holes 
       }
       case 'custom': {
         if (!g.custom) {
-          issues.push({ field: 'games', message: 'A custom game came through without its rules. Say it again' });
+          issues.push({
+            field: 'games', code: 'custom_invalid', key, message: 'A custom game came through without its rules. Say it again',
+            fixes: [{ label: 'Say it again', open: 'edit' }, leaveOut(key, name)],
+          });
           continue;
         }
         const r = resolveCustom(g.custom, players.map(p => p.key), spoken => findPlayerKey(spoken, players), useNet, holes);
         if (!r.spec) {
-          for (const m of r.issues) issues.push({ field: 'games', message: m });
+          r.issues.forEach((m, i) => issues.push({
+            field: 'games', code: 'custom_invalid', key, message: m,
+            // One set of fixes per game, on its last problem.
+            fixes: i === r.issues.length - 1 ? [{ label: 'Say it again', open: 'edit' }, leaveOut(key, name)] : undefined,
+          }));
           continue;
         }
         config.spec = r.spec;

@@ -3,7 +3,7 @@ import { planRoundWithAI, reportPlanFallback, type InvokePlanRound, type PlanFal
 
 const SENTENCE = 'Skins with Jack Thompson and Mike Brooks, $5 a hole';
 const FRIENDS = ['Jack Thompson', 'Michael Brooks'];
-const PLAN = { players: [], games: [], course: null };
+const PLAN = { players: [], games: [], course: null, unsupported: [] };
 
 /** A clock that advances 250 ms each time it is read. */
 function clock() {
@@ -21,7 +21,16 @@ describe('planRoundWithAI', () => {
     const invoke = vi.fn(async () => ({ data: { plan: PLAN }, error: null })) as unknown as InvokePlanRound;
     const out = await planRoundWithAI(SENTENCE, FRIENDS, { invoke });
     expect(out).toEqual({ plan: PLAN });
-    expect(invoke).toHaveBeenCalledWith({ text: SENTENCE, friends: FRIENDS, capabilities: ['teamScoring', 'custom'] });
+    expect(invoke).toHaveBeenCalledWith({ text: SENTENCE, friends: FRIENDS, capabilities: ['teamScoring', 'custom', 'reasons'] });
+  });
+
+  it('classifies plain phrases from an older server, and keeps reasons from a newer one', async () => {
+    const legacy = { ...PLAN, unsupported: ['closest to the pin', 'Rabbit', 'scramble', 'for a beer', 'Zorbo'] };
+    const old = await planRoundWithAI(SENTENCE, FRIENDS, { invoke: async () => ({ data: { plan: legacy }, error: null }) });
+    expect(old.plan?.unsupported.map(u => u.why)).toEqual(['side_bet', 'game_builder', 'format', 'not_money', 'limit']);
+    const current = { ...PLAN, unsupported: [{ said: 'Zorbo', why: 'unknown_game' }, { said: 'x', why: 'nonsense' }, 42] };
+    const now = await planRoundWithAI(SENTENCE, FRIENDS, { invoke: async () => ({ data: { plan: current }, error: null }) });
+    expect(now.plan?.unsupported).toEqual([{ said: 'Zorbo', why: 'unknown_game' }, { said: 'x', why: 'limit' }]);
   });
 
   it('falls back on a timeout and says how long it waited', async () => {

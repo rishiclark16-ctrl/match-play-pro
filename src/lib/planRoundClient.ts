@@ -1,4 +1,5 @@
 import type { RoundPlan } from '@/lib/roundPlan/types';
+import { normalizeUnsupported } from '@/lib/roundPlan/notes';
 import { logger } from '@/lib/logger';
 import { capture } from '@/lib/posthog';
 
@@ -79,7 +80,8 @@ export async function planRoundWithAI(
   const timeout = new Promise<typeof TIMED_OUT>(resolve => { timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs); });
   try {
     // capabilities: what this build can play. The server keeps anything newer out of older apps.
-    const call = invoke({ text, friends: friendNames, capabilities: ['teamScoring', 'custom'] });
+    // 'reasons': unsupported items come as { said, why } (older apps get plain phrases).
+    const call = invoke({ text, friends: friendNames, capabilities: ['teamScoring', 'custom', 'reasons'] });
     const res = await Promise.race([call, timeout]);
     if (res === TIMED_OUT) return fail({ reason: 'timeout' });
 
@@ -93,7 +95,9 @@ export async function planRoundWithAI(
 
     const plan = (res.data as { plan?: unknown } | null)?.plan;
     if (!plan || typeof plan !== 'object') return fail({ reason: 'invalid_response' });
-    return { plan: plan as RoundPlan };
+    // A server from before reasons sends plain phrases: classify them from the catalogue.
+    const p = plan as RoundPlan;
+    return { plan: { ...p, unsupported: normalizeUnsupported((p as { unsupported?: unknown }).unsupported) } };
   } catch (err) {
     return fail({ reason: 'network', errorName: errorField(err, 'name'), errorMessage: errorField(err, 'message') });
   } finally {

@@ -13,9 +13,11 @@
  * `unsupported` keywords are case-insensitive patterns ("net|medal" accepts either).
  * `catalog` ties a case to the game it exercises in supabase/functions/_shared/golfGames.ts.
  */
-import type { PlanGame, PlanGameType } from '../../src/lib/roundPlan/types';
+import type { DraftOverrides, IssueCode, PlanGame, PlanGameType, UnsupportedReason } from '../../src/lib/roundPlan/types';
 import { PRESETS, STABLEFORD_TABLE } from '../../src/lib/games/custom/presets';
 import { planFromSpec } from '../../src/lib/roundPlan/customPlan';
+import { GOLF_GAMES } from '../../supabase/functions/_shared/golfGames';
+import { EDGE_CASES } from './edgeCases';
 import type { GameConfig } from '../../src/types/golf';
 
 export type GameExpect = Partial<Omit<PlanGame, 'type'>> & { type: PlanGameType };
@@ -43,6 +45,41 @@ export interface EvalCase {
     handicaps?: { mode: 'full' | 'none' | 'percent'; percent?: number };
     userPlaying?: boolean;
     userHandicap?: number;
+    /**
+     * Why things weren't set up: the unsupported item whose `said` matches the pattern
+     * must carry one of these reasons. In the draft eval, the first alternative of the
+     * pattern becomes the item's `said`.
+     */
+    why?: { said: string; why: UnsupportedReason | UnsupportedReason[] }[];
+    /** Nothing may be flagged as not set up (the round is ordinary). */
+    nothingUnsupported?: boolean;
+    /** Nothing said describes a round (no course, players or games). */
+    notARound?: boolean;
+  };
+  /**
+   * What the review screen offers (draft eval, src/lib/roundPlan/evals.test.ts): the
+   * expected plan run through buildDraft with a stub course search.
+   */
+  draft?: {
+    /** A blocking issue with this code. */
+    issue?: IssueCode;
+    /** A fix whose label matches (case-insensitive) is offered on some issue or note. */
+    fix?: string;
+    /** Notes (non-blocking) with these reasons. */
+    notes?: UnsupportedReason[];
+    notARound?: boolean;
+    /** Whether "Tee off" is enabled, after `then` is applied if given. */
+    ready?: boolean;
+    /** Review-screen choices to apply before checking `ready` / `games`. */
+    then?: DraftOverrides;
+    /** Game types in the draft (after `then`). */
+    games?: string[];
+    /** An assumption matches. */
+    assumption?: string;
+    /** Total players in the draft, including the speaker (default: 1 + expect.players). */
+    seats?: number;
+    /** The speaker's tier (default Pro). */
+    free?: boolean;
   };
   /** What the resolved games must look like (engine eval). */
   engine?: {
@@ -64,7 +101,7 @@ const TEAMS_JACK: [string[], string[]] = [['me', 'Jack'], ['Jim', 'Tim']];
 
 export const FRIENDS = ['Jack Turner', 'James Reid', 'Tim Shaw', 'Michael Brooks', 'Sam Ortiz', 'JT Walsh'];
 
-export const CASES: EvalCase[] = [
+const BASE_CASES: EvalCase[] = [
   // ── Skins ────────────────────────────────────────────────────────────────
   {
     id: 'skins-sonoma', catalog: ['skins'],
@@ -704,3 +741,24 @@ export const CASES: EvalCase[] = [
     ] }] },
   },
 ];
+
+/**
+ * The reason each not-set-up game in a base case must carry, from the catalogue
+ * ('side' -> side_bet, 'builder' -> game_builder, 'no' -> its why). Matched by the
+ * case's own unsupported keyword, so the base cases check reasons without restating them.
+ */
+function withCatalogWhy(c: EvalCase): EvalCase {
+  if (c.expect.why || !c.expect.unsupported?.length) return c;
+  const why: NonNullable<EvalCase['expect']['why']> = [];
+  for (const k of c.expect.unsupported) {
+    const re = new RegExp(k, 'i');
+    const g = GOLF_GAMES.find(x => c.catalog.includes(x.id) && x.support.status !== 'yes' && x.support.status !== 'as'
+      && (re.test(x.name) || x.aliases.some(a => re.test(a))));
+    if (!g) continue;
+    const s = g.support;
+    why.push({ said: k, why: s.status === 'side' ? 'side_bet' : s.status === 'builder' ? 'game_builder' : s.why ?? 'limit' });
+  }
+  return why.length ? { ...c, expect: { ...c.expect, why } } : c;
+}
+
+export const CASES: EvalCase[] = [...BASE_CASES.map(withCatalogWhy), ...EDGE_CASES];

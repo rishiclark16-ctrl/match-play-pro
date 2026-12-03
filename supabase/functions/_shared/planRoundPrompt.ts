@@ -3,11 +3,16 @@
 //
 // Keep PLAN_SCHEMA in sync with src/lib/roundPlan/types.ts (planParity.test.ts checks it).
 // Pure TypeScript, no imports beyond the catalogue: loaded by Deno and by bun.
-import { GOLF_GAMES, type GolfGame } from './golfGames.ts';
+import { GOLF_GAMES, ROUND_TERMS, type GolfGame } from './golfGames.ts';
 import { CUSTOM_EXAMPLES } from './customExamples.ts';
 
 export const GAME_TYPES = ["skins", "nassau", "match", "stableford", "bestball", "wolf", "vegas", "nines", "defender", "sixes", "custom"] as const;
 export const TEAM_SCORING = ["best", "aggregate", "best_and_aggregate"] as const;
+/** Why something wasn't set up. Keep in sync with UNSUPPORTED_REASONS (src/lib/roundPlan/types.ts). */
+export const UNSUPPORTED_WHY = [
+  "not_golf", "unknown_game", "side_bet", "game_builder", "in_hole", "format",
+  "limit", "not_money", "house_rule", "conflict", "unclear",
+] as const;
 
 const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] });
 const names2d = { type: "array", items: { type: "array", items: { type: "string" } } };
@@ -114,7 +119,7 @@ export function toWireCustom(c: Rec, stake: number | null): WireCustom {
 export function wireToPlan(raw: Rec): Rec {
   const { customGames, ...rest } = raw as Rec & { customGames?: (WireCustom | string)[] };
   const games: Rec[] = (rest.games as Rec[]).map(g => ({ ...g, custom: null }));
-  const unsupported = [...((rest.unsupported as string[] | undefined) ?? [])];
+  const unsupported = [...((rest.unsupported as Rec[] | undefined) ?? [])];
   for (const entry of customGames ?? []) {
     // The model writes each custom game as a JSON string; plan-round/validate.ts passes
     // objects it has already checked. Anything unreadable is named, never dropped.
@@ -125,7 +130,7 @@ export function wireToPlan(raw: Rec): Rec {
         teams: null, teamScoring: null, perHole: null, custom: fromWireCustom(c),
       });
     } catch {
-      unsupported.push("a custom game (couldn't set it up)");
+      unsupported.push({ said: "a custom game", why: "unclear" });
     }
   }
   return { ...rest, games, unsupported };
@@ -189,7 +194,15 @@ export const PLAN_SCHEMA = {
         percent: nullable({ type: "number" }),
       },
     }),
-    unsupported: { type: "array", items: { type: "string" } },
+    unsupported: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["said", "why"],
+        properties: { said: { type: "string" }, why: { type: "string", enum: [...UNSUPPORTED_WHY] } },
+      },
+    },
   },
 } as const;
 
@@ -206,13 +219,27 @@ export function customExamples(): string {
 /** Built from the catalogue so the model and the app agree on every game. */
 export function gameGlossary(): string {
   const playable = GOLF_GAMES.filter(g => g.support.status === "yes" || g.support.status === "as");
-  const other = GOLF_GAMES.filter(g => g.support.status !== "yes" && g.support.status !== "as");
+  const named = (status: string, why?: string) =>
+    GOLF_GAMES.filter(g => g.support.status === status && (!why || g.support.why === why)).map(g => g.name).join("; ");
+  const terms = (why: string) => ROUND_TERMS.filter(t => t.why === why)
+    .map(t => `${t.name} (${t.aliases.slice(0, 5).map(a => `"${a}"`).join(", ")})`).join("; ");
   return [
     "Games the app sets up (map to these):",
     ...playable.map(g => `${glossaryLine(g)} -> ${g.support.plan}`),
     "",
-    "Games and bets the app does NOT set up from a sentence (put a short phrase in unsupported; never force them into another game):",
-    other.map(g => g.name).join("; ") + ".",
+    "Games and bets the app does NOT set up from a sentence. Put each in unsupported with this why; never force them into another game:",
+    `- side_bet (added on the scorecard during the round): ${named("side")}.`,
+    `- game_builder (built in the AI Game Builder): ${named("builder")}.`,
+    `- in_hole (needs something the card doesn't record): ${named("no", "in_hole")}.`,
+    `- format (shot-sharing team formats): ${named("no", "format")}.`,
+    `- limit (not possible in the app yet): ${named("no", "limit")}.`,
+    "",
+    "Things said on the tee that are not games:",
+    `- not_money: ${terms("not_money")}. Set up the games they name with stake null and add {"said": "<what they play for>", "why": "not_money"}.`,
+    `- house_rule (agreed on the tee, nothing to set up, but still listed): ${terms("house_rule")}.`,
+    `- limit: ${terms("limit")}.`,
+    `- not_golf: ${terms("not_golf")}.`,
+    `- unclear: ${terms("unclear")}.`,
   ].join("\n");
 }
 
@@ -251,7 +278,14 @@ teams: two lists of names for match play or best ball when the sides are said ("
 
 handicaps: {"mode":"none"} for "no handicaps", "gross", "scratch", "straight up"; {"mode":"percent","percent":80} for "80% handicaps"; {"mode":"full"} for "full handicaps" or "net"; null if not said.
 
-unsupported: short phrases for anything asked that the app does not set up (see the glossary), so the app can say it wasn't set up. Never turn an unsupported game into a different supported one: "scramble" is not best ball; a hammer is not a match. Custom games are decided by the strokes on the card: anything that needs who hit the green first, closest to the pin, putts, drives, or a decision made during the hole (hammer, wolf choices, presses on demand) cannot be custom; list it in unsupported.
+unsupported: one entry for each thing asked that the app does not set up, so the app can explain it and offer what to do instead. said is a short phrase in the speaker's words ("closest to the pin", "27 holes", "Flamingo"); why is one of:
+- not_golf: not a golf round at all (mini golf, bowling, a question or request that isn't setting up a round, e.g. "what's the weather", "order a pizza"). Leave everything else empty unless a real round was also described.
+- unknown_game: a game name that is not in the glossary and whose rules weren't said ("Flamingo", "Bonanza"). If the rules are said and the strokes on the card decide it, build it as a custom game instead.
+- side_bet, game_builder, in_hole, format, limit: as listed in the glossary. limit also covers a round that is not 9 or 18 holes (holes null), strokes one player gives another, different tees per player, more than 8 players, and a stake per player that is not the same for everyone.
+- not_money, house_rule: as listed in the glossary.
+- conflict: two things said that can't both be true ("$5 Nassau... make it $10", "net, no handicaps", "carryovers, no carryovers", "me and Jack vs Jack and Tim"). Leave the conflicting field null (or the teams null) and say both sides in said ("$5 or $10 on the Nassau").
+- unclear: too vague to set up ("the usual", "a $5 game" with no game named, "some skins or something for whatever") or a rule that doesn't work in golf as said ("highest score wins", "everyone wins", "negative skins", a handicap above 54). Don't guess a game for it.
+Never turn an unsupported game into a different supported one: "scramble" is not best ball; a hammer is not a match. Custom games are decided by the strokes on the card: anything that needs who hit the green first, closest to the pin, putts, drives, or a decision made during the hole (hammer, wolf choices, presses on demand) cannot be custom; list it in unsupported.
 
 customGames examples (players named as said; each object is one string in customGames):
 ${customExamples()}

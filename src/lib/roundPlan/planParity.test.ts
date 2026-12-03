@@ -6,8 +6,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { PLAN_GAME_TYPES } from './types';
-import { PLAN_SCHEMA, wireToPlan, toWireCustom, fromWireCustom } from '../../../supabase/functions/_shared/planRoundPrompt';
+import { PLAN_GAME_TYPES, UNSUPPORTED_REASONS } from './types';
+import { GOLF_GAMES, ROUND_TERMS } from '../../../supabase/functions/_shared/golfGames';
+import { PLAN_SCHEMA, UNSUPPORTED_WHY, wireToPlan, toWireCustom, fromWireCustom } from '../../../supabase/functions/_shared/planRoundPrompt';
 import { CUSTOM_EXAMPLES } from '../../../supabase/functions/_shared/customExamples';
 
 const src = readFileSync(resolve(__dirname, '../../../supabase/functions/plan-round/index.ts'), 'utf8') +
@@ -56,9 +57,19 @@ describe('plan-round parity', () => {
     // The model writes each custom game as a JSON string.
     const fromString = wireToPlan({ games: [], customGames: [JSON.stringify(toWireCustom(CUSTOM_EXAMPLES[0].custom, 0.25))], unsupported: [] }) as typeof plan;
     expect(fromString.games[0]).toEqual(plan.games[0]);
-    const broken = wireToPlan({ games: [], customGames: ['{"name": "Daytona", "sides":'], unsupported: [] }) as { games: unknown[]; unsupported: string[] };
+    const broken = wireToPlan({ games: [], customGames: ['{"name": "Daytona", "sides":'], unsupported: [] }) as { games: unknown[]; unsupported: unknown[] };
     expect(broken.games).toEqual([]);
-    expect(broken.unsupported).toEqual(["a custom game (couldn't set it up)"]);
+    expect(broken.unsupported).toEqual([{ said: 'a custom game', why: 'unclear' }]);
+  });
+  // The model's reasons, the app's reasons and the catalogue's must agree, or a note
+  // would show the wrong explanation (or none).
+  it('uses the same reasons as the app', () => {
+    expect([...UNSUPPORTED_WHY]).toEqual([...UNSUPPORTED_REASONS]);
+    const items = PLAN_SCHEMA.properties.unsupported.items as { properties: { why: { enum: string[] } } };
+    expect(items.properties.why.enum).toEqual([...UNSUPPORTED_REASONS]);
+    for (const g of GOLF_GAMES) if (g.support.why) expect(UNSUPPORTED_REASONS).toContain(g.support.why);
+    for (const t of ROUND_TERMS) expect(UNSUPPORTED_REASONS).toContain(t.why);
+    for (const g of GOLF_GAMES.filter(x => x.support.status === 'no')) expect(g.support.why, g.id).toBeDefined();
   });
   // A nested custom-game object made the compiled grammar too large and every request
   // failed in production. Custom games stay a plain list of strings.
