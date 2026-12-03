@@ -278,3 +278,87 @@ test('report a watch-party message and block its author', async ({ page }) => {
   expect(firstRow(backend.writes.find(w => w.table === 'user_blocks')?.body)).toMatchObject({ blocker_id: UID, blocked_id: 'u-jack' });
   expect(backend.writes.some(w => w.table === 'friendships' && w.method === 'DELETE')).toBe(true);
 });
+
+const SONOMA = { query: 'Sonoma Golf Club', tee: 'II', holes: null, nine: null };
+const noGame = { carryover: null, autoPress: null, modified: null, teams: null, teamScoring: null, perHole: null, custom: null };
+
+test('a game that needs four players: one tap swaps it for one that fits', async ({ page }) => {
+  const backend = await mockBackend(page, {
+    plan: {
+      course: SONOMA, players: [{ name: 'Jack', handicap: null }, { name: 'Jim', handicap: null }],
+      userPlaying: true, userHandicap: null,
+      games: [{ type: 'vegas', stake: 1, ...noGame }], handicaps: null, unsupported: [],
+    },
+  });
+  await page.goto('/play');
+  await page.getByLabel('Describe your round').fill('Vegas with Jack and Jim at Sonoma, a buck a point');
+  await page.getByRole('button', { name: 'Set it up' }).click();
+
+  const issues = page.getByTestId('draft-issues');
+  await expect(issues).toContainText('Vegas needs exactly 4 players; you have 3', { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Sort out the red items to start' })).toBeDisabled();
+  await page.getByRole('button', { name: /Play Nines instead · \$1 a point/ }).click();
+
+  await expect(issues).toHaveCount(0);
+  await expect(page.getByText('Playing Nines instead of Vegas (3 players)')).toBeVisible();
+  await page.getByRole('button', { name: 'Tee off' }).click();
+  await expect(page).toHaveURL(/\/round\/[0-9a-f-]{36}$/);
+  const round = backend.writes.find(w => w.table === 'rounds')?.body as { games: { type: string; stakes: number }[] };
+  expect(round.games.map(g => [g.type, g.stakes])).toEqual([['nines', 1]]);
+});
+
+test('not a round: asks again with examples instead of a screen of red', async ({ page }) => {
+  await mockBackend(page, {
+    plan: {
+      course: { query: null, tee: null, holes: null, nine: null }, players: [], userPlaying: true, userHandicap: null,
+      games: [], handicaps: null, unsupported: [{ said: 'bowling', why: 'not_golf' }],
+    },
+  });
+  await page.goto('/play');
+  await page.getByLabel('Describe your round').fill('bowling with the guys tonight');
+  await page.getByRole('button', { name: 'Set it up' }).click();
+
+  const screen = page.getByTestId('not-a-round');
+  await expect(screen).toBeVisible({ timeout: 15_000 });
+  await expect(screen).toContainText('What’s the round?');
+  await expect(page.getByTestId('not-set-up')).toContainText('MATCH sets up golf rounds on a course');
+  await expect(page.getByRole('button', { name: 'Tee off' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Say it again' }).click();
+  await expect(page.getByLabel('Describe your round')).toBeVisible();
+});
+
+test('playing for a beer, a side bet and a game MATCH does not know: explained, never blocking', async ({ page }) => {
+  const backend = await mockBackend(page, {
+    plan: {
+      course: SONOMA, players: [{ name: 'Jack', handicap: null }, { name: 'Jim', handicap: null }],
+      userPlaying: true, userHandicap: null,
+      games: [{ type: 'skins', stake: null, ...noGame }], handicaps: null,
+      unsupported: [
+        { said: 'for a beer', why: 'not_money' },
+        { said: 'greenies', why: 'side_bet' },
+        { said: 'Zombie Golf', why: 'unknown_game' },
+        { said: 'mulligans on the first', why: 'house_rule' },
+      ],
+    },
+  });
+  await page.goto('/play');
+  await page.getByLabel('Describe your round').fill('Sonoma with Jack and Jim, skins for a beer, greenies, Zombie Golf, mulligans on the first');
+  await page.getByRole('button', { name: 'Set it up' }).click();
+
+  const notes = page.getByTestId('not-set-up');
+  await expect(notes).toBeVisible({ timeout: 15_000 });
+  await expect(notes).toContainText('add it during the round from Side bets');
+  await expect(notes).toContainText("Zombie Golf: MATCH doesn't know this game yet");
+  await expect(notes.getByRole('button', { name: 'Game Builder' })).toBeVisible();
+  await expect(page.getByText('Skins with no money')).toBeVisible();
+
+  // The amount is one tap away: put $2 on the skins.
+  await page.getByRole('button', { name: 'Change the Skins amount' }).click();
+  await page.getByRole('group', { name: 'Amounts' }).getByRole('button', { name: '$2', exact: true }).click();
+  await expect(page.getByText('$2 a skin')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tee off' }).click();
+  await expect(page).toHaveURL(/\/round\/[0-9a-f-]{36}$/);
+  const round = backend.writes.find(w => w.table === 'rounds')?.body as { games: { type: string; stakes: number }[] };
+  expect(round.games.map(g => [g.type, g.stakes])).toEqual([['skins', 2]]);
+});

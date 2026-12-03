@@ -13,7 +13,7 @@ import type {
 import { displayName, matchFriend, type FriendLike } from './names';
 import { courseDisplayName, courseQueryVariants, pickCourse, type CourseCandidate } from './courseMatch';
 import { chooseTee, type TeeLike } from './teeMatch';
-import { gameKey, playedAsType, resolveGames } from './games';
+import { GAME_LABEL, gameKey, playedAsType, resolveGames } from './games';
 import { unsaidAmounts } from './localParse';
 import { explainUnsupported, isNotARound, playsForNoMoney } from './notes';
 
@@ -61,6 +61,8 @@ export interface RoundDraft {
   players: DraftPlayer[];
   games: GameConfig[];
   needsPro: PlanGameType[];
+  /** Game id -> game key, so the review screen can change a game's amount or teams. */
+  gameKeys: Record<string, string>;
   handicapMode: 'full' | 'none' | 'percent';
   handicapPercent: number | null;
   assumptions: DraftAssumption[];
@@ -317,10 +319,12 @@ export async function buildDraft(
       const ack = `unsaid:${key}`;
       if (overrides.stakeFor?.[key] != null || acknowledged.includes(ack)) continue;
       if (overrides.dropKeys?.includes(key) || dropped.has(u.type)) continue;
+      // Already blocked for another reason (wrong player count, teams): one problem at a time.
+      if (issues.some(i => i.key === key)) continue;
       const amount = Number.isInteger(u.stake) ? `$${u.stake}` : `$${u.stake.toFixed(2)}`;
       issues.push({
         field: 'games', code: 'stake_unsaid', key: ack,
-        message: `Check the ${game?.custom?.name ?? u.type} amount: ${amount} wasn't in what you said`,
+        message: `Check the ${game?.custom?.name ?? GAME_LABEL[u.type] ?? u.type} amount: ${amount} wasn't in what you said`,
         fixes: [{ label: `Keep ${amount}`, apply: { acknowledged: [ack] } }, { label: 'Change it', open: 'stake', target: key }],
       });
     }
@@ -341,6 +345,7 @@ export async function buildDraft(
     players,
     games: g.games,
     needsPro: g.needsPro,
+    gameKeys: g.keys,
     handicapMode,
     handicapPercent,
     assumptions,

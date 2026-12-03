@@ -14,6 +14,7 @@ import { planRoundWithAI, reportPlanFallback, type InvokePlanRound } from '@/lib
 import { buildDraft, canTeeOff, type DraftDeps, type DraftOverrides, type RoundDraft } from '@/lib/roundPlan/buildDraft';
 import { searchCoursesApi, getCourseDetailsApi } from '@/lib/roundPlan/courseApi';
 import type { PlanSource, RoundPlan } from '@/lib/roundPlan/types';
+import { mergeOverrides } from '@/lib/roundPlan/overrides';
 import type { FriendLike } from '@/lib/roundPlan/names';
 
 export type BuilderPhase = 'idle' | 'thinking' | 'review' | 'creating';
@@ -110,6 +111,9 @@ export function useRoundBuilder() {
         source,
         ms: Date.now() - started,
         issues: d.issues.length,
+        issue_codes: [...new Set(d.issues.map(i => i.code ?? 'other'))],
+        not_set_up: [...new Set(d.notes.map(n => n.why))],
+        not_a_round: d.notARound,
         assumptions: d.assumptions.length,
         players: d.players.length,
         games: d.games.map(g => g.type),
@@ -125,14 +129,7 @@ export function useRoundBuilder() {
   /** Re-resolves with the user's picks from the review screen. */
   const update = useCallback(async (o: DraftOverrides) => {
     if (!deps || !planRef.current) return;
-    const prev = overridesRef.current;
-    overridesRef.current = {
-      ...prev,
-      ...o,
-      friendFor: { ...prev.friendFor, ...o.friendFor },
-      dropGames: [...new Set([...(prev.dropGames ?? []), ...(o.dropGames ?? [])])],
-      ...(o.course ? { teeName: o.teeName } : {}),
-    };
+    overridesRef.current = mergeOverrides(overridesRef.current, o);
     const { plan, text, source } = planRef.current;
     setDraft(await buildDraft(plan, text, source, deps, overridesRef.current));
   }, [deps]);

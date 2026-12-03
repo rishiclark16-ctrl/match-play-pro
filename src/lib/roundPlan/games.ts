@@ -301,6 +301,8 @@ export interface ResolvedGames {
    * round creator).
    */
   playerOrder: string[] | null;
+  /** Game id -> game key (gameKey of the game as played), for edits on the review screen. */
+  keys: Record<string, string>;
 }
 
 export function resolveGames({
@@ -311,6 +313,7 @@ export function resolveGames({
   const assumptions: DraftAssumption[] = [];
   const needsPro: PlanGameType[] = [];
   let playerOrder: string[] | null = null;
+  const keys: Record<string, string> = {};
   const seen = new Set<string>();
   const n = players.length;
 
@@ -521,8 +524,9 @@ export function resolveGames({
       default:
         break;
     }
+    keys[config.id] = key;
     out.push(config);
   }
 
-  return { games: out, issues, assumptions, needsPro: [...new Set(needsPro)], playerOrder };
+  return { games: out, issues, assumptions, needsPro: [...new Set(needsPro)], playerOrder, keys };
 }

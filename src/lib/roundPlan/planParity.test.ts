@@ -65,7 +65,7 @@ describe('plan-round parity', () => {
   // would show the wrong explanation (or none).
   it('uses the same reasons as the app', () => {
     expect([...UNSUPPORTED_WHY]).toEqual([...UNSUPPORTED_REASONS]);
-    const items = PLAN_SCHEMA.properties.unsupported.items as { properties: { why: { enum: string[] } } };
+    const items = PLAN_SCHEMA.properties.unsupported.items as unknown as { properties: { why: { enum: string[] } } };
     expect(items.properties.why.enum).toEqual([...UNSUPPORTED_REASONS]);
     for (const g of GOLF_GAMES) if (g.support.why) expect(UNSUPPORTED_REASONS).toContain(g.support.why);
     for (const t of ROUND_TERMS) expect(UNSUPPORTED_REASONS).toContain(t.why);

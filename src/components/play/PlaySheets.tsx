@@ -127,3 +127,75 @@ export function CourseSheet({ open, onOpenChange, initialQuery, choices, onPick 
     </SheetShell>
   );
 }
+
+const QUICK_AMOUNTS = [1, 2, 5, 10, 20];
+
+/** The amount for one game: quick picks, a typed amount, or no money. */
+export function StakeSheet({ open, onOpenChange, title, unit, current, onPick }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: string; unit: string; current: number | null;
+  onPick: (amount: number) => void;
+}) {
+  const [typed, setTyped] = useState('');
+  useEffect(() => { if (open) setTyped(current != null && current > 0 ? String(current) : ''); }, [open, current]);
+  const value = Number(typed.replace(/[$,\s]/g, ''));
+  const valid = typed.trim() !== '' && Number.isFinite(value) && value > 0 && value <= 500;
+  return (
+    <SheetShell open={open} onOpenChange={onOpenChange} title={title}>
+      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Amounts">
+        {QUICK_AMOUNTS.map(a => (
+          <button
+            key={a}
+            onClick={() => onPick(a)}
+            className={cn('h-11 min-w-[64px] rounded-full border-2 px-4 text-[16px] font-bold tabular-nums',
+              current === a ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground')}
+          >
+            ${a}
+          </button>
+        ))}
+      </div>
+      <label className="block text-[13px] font-semibold text-muted-foreground mb-1.5" htmlFor="stake-amount">Or type it ({unit})</label>
+      <div className="flex gap-2">
+        <input
+          id="stake-amount" inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} placeholder="$"
+          className={cn(fdInput, 'flex-1 tabular-nums')}
+        />
+        <button
+          disabled={!valid} onClick={() => onPick(Math.round(value * 100) / 100)}
+          className="h-12 rounded-[14px] bg-primary px-5 text-[16px] font-bold text-primary-foreground disabled:opacity-40"
+        >
+          Use it
+        </button>
+      </div>
+      {typed.trim() !== '' && !valid && <p className="mt-2 text-[13px] font-semibold text-loss">Between $0.01 and $500</p>}
+      <button onClick={() => onPick(0)} className="mt-4 w-full h-11 text-[15px] font-semibold text-foreground">No money, just for fun</button>
+    </SheetShell>
+  );
+}
+
+/** Two teams of two: tap a partner for the first player. */
+export function TeamSheet({ open, onOpenChange, title, players, onPick }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: string;
+  players: { key: string; name: string }[]; onPick: (teams: [string[], string[]]) => void;
+}) {
+  if (players.length !== 4) return null;
+  const [first, ...rest] = players;
+  const firstName = (n: string) => n.split(' ')[0];
+  return (
+    <SheetShell open={open} onOpenChange={onOpenChange} title={title}>
+      <p className="mb-3 text-[14px] text-muted-foreground">Who is {firstName(first.name)}’s partner?</p>
+      <div className="space-y-2">
+        {rest.map(p => {
+          const others = rest.filter(o => o.key !== p.key);
+          return (
+            <Row
+              key={p.key}
+              onClick={() => onPick([[first.key, p.key], others.map(o => o.key)])}
+              title={`${firstName(first.name)} & ${firstName(p.name)}`}
+              sub={`vs ${others.map(o => firstName(o.name)).join(' & ')}`}
+            />
+          );
+        })}
+      </div>
+    </SheetShell>
+  );
+}
