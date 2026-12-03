@@ -30,3 +30,7 @@ they should appear. The same numbers are used for iPhone and iPad.
 Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 
 `promotionalText` is optional: leave it out to keep the text already set in App Store Connect (the hand-made MATCH GOLF page does this).
+
+## App description
+
+`appstore/description.txt` is the App Store description. `product-pages.mjs submit --with-app` sets it on every language of the version being submitted. Apple only accepts a description change on a version open for editing, so edits go live with the next release. Write paragraphs as single lines: App Store Connect keeps every line break.
