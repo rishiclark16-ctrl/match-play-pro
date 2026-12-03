@@ -688,6 +688,7 @@ Phase P3.16 (3.2 submission) — 2026-12-02:
 - Merging a PR from a Claude session may not start `testflight.yml`; dispatch it by hand on `main`.
 - Submitted 2026-12-02: 3.2 (13) + Say it and play, Betting games, Voice scoring, Settle up (Waiting for Review). MATCH GOLF was left out (no screenshots); it is now in `product-pages.json` with screenshots 1-6 and no `promotionalText`, which keeps the text written in App Store Connect. Submit it once the 3.2 review closes (one open submission per app).
 - **3.2 approved and live** (`READY_FOR_SALE`, review submission COMPLETE) on 2026-12-03, with the four pages. New App Store task `submit-pages` submits drafts without uploading: `product-pages` re-uploads screenshots, and Apple refuses to submit a page while its screenshots are processing ("Asset is being processed"). Status now prints app versions and review submissions.
+- **MATCH GOLF submitted 2026-12-03 17:44 UTC** (screenshots 1-6, its own promo text), with identical drafts of the four live pages (submission `87780a36`, Waiting for Review). A retry stopped mid-upload left a screenshot stuck "upload in progress", which locked the page inside an unsent submission. The fix was the new `unsubmit-pages` task, then `product-pages` (clean re-upload), then `submit-pages` about 10 minutes later. `submit` now also sends an unsent submission left by an earlier run. Never stop a job that is uploading screenshots.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
