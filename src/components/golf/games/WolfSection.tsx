@@ -4,7 +4,7 @@ import { Round, PlayerWithScores } from '@/types/golf';
 import { WolfResult, wolfForHole } from '@/lib/games/wolf';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge, SPRING } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function WolfSection({
   wolfGame,
@@ -122,7 +122,7 @@ export function WolfSection({
                     standing.earnings === 0 && 'text-[#5A6B61]',
                   )}
                 >
-                  {signedMoney(standing.earnings)}
+                  {formatMoney(standing.earnings)}
                 </span>
               </motion.div>
             );

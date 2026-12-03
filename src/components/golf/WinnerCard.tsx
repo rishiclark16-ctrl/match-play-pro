@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils';
 import { formatRelativeToPar, PlayerWithScores, Round } from '@/types/golf';
 import { MatchPlayResult } from '@/lib/games/matchPlay';
 import { NetSettlement, getTotalWinnings } from '@/lib/games/settlement';
-import { formatMoney, firstName } from '@/components/golf/results/resultsFormat';
+import { firstName } from '@/components/golf/results/resultsFormat';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface WinnerCardProps {
   winner: PlayerWithScores;

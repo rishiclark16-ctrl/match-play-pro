@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils';
 import { formatRelativeToPar, PlayerWithScores } from '@/types/golf';
 import { NetSettlement, getTotalWinnings } from '@/lib/games/settlement';
 import { ResultsCard, SectionLabel } from './results/resultsUi';
-import { formatMoney, moneyClass, toParClass } from './results/resultsFormat';
+import { moneyClass, toParClass } from './results/resultsFormat';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface FinalStandingsProps {
   sortedPlayers: PlayerWithScores[];

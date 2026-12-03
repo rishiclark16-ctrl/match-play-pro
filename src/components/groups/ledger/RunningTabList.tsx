@@ -3,7 +3,8 @@ import { ChevronRight, Receipt } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { PlayerBalance } from '@/hooks/useGroupLedger';
-import { formatAmount, ledgerSpringTransition, ledgerSectionLabel, moneyTone } from './ledgerHelpers';
+import { ledgerSpringTransition, ledgerSectionLabel, moneyTone } from './ledgerHelpers';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface RunningTabListProps {
   loading: boolean;
@@ -59,11 +60,11 @@ export function RunningTabList({ loading, balances, currentUserId, onPlayerTap, 
                     {player.profileId === currentUserId ? 'You' : player.name.split(' ')[0]}
                   </p>
                   <p className="text-[13px] text-muted-foreground">
-                    {up ? `up ${formatAmount(player.netBalance)}` : down ? `owes ${formatAmount(player.netBalance)}` : 'all even'}
+                    {up ? `up ${formatMoney(player.netBalance, { signed: false })}` : down ? `owes ${formatMoney(player.netBalance, { signed: false })}` : 'all even'}
                   </p>
                 </div>
                 <span className={cn('text-[20px] font-extrabold tabular-nums', moneyTone(player.netBalance))}>
-                  {up ? '+' : down ? '-' : ''}{formatAmount(player.netBalance)}
+                  {up ? '+' : down ? '-' : ''}{formatMoney(player.netBalance, { signed: false })}
                 </span>
                 {down ? (
                   <motion.button

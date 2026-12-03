@@ -5,7 +5,7 @@ import { HouseGameResult } from '@/lib/games/houseGame';
 import { createPress } from '@/lib/games/nassau';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function HouseGameSection({
   result,
@@ -82,7 +82,7 @@ export function HouseGameSection({
             'text-[12px] font-extrabold',
             leader.netEarnings > 0 ? 'text-[#14532D]' : 'text-[#B42318]'
           )}>
-            {leader.playerName.split(' ')[0]} {signedMoney(Math.round(leader.netEarnings))}
+            {leader.playerName.split(' ')[0]} {formatMoney(Math.round(leader.netEarnings))}
           </span>
         )}
       </div>
@@ -108,7 +108,7 @@ export function HouseGameSection({
                 standing.netEarnings < 0 ? 'text-[#B42318]' :
                 'text-muted-foreground'
               )}>
-                {standing.netEarnings === 0 ? 'Even' : signedMoney(Math.round(standing.netEarnings))}
+                {standing.netEarnings === 0 ? 'Even' : formatMoney(Math.round(standing.netEarnings))}
               </span>
             </div>
           </div>

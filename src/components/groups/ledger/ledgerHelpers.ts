@@ -12,11 +12,6 @@ export function moneyTone(amount: number): string {
   return 'text-foreground';
 }
 
-export function formatAmount(amount: number): string {
-  const abs = Math.abs(amount);
-  return `$${abs.toFixed(2).replace(/\.00$/, '')}`;
-}
-
 export function formatDate(dateStr?: string): string {
   if (!dateStr) return '';
   try {

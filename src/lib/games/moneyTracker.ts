@@ -60,14 +60,6 @@ export function calculateLiveMoney(
   };
 }
 
-export function formatMoney(amount: number): string {
-  const absAmount = Math.abs(amount);
-  if (amount >= 0) {
-    return `+$${absAmount.toFixed(2)}`;
-  }
-  return `-$${absAmount.toFixed(2)}`;
-}
-
 export function getMoneyColor(amount: number): string {
   if (amount > 0) return 'text-success';
   if (amount < 0) return 'text-danger';

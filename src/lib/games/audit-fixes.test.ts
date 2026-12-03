@@ -9,7 +9,7 @@ import { calculateWolfStandings } from './wolf';
 import { calculateVegas } from './vegas';
 import { calculateQuota } from './quota';
 import { calculateHouseGame } from './houseGame';
-import { formatMoney } from './moneyTracker';
+import { formatMoney } from '@/lib/formatMoney';
 import { liveMoney } from '@/test/roundFixtures';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
 import { Score, Player, HoleInfo, Press, WolfHoleResult } from '@/types/golf';
@@ -252,19 +252,19 @@ describe('Issue 8: Greenie awards single lowest on par 3', () => {
 
 describe('Issue 11: formatMoney shows cents', () => {
   it('positive amount shows cents', () => {
-    expect(formatMoney(12.50)).toBe('+$12.50');
+    expect(formatMoney(12.50, { cents: 'always' })).toBe('+$12.50');
   });
 
   it('negative amount shows cents', () => {
-    expect(formatMoney(-3.75)).toBe('-$3.75');
+    expect(formatMoney(-3.75, { cents: 'always' })).toBe('-$3.75');
   });
 
   it('zero shows cents', () => {
-    expect(formatMoney(0)).toBe('+$0.00');
+    expect(formatMoney(0, { cents: 'always' })).toBe('+$0.00');
   });
 
   it('whole numbers show .00', () => {
-    expect(formatMoney(10)).toBe('+$10.00');
+    expect(formatMoney(10, { cents: 'always' })).toBe('+$10.00');
   });
 });
 

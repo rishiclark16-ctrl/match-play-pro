@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { formatMoney } from '@/lib/formatMoney';
 import { PlayerBalance, Settlement, LedgerEntry } from '@/hooks/useGroupLedger';
 
 interface SettleUpSheetProps {
@@ -19,11 +20,6 @@ interface SettleUpSheetProps {
 }
 
 const springTransition = { type: 'spring', stiffness: 300, damping: 28 } as const;
-
-function formatAmount(amount: number): string {
-  const abs = Math.abs(amount);
-  return `$${abs.toFixed(2).replace(/\.00$/, '')}`;
-}
 
 /** Aggregate gameBreakdown totals across entries for fromPlayer */
 function getGameTotals(player: PlayerBalance | null): Record<string, number> {
@@ -140,7 +136,7 @@ export function SettleUpSheet({
 
           {/* Big amount */}
           <p className="text-center text-4xl font-black tracking-[-0.04em]" style={{ color: '#BEF264' }}>
-            {formatAmount(amount)}
+            {formatMoney(amount, { signed: false })}
           </p>
           <p className="text-center text-on-forest-muted text-[13px] mt-1.5">
             Across {roundsCount} round{roundsCount !== 1 ? 's' : ''}
@@ -174,7 +170,7 @@ export function SettleUpSheet({
                         total < 0 ? 'text-loss' : 'text-primary'
                       )}
                     >
-                      {total >= 0 ? '+' : '-'}{formatAmount(total)}
+                      {total >= 0 ? '+' : '-'}{formatMoney(total, { signed: false })}
                     </span>
                   </motion.div>
                 ))}

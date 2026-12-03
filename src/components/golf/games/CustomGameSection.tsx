@@ -6,7 +6,7 @@ import { describeSpec } from '@/lib/games/custom/describe';
 import { strokesFromPlayers } from '@/lib/games/custom/round';
 import { cn } from '@/lib/utils';
 import { LiveDot } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 /**
  * A custom game on the scorecard: its rules in plain words (the same text the
@@ -81,7 +81,7 @@ export function CustomGameSection({ game, players, scores, holeInfo }: {
             {game.stakes > 0 && (
               <span className={cn('text-sm font-bold tabular-nums',
                 s.money > 0 && 'text-[#14532D]', s.money < 0 && 'text-[#B42318]', s.money === 0 && 'text-[#5A6B61]')}>
-                {signedMoney(s.money)}
+                {formatMoney(s.money)}
               </span>
             )}
           </div>
