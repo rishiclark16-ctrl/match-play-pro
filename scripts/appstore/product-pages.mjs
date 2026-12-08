@@ -163,7 +163,18 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
     const versions = await asc.all(
       `/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED`,
     );
-    const v = versions[0];
+    let v = versions[0];
+    // No version open (the last one is live): create the one being built.
+    if (!v && env.APP_VERSION) {
+      v = (await asc.post('/v1/appStoreVersions', {
+        data: {
+          type: 'appStoreVersions',
+          attributes: { platform: 'IOS', versionString: env.APP_VERSION },
+          relationships: { app: { data: { type: 'apps', id: appId } } },
+        },
+      })).data;
+      console.log(`Created app version ${env.APP_VERSION}.`);
+    }
     if (!v) throw new Error('No app version is open for editing.');
     if (env.APP_BUILD_NUMBER) {
       const q = `filter[app]=${appId}&filter[version]=${encodeURIComponent(env.APP_BUILD_NUMBER)}` +
