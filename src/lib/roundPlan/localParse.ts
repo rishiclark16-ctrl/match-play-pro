@@ -104,6 +104,13 @@ export function amountsSaid(text: string): Amount[] {
   return out.sort((a, b) => a.index - b.index);
 }
 
+/** Where the clause holding `index` starts: after a comma, semicolon or full stop ("$2.50" is not one). */
+function clauseStartBefore(text: string, index: number): number {
+  let start = 0;
+  for (const m of text.slice(0, index).matchAll(/[,;]|\.(?!\d)/g)) start = m.index!;
+  return start;
+}
+
 const STOP_WORDS_AFTER_COURSE = /\s+(?:from|off|with|and we|we're|were|today|this|tomorrow|at \d|for|playing|on the|using|teeing|front|back|just)\b|\s+(?:\d+|nine|eighteen)\s+holes?\b|[,.;!?]/i;
 
 function extractCourse(text: string): string | null {
@@ -139,7 +146,7 @@ function extractHoles(text: string): { holes: 9 | 18 | null; nine: 'front' | 'ba
 
 const SELF = /^(?:me|myself|i)$/i;
 
-const NOT_A_NAME = /^(?:i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup|to|too|giving|gives|gets|him|her|he|she|they|them|shots?|strokes?|pops?|loser|buys|lunch|beers?|drinks|dinner|pride|fun|time|only|wait|not|everyone|each)$/i;
+const NOT_A_NAME = /^(?:um+|uh+|er+|hmm+|like|so|okay|ok|gonna|guess|think|let'?s|do|i|maybe|yeah|alright|i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup|to|too|giving|gives|gets|him|her|he|she|they|them|shots?|strokes?|pops?|loser|buys|lunch|beers?|drinks|dinner|pride|fun|time|only|wait|not|everyone|each)$/i;
 /** "two dollar skins": a number word is never a player. */
 const NUMBER_WORD_ONLY = new RegExp(String.raw`^(?:${NUMBER_WORD_RE})$`, 'i');
 
@@ -265,7 +272,7 @@ function extractGames(text: string, amounts: Amount[]): PlanGame[] {
 
   return found.map(({ type, index }) => {
     // The amount that belongs to a game is the nearest one in the same clause.
-    const clauseStart = Math.max(text.lastIndexOf(',', index), text.lastIndexOf(';', index), text.lastIndexOf('.', index), 0);
+    const clauseStart = clauseStartBefore(text, index);
     const nextGame = found.find(f => f.index > index)?.index ?? text.length;
     let best: Amount | null = null;
     for (const a of amounts) {
@@ -277,7 +284,8 @@ function extractGames(text: string, amounts: Amount[]): PlanGame[] {
     let shared: number | null = null;
     if (!best && prev) {
       const between = text.slice(prev.index, index);
-      if (/^\S+(?:\s+\S+)?\s+(?:and|&)\s+$/i.test(between)) shared = sharedStake.get(prev.index) ?? null;
+      // "$5 skins and nassau", "a buck skins, nassau and nines": one amount for the list.
+      if (/^\S+(?:\s+\S+)?(?:\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+)$/i.test(between)) shared = sharedStake.get(prev.index) ?? null;
     }
     const near = text.slice(Math.max(0, index - 40), Math.min(text.length, index + 60));
     const perHoleRe = /\b(?:a|per|each) (?:hole|point)\b/i;

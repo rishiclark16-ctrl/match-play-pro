@@ -18,6 +18,7 @@ import { PRESETS, STABLEFORD_TABLE } from '../../src/lib/games/custom/presets';
 import { planFromSpec } from '../../src/lib/roundPlan/customPlan';
 import { GOLF_GAMES } from '../../supabase/functions/_shared/golfGames';
 import { EDGE_CASES } from './edgeCases';
+import { EDGE_CASES_MORE } from './edgeCasesMore';
 import type { GameConfig } from '../../src/types/golf';
 
 export type GameExpect = Partial<Omit<PlanGame, 'type'>> & { type: PlanGameType };
@@ -761,4 +762,4 @@ function withCatalogWhy(c: EvalCase): EvalCase {
   return why.length ? { ...c, expect: { ...c.expect, why } } : c;
 }
 
-export const CASES: EvalCase[] = [...BASE_CASES.map(withCatalogWhy), ...EDGE_CASES];
+export const CASES: EvalCase[] = [...BASE_CASES.map(withCatalogWhy), ...EDGE_CASES, ...EDGE_CASES_MORE];

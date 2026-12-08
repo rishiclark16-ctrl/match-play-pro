@@ -93,7 +93,8 @@ function planFor(c: (typeof CASES)[number]): RoundPlan {
   const notARound = c.draft?.notARound ?? e.notARound ?? false;
   return {
     course: {
-      query: notARound ? null : e.course?.query ?? 'Test Golf Club', tee: e.course?.tee ?? null,
+      // A case that names only the tee (or holes) said no course: keep it unsaid.
+      query: notARound ? null : e.course ? e.course.query ?? null : 'Test Golf Club', tee: e.course?.tee ?? null,
       holes: e.course?.holes ?? null, nine: e.course?.nine ?? null,
     },
     players: (e.players ?? []).map(name => ({ name, handicap: null })),
@@ -186,7 +187,7 @@ describe('round-plan eval: catalogue coverage', () => {
  * case it can set up (AI-only cases are skipped), unsupported flags included. Raise
  * LOCAL_BASELINE when it improves; never lower it for the same set of cases.
  */
-const LOCAL_BASELINE = 130;
+const LOCAL_BASELINE = 137;
 
 describe('round-plan eval: offline parser', () => {
   it(`passes at least ${LOCAL_BASELINE} of the ${CASES.filter(c => !c.aiOnly).length} cases it can set up`, () => {
