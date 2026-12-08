@@ -129,6 +129,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       APP_BUILD_NUMBER: ${{ inputs.build_number }}
+      APP_VERSION: ${{ inputs.app_version }}
       RELEASE_NOTES: ${{ inputs.release_notes }}
       AGE_RATING_JSON: ${{ inputs.age_rating }}
     steps:
