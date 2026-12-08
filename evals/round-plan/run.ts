@@ -22,6 +22,10 @@ import { scoreCase, type CaseScore } from './score';
 import { PLAN_SCHEMA, SYSTEM, userContent, wireToPlan } from '../../supabase/functions/_shared/planRoundPrompt';
 import { localParse } from '../../src/lib/roundPlan/localParse';
 import type { RoundPlan } from '../../src/lib/roundPlan/types';
+import { normalizeUnsupported } from '../../src/lib/roundPlan/notes';
+
+/** What the app does with a plan from the server (planRoundClient). */
+const asApp = (plan: RoundPlan): RoundPlan => ({ ...plan, unsupported: normalizeUnsupported(plan.unsupported) });
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const [k, v] = a.replace(/^--/, '').split('=');
@@ -79,7 +83,7 @@ async function planWithEndpoint(c: EvalCase): Promise<{ plan: RoundPlan | null; 
       }
       // The server ran plan-round's own checks (validate.ts): score what the app would get.
       if (!body.plan) return { plan: null, error: `rejected by plan-round checks: ${body.finalError}`, ms: Date.now() - started };
-      return { plan: body.plan, ms: Date.now() - started };
+      return { plan: asApp(body.plan), ms: Date.now() - started };
     } catch (err) {
       if (attempt < 2) continue;
       return { plan: null, error: String(err), ms: Date.now() - started };
@@ -109,7 +113,7 @@ async function planWithModel(c: EvalCase): Promise<{ plan: RoundPlan | null; err
       return { plan: null, error: `stop_reason ${msg.stop_reason}`, ms: Date.now() - started };
     }
     const text = msg.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '';
-    return { plan: wireToPlan(JSON.parse(text)) as unknown as RoundPlan, ms: Date.now() - started };
+    return { plan: asApp(wireToPlan(JSON.parse(text)) as unknown as RoundPlan), ms: Date.now() - started };
   } catch (err) {
     const why = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : String(err);
     return { plan: null, error: why, ms: Date.now() - started };
