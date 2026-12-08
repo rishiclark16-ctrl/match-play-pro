@@ -309,6 +309,7 @@ platform :ios do
       # the listing's own languages. deliver assumed en-US and failed.
       ENV["RELEASE_NOTES"] = release_notes
       ENV["APP_BUILD_NUMBER"] = next_build.to_s
+      ENV["APP_VERSION"] = version.to_s
       sh("node", File.expand_path("../../../scripts/appstore/product-pages.mjs", __dir__), "submit", "--with-app")
       UI.success("MATCH Golf #{version} (#{next_build}) submitted for App Store review")
     end
