@@ -300,8 +300,8 @@ async function unsubmit(asc, appId) {
 }
 
 async function status(asc, appId) {
-  const versions = await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=3`);
-  for (const v of versions.slice(0, 3)) console.log(`App ${v.attributes.versionString}: ${v.attributes.appStoreState}`);
+  const versions = await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS`);
+  for (const v of versions) console.log(`App ${v.attributes.versionString}: ${v.attributes.appStoreState}`);
   const subs = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5`);
   for (const s of subs.slice(0, 5)) console.log(`Review submission ${s.id}: ${s.attributes.state} (submitted ${s.attributes.submittedDate ?? '-'})`);
   const pages = await listPages(asc, appId);
