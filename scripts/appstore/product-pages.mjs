@@ -160,10 +160,12 @@ async function syncScreenshots(asc, locId, page) {
 async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
   const items = [];
   if (withApp) {
-    const versions = await asc.all(
-      `/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED`,
-    );
-    let v = versions[0];
+    // Filter here, not in the query: Apple's appStoreState filter missed an
+    // open 3.2.1 version.
+    const OPEN = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED']);
+    const versions = (await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS`))
+      .filter((x) => OPEN.has(x.attributes.appStoreState));
+    let v = versions.find((x) => x.attributes.versionString === env.APP_VERSION) || versions[0];
     // No version open (the last one is live): create the one being built.
     if (!v && env.APP_VERSION) {
       v = (await asc.post('/v1/appStoreVersions', {
