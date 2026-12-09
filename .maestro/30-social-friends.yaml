@@ -8,6 +8,8 @@ tags: [social]
 - runFlow: subflows/home.yaml
 - tapOn: "Social"
 - tapOn: "Friends.*"
+- waitForAnimationToEnd
+- takeScreenshot: 30-friends-tab
 - extendedWaitUntil:
     visible: "Jack Turner"
     timeout: 15000

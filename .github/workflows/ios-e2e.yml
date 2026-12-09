@@ -102,6 +102,19 @@ jobs:
             --format junit --output maestro-report.xml \
             --test-output-dir maestro-output
 
+      - name: Print screenshots into the log (for agent review)
+        # Artifacts aren't readable from every review session, so each screenshot is
+        # also printed as a small base64 JPEG between markers. Decode with
+        # scripts/maestro-screens-from-log.sh.
+        if: always()
+        run: |
+          find maestro-output ~/.maestro/tests -name '*.png' 2>/dev/null | sort -u | while read -r f; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/shot.jpg >/dev/null 2>&1 || continue
+            echo "=====SHOT-BEGIN $(basename "$f" .png)"
+            base64 -i /tmp/shot.jpg | fold -w 3000
+            echo "=====SHOT-END"
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

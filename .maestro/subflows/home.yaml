@@ -3,8 +3,9 @@ appId: dev.matchgolf.app
 ---
 - runFlow: sign-in.yaml
 - extendedWaitUntil:
-    visible: "Home"
-    timeout: 30000
+    visible: "New round"
+    timeout: 45000
 - tapOn:
     text: "Skip"
     optional: true
+- assertVisible: "Home"

@@ -6,7 +6,7 @@ tags: [setup, reliability]
     file: subflows/start.yaml
     env: { SCENARIO: '{"signedIn":false,"ai":false}' }
 - runFlow: subflows/home.yaml
-- tapOn: "Play"
+- tapOn: "New round"
 - tapOn: "Describe your round"
 - inputText: "Sonoma with Jack and Tim, $20 match"
 - hideKeyboard
