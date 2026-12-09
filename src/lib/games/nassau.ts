@@ -138,8 +138,9 @@ export function calculateNassau(
       }
     }
 
-    // Overall settlement (only if all holes played)
-    if (front9HolesPlayed + back9HolesPlayed === holesInRound && overallResult.winnerId) {
+    // Overall settlement (only if all holes played). On a 9-hole round the front nine
+    // is the whole round, so there is one bet: paying "Overall" too charged it twice.
+    if (holesInRound === 18 && front9HolesPlayed + back9HolesPlayed === holesInRound && overallResult.winnerId) {
       const loser = overallResult.winnerId === p1.id ? p2 : p1;
       const winner = players.find(p => p.id === overallResult.winnerId);
       if (!winner) {

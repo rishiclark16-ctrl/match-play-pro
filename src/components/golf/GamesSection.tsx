@@ -6,7 +6,8 @@ import { calculateSkins, StrokesPerHoleMap } from '@/lib/games/skins';
 import { calculateNassau, canPress, createPress } from '@/lib/games/nassau';
 import { calculateStableford } from '@/lib/games/stableford';
 import { calculateBestBall } from '@/lib/games/bestball';
-import { calculateWolf } from '@/lib/games/wolf';
+import { calculateWolf, wolfPickNeededHoles } from '@/lib/games/wolf';
+import { isWolfWithPicks } from '@/lib/games/wolfRound';
 import { calculateMatchPlay, calculateFourballMatchPlay, fourballOptions } from '@/lib/games/matchPlay';
 import { calculateVegas } from '@/lib/games/vegas';
 import { calculateNines } from '@/lib/games/nines';
@@ -16,6 +17,9 @@ import { calculateHouseGame } from '@/lib/games/houseGame';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
 import { buildConfig } from '@/engine/HouseGameEngine';
 import { isCustomPrimitive } from '@/types/houseGame';
+import { isPenaltyPropBet } from '@/types/betting';
+import { gameIsNet } from '@/lib/games/net';
+import { lastHoleOf } from '@/lib/games/roundMoney';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,8 +92,10 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
   const skinsResult = useMemo(() => {
     if (!skinsGame || players.length < 2) return null;
     const useStrokesMap = skinsGame.useNet ? buildStrokesMap : undefined;
-    return calculateSkins(scores, players, holesPlayed, skinsGame.stakes, skinsGame.carryover ?? true, useStrokesMap);
-  }, [skinsGame, scores, players, holesPlayed, buildStrokesMap]);
+    // Every hole all players have scored, the same as the money tracker and settle-up
+    // (computeRoundMoney), not only the holes before the first gap.
+    return calculateSkins(scores, players, lastHoleOf(round), skinsGame.stakes, skinsGame.carryover ?? true, useStrokesMap);
+  }, [skinsGame, scores, players, round, buildStrokesMap]);
 
   const nassauResult = useMemo(() => {
     if (!nassauGame || players.length !== 2) return null;
@@ -111,8 +117,13 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
 
   const wolfResult = useMemo(() => {
     if (!wolfGame || (players.length !== 3 && players.length !== 4)) return null;
-    return calculateWolf(scores, players, wolfGame.wolfResults || [], wolfGame.stakes, wolfGame.carryover ?? true, round.holes);
+    return calculateWolf(scores, players, wolfGame.wolfResults || [], wolfGame.stakes, wolfGame.carryover ?? false, round.holes);
   }, [wolfGame, scores, players, round.holes]);
+
+  const wolfPickNeeded = useMemo(() => {
+    if (!wolfGame || !isWolfWithPicks(wolfGame) || (players.length !== 3 && players.length !== 4)) return [];
+    return wolfPickNeededHoles(wolfGame, players, scores, round.holeInfo);
+  }, [wolfGame, scores, players, round.holeInfo]);
 
   const vegasResult = useMemo(() => {
     if (!vegasGame || players.length !== 4) return null;
@@ -140,11 +151,15 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
   const matchPlayResult = useMemo(() => {
     if (!hasMatchPlay) return null;
     const isFourball = matchGame?.matchPlayFormat === 'fourball' && matchGame?.matchPlayTeams?.length === 2;
+    // Net only when the match game says so (gameIsNet), as the money is computed. This
+    // card used net strokes for every match, so a gross match showed a different result
+    // from the one it paid on.
+    const strokes = matchGame && gameIsNet(matchGame) ? buildStrokesMap : undefined;
     if (isFourball) {
-      return calculateFourballMatchPlay(scores, players, round.holeInfo, buildStrokesMap, round.holes, matchGame.matchPlayTeams!, fourballOptions(matchGame));
+      return calculateFourballMatchPlay(scores, players, round.holeInfo, strokes, round.holes, matchGame.matchPlayTeams!, fourballOptions(matchGame));
     }
     if (players.length !== 2) return null;
-    return calculateMatchPlay(scores, players, round.holeInfo, buildStrokesMap, round.holes);
+    return calculateMatchPlay(scores, players, round.holeInfo, strokes, round.holes);
   }, [hasMatchPlay, matchGame, scores, players, round.holeInfo, buildStrokesMap, round.holes]);
 
   const pressablePlayer = useMemo(() => {
@@ -182,7 +197,8 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
     wonBets.forEach(bet => {
       const stats = playerStats.get(bet.winnerId!) || { count: 0, earnings: 0, types: [] };
       stats.count++;
-      stats.earnings += bet.stakes * (players.length - 1);
+      // A snake is a penalty: the recorded player pays everyone (as in the money).
+      stats.earnings += (isPenaltyPropBet(bet.type) ? -1 : 1) * bet.stakes * (players.length - 1);
       stats.types.push(bet.type);
       playerStats.set(bet.winnerId!, stats);
     });
@@ -236,7 +252,7 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
   }
 
   if (wolfGame && wolfResult) {
-    sections.push(<WolfSection key="wolf" wolfGame={wolfGame} wolfResult={wolfResult} players={players} currentHole={currentHole} />);
+    sections.push(<WolfSection key="wolf" wolfGame={wolfGame} wolfResult={wolfResult} players={players} currentHole={currentHole} totalHoles={round.holes} pickNeeded={wolfPickNeeded} />);
   }
 
   if (vegasGame && vegasResult) {

@@ -5,7 +5,7 @@
 // Bounds keep a confused or adversarial plan from reaching the engine; the app's own
 // validator (src/lib/games/custom/validate.ts) checks the rules themselves.
 import { z } from "npm:zod@3.25.76";
-import { GAME_TYPES, METRICS, TEAM_SCORING, wireToPlan } from "../_shared/planRoundPrompt.ts";
+import { GAME_TYPES, METRICS, TEAM_SCORING, UNSUPPORTED_WHY, wireToPlan } from "../_shared/planRoundPrompt.ts";
 
 const Name = z.string().min(1).max(60);
 const Hole = z.number().int().min(1).max(18);
@@ -50,6 +50,15 @@ export const CustomZ = z.object({
   quota: z.boolean(),
 });
 
+/**
+ * A handicap outside -10..54 ("I'm a 60") would fail the whole plan and drop the golfer
+ * to the offline parser. Keep the plan, drop the number, and say so (see finalizePlan).
+ */
+const Handicap = z.number().nullable();
+const HANDICAP_MIN = -10;
+const HANDICAP_MAX = 54;
+const Unsupported = z.object({ said: z.string().max(120), why: z.enum(UNSUPPORTED_WHY) });
+
 const PlanZ = z.object({
   course: z.object({
     query: z.string().max(120).nullable(),
@@ -57,12 +66,15 @@ const PlanZ = z.object({
     holes: z.union([z.literal(9), z.literal(18)]).nullable(),
     nine: z.enum(["front", "back"]).nullable(),
   }),
-  players: z.array(z.object({ name: z.string().min(1).max(60), handicap: z.number().min(-10).max(54).nullable() })).max(12),
+  // Empty names are dropped; more than 8 players is the app's call (it says so), not a failure.
+  players: z.array(z.object({ name: z.string().max(60), handicap: Handicap })).max(30)
+    .transform(ps => ps.filter(p => p.name.trim().length > 0)),
   userPlaying: z.boolean(),
-  userHandicap: z.number().min(-10).max(54).nullable(),
+  userHandicap: Handicap,
   games: z.array(z.object({
     type: z.enum(GAME_TYPES).refine(t => t !== "custom", "custom games go in customGames"),
-    stake: z.number().nonnegative().max(100000).nullable(),
+    // Absurd amounts reach the app, which asks the golfer to check them.
+    stake: z.number().nonnegative().max(1e9).nullable(),
     carryover: z.boolean().nullable(),
     autoPress: z.boolean().nullable(),
     modified: z.boolean().nullable(),
@@ -74,12 +86,14 @@ const PlanZ = z.object({
   // Each custom game is a JSON string (see PLAN_SCHEMA), checked one by one below.
   customGames: z.array(z.string().max(8000)).max(4),
   handicaps: z.object({ mode: z.enum(["full", "none", "percent"]), percent: z.number().nullable() }).nullable(),
-  unsupported: z.array(z.string().max(120)).max(10),
+  unsupported: z.array(Unsupported).max(12),
 });
 
+type Why = typeof UNSUPPORTED_WHY[number];
 export type FinalPlan = {
   games: { type: string; custom: { name?: string } | null }[];
-  unsupported: string[];
+  /** { said, why } for apps that send the "reasons" capability, plain phrases for older ones. */
+  unsupported: ({ said: string; why: Why } | string)[];
 } & Record<string, unknown>;
 
 /**
@@ -91,7 +105,18 @@ export function finalizePlan(parsed: unknown, capabilities: unknown[]): { ok: tr
   const plan = PlanZ.safeParse(parsed);
   if (!plan.success) return { ok: false, reason: JSON.stringify(plan.error.issues.slice(0, 3)) };
 
-  const unsupported = [...plan.data.unsupported];
+  const unsupported: { said: string; why: Why }[] = [...plan.data.unsupported];
+  const outOfRange = (h: number | null) => h != null && (h < HANDICAP_MIN || h > HANDICAP_MAX);
+  for (const p of plan.data.players) {
+    if (outOfRange(p.handicap)) {
+      unsupported.push({ said: `${p.name.trim()} as a ${p.handicap}`, why: "unclear" });
+      p.handicap = null;
+    }
+  }
+  if (outOfRange(plan.data.userHandicap)) {
+    unsupported.push({ said: `you as a ${plan.data.userHandicap}`, why: "unclear" });
+    plan.data.userHandicap = null;
+  }
   const custom: z.infer<typeof CustomZ>[] = [];
   for (const raw of plan.data.customGames) {
     let obj: unknown;
@@ -107,7 +132,7 @@ export function finalizePlan(parsed: unknown, capabilities: unknown[]): { ok: tr
       const name = obj && typeof obj === "object" && typeof (obj as { name?: unknown }).name === "string"
         ? (obj as { name: string }).name.slice(0, 60) : "a custom game";
       console.error("plan-round: custom game rejected", c.error.issues.slice(0, 3));
-      unsupported.push(`${name} (couldn't set it up)`);
+      unsupported.push({ said: name, why: "unclear" });
     }
   }
 
@@ -115,11 +140,16 @@ export function finalizePlan(parsed: unknown, capabilities: unknown[]): { ok: tr
   const result = wireToPlan({ ...plan.data, customGames: custom, unsupported }) as FinalPlan;
   // Apps from before custom games can't play them (and their planner doesn't know the
   // type): name the game as not set up instead.
+  const items = result.unsupported as { said: string; why: Why }[];
   if (!capabilities.includes("custom")) {
     for (const g of result.games.filter(g => g.type === "custom")) {
-      result.unsupported.push(g.custom?.name ? `${g.custom.name} (update the app to play it)` : "a custom game (update the app)");
+      items.push({ said: g.custom?.name ? `${g.custom.name} (update the app to play it)` : "a custom game (update the app)", why: "limit" });
     }
     result.games = result.games.filter(g => g.type !== "custom");
+  }
+  // Apps before 3.3 read plain phrases. They have nothing to say about a house rule.
+  if (!capabilities.includes("reasons")) {
+    result.unsupported = items.filter(u => u.why !== "house_rule").map(u => u.said);
   }
   return { ok: true, plan: result };
 }

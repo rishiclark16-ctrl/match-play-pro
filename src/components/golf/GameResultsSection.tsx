@@ -2,7 +2,8 @@ import { cn } from '@/lib/utils';
 import { Player } from '@/types/golf';
 import { GameResults } from '@/hooks/useGameResults';
 import { CollapsibleResults, ResultsCard } from './results/resultsUi';
-import { formatMoney, moneyClass } from './results/resultsFormat';
+import { moneyClass } from './results/resultsFormat';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface GameResultsSectionProps {
   gameResults: GameResults;

@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { withWolfResults } from '@/lib/games/wolfRound';
 import { supabase } from '@/integrations/supabase/client';
 import { useRounds } from '@/hooks/useRounds';
-import { Round, Player, Score, Press, HoleInfo, GameConfig } from '@/types/golf';
+import { Round, Player, Score, Press } from '@/types/golf';
+import { transformPlayer, transformRound, type DbPlayer, type DbRound } from '@/lib/transformers';
 
 interface UseRoundDataResult {
   round: Round | null;
@@ -54,24 +56,11 @@ export function useRoundData(roundId: string | undefined): UseRoundDataResult {
           return;
         }
 
-        // Transform round data
+        // Same transform as the live scorecard (useSupabaseRound): handicap mode and
+        // tee sets decide each player's strokes, so settle-up must read them too.
         const transformedRound: Round = {
-          id: roundData.id,
-          courseId: roundData.course_id || '',
-          courseName: roundData.course_name,
-          holes: roundData.holes as 9 | 18,
-          holeInfo: (roundData.hole_info as unknown) as HoleInfo[],
-          strokePlay: roundData.stroke_play ?? true,
-          matchPlay: roundData.match_play ?? false,
-          stakes: roundData.stakes ?? undefined,
-          slope: roundData.slope ?? undefined,
-          rating: roundData.rating ?? undefined,
-          status: roundData.status as 'active' | 'complete',
-          createdAt: new Date(roundData.created_at || ''),
+          ...transformRound(roundData as unknown as DbRound),
           createdBy: roundData.created_by ?? null,
-          joinCode: roundData.join_code,
-          games: (roundData.games as unknown as GameConfig[]) || [],
-          presses: [],
         };
 
         setSupabaseRound(transformedRound);
@@ -85,15 +74,9 @@ export function useRoundData(roundId: string | undefined): UseRoundDataResult {
 
         if (playersError) throw playersError;
 
-        const transformedPlayers: Player[] = (playersData || []).map(p => ({
-          id: p.id,
-          roundId: p.round_id || '',
-          name: p.name,
-          handicap: p.handicap ?? undefined,
-          orderIndex: p.order_index,
-          teamId: p.team_id ?? undefined,
-          profileId: p.profile_id ?? undefined,
-        }));
+        // transformPlayer keeps isGhost, manualStrokes and teeSetId: without them the
+        // ghost pot never showed and manual strokes were lost at settle-up.
+        const transformedPlayers: Player[] = (playersData || []).map(p => transformPlayer(p as unknown as DbPlayer));
 
         setSupabasePlayers(transformedPlayers);
 
@@ -149,8 +132,11 @@ export function useRoundData(roundId: string | undefined): UseRoundDataResult {
   const players = localRound ? getPlayersForRound(roundId || '') : supabasePlayers;
   const presses = localRound ? getPressesForRound(roundId || '') : supabasePresses;
 
+  // Wolf hole results come from the recorded picks and the scores.
+  const roundWithWolf = useMemo(() => withWolfResults(round, players, scores), [round, players, scores]);
+
   return {
-    round,
+    round: roundWithWolf,
     players,
     scores,
     presses,

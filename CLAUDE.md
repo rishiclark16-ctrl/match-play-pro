@@ -262,13 +262,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 44 files in `supabase/migrations/`
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Migrations:** 47 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1497 pass, 0 fail** (1494 across 71 files + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1494 tests)
+**1679 pass, 0 fail** (1676 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1676 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -487,7 +487,7 @@ Phase P3.2 (money calculation defects, Notion "09.2 Money Calculation Defects") 
 - **M9** New `isPenaltyPropBet()` in `types/betting.ts`; snake debits the recorded player in `settlement.ts` and `moneyTracker.ts`. `PropBetSheet` says "Who 3-putted?" / "X pays $N each".
 - **M10** `format_nines` added to `parse-house-game` VALID_IDS + prompt. `parserParity.test.ts` fails if any catalogue primitive is missing from either list. **Edge function must be redeployed for this to take effect.**
 - **M11** `useOfflineSync` upserts on `player_id,hole_number`; no false "synced" toast; failures → `logger.error` (Sentry).
-- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **153** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153)). Lower `TS_BASELINE` as errors are fixed; never raise it.
+- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **137** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153 → 137)). Lower `TS_BASELINE` as errors are fixed; never raise it.
 - New regression tests call the calculators the way the app does (`moneyTracker.callsites.test.ts`) plus randomised zero-sum invariants for Wolf and Skins.
 
 Phase P3.3 (design system v5 "Fairway Day") — 2026-11-21/22, **complete**:
@@ -632,23 +632,21 @@ Phase P3.12 (team review) — 2026-11-27:
   - ~~"Editors can…" score policies~~ fixed in P3.13.
 - **Open, money (verified):**
   - ~~Settle-up without `strokesPerHole`; strokes map only for skins/Nassau; net decided four ways; Wolf never pays; Nassau 3+ pays $0; duplicate auto-presses~~ fixed in P3.13 (Wolf hidden, not fixed).
-  - Ghost money is booked to the host on the group tab.
-  - House games: back-nine skins pays $0; par-5 double and last-hole double are partly ignored.
+  - ~~Ghost money booked to the host on the group tab; house-game back-nine skins / par-5 / last-hole doubles~~ fixed in P3.15.
 - **Open, reliability (verified):**
   - ~~No `<Toaster />`; offline queue unused; no refetch on resume; channel-name reuse; "Round not found" on a network error~~ fixed in P3.13.
-  - "Finish round" by a non-creator silently does nothing.
-  - plan-round failures aren't logged client-side.
+  - ~~"Finish round" by a non-creator; plan-round failures not logged~~ fixed in P3.15.
 - **Open, simplify:**
-  - Four money paths: the live tracker, the preview, settle-up and `RoundDashboard`. Replace them with one `computeRoundMoney()` plus golden tests.
+  - ~~Four money paths~~ one `computeRoundMoney()` + golden tests (P3.15).
   - Two AI rule builders: fold `parse-house-game` into plan-round.
   - 49 unreachable files and ~25 unused packages; 3 money formatters; 946 hardcoded hex colours (tokens lack `<alpha-value>`).
   - Auth, profile and subscription are fetched per component (45 / 10 / 13 copies).
   - Stats hit the 1,000-row cutoff.
-  - ~1.1 MB of JS is parsed at launch (Sentry replay and PostHog are eager) and 21 MB of sign-in videos ship in the app.
+  - ~~1.1 MB of JS at launch, 21 MB of sign-in videos~~ 733 kB and 3 MB (P3.15).
 - **CLAUDE.md corrections:** routes list, migration count (41), voice pipeline, 15 lint warnings (14 `react-refresh` + 1 deps). The "untracked directories" open item is mostly gone: `out/`, `content/`, `public/audio`, `public/screens` no longer exist, while `brand/` and `previews/` are tracked.
 - Test baseline: **1485 unit + 3 page**, typecheck 157.
 
-Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchplay-golf-app-2hb6ib`:
+Phase P3.13 (the "this week" list + login) — 2026-11-27/28, **merged to `main` in PR #14 (`32cef6b`)**, shipping as 3.2:
 - **Toaster mounted** (`App.tsx`, `ui/sonner.tsx` light, top-centre). QA journey checks a toast shows.
 - **Security (all applied/deployed to prod):**
   - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **The secret is not set yet**: until it is, Pro after purchase relies on the webhook (seconds).
@@ -678,11 +676,71 @@ Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 
 - 3.1 was never submitted; 3.2 (PR #14, the app session's login/money/sync/security fixes) is the release submitted with the 5 pages.
 - **Certificate limit:** every cloud-signed CI build creates a "Created via API" Apple Development certificate; at ~10 Apple refuses ("Your account has reached the maximum number of certificates"). `scripts/appstore/certs.mjs` (`list` / `revoke-ci`, App Store workflow tasks `certificates` / `revoke-ci-certificates`) lists them and revokes only DEVELOPMENT certs named "Created via API". `testflight.yml` now runs `revoke-ci` before every build. On 2026-11-28 the team had 10 CI certs + Rishi's own development, Developer ID Application and iOS Distribution certs; the 10 were revoked.
 
-Phase P3.15 (website live AI builder) — 2026-11-30:
+Phase P3.15 (agent team: one money calculation, Wolf, reliability, launch speed) — 2026-11-29/30, on `claude/matchplay-golf-app-2hb6ib`:
+- **How it ran:** the orchestrator (this session) split the work into four agents, each in its own git worktree (`.claude/worktrees/agent-*`), with no file overlap; they couldn't push, deploy or touch prod. Two container restarts interrupted three of them; their worktrees survived and replacement agents finished from the uncommitted state. The orchestrator reviewed each branch, merged it, re-ran every check on the combined code, applied the migrations and ran the full QA suite. Lesson: agents should commit after each item, so a restart loses little.
+- **One money calculation (Agent A):** `src/lib/games/roundMoney.ts` `computeRoundMoney(input)` (+ `moneyLedger.ts` for netting, `hooks/useRoundMoney.ts`) is the only money source for the live tracker (`calculateLiveMoney` is a wrapper), the preview (`useSettlementPreview`), settle-up (`useRoundCompleteSettlements`) and `RoundDashboard`. `settlement.ts`, `moneyTracker.ts`, `useGameResults` lost ~1,000 lines of duplicated logic. `roundMoney.golden.test.ts`: 10 hand-checked rounds, each through all four screens, equal totals summing to zero (net match, Nassau + auto-press, skins with carries, best-ball match, low total per hole, the QA round Sam +$22, 3-player Nassau custom, props with a snake, a ghost round, a 9-hole round). Game cards (`GamesSection`) follow the same rules: the match card uses `gameIsNet`, the skins card counts every fully scored hole, a snake shows as what the player pays.
+  - **Ghost money:** the group tab (`buildLedgerEntries`, `useAddToTab`) leaves every ghost settlement off, like the results screen's ghost pot (shared `splitGhostMoney`); it no longer books it to the host.
+  - **House games:** back-nine skins paid $0 (holes 1-9 searched for back-nine scores); `calculateSkins` takes a first hole. "Par 5s double" only added a label and "last hole doubles" only doubled bonuses on hole 18/9: both now multiply every per-hole bet (skins incl. carries, bonuses, greenies, Stableford, BBB, Vegas, Nines, Defender) on the round's last hole; both together = ×4. Nassau/Sixes/Rabbit/Quota have no per-hole stake (the rules screen says so).
+  - **2-player Nassau on 9 holes** pays one bet (front and overall were the same holes, paid twice).
+- **Wolf is back (Agent D):** `WOLF_AVAILABLE = true`. Scorecard card `scorecard/WolfPickBar.tsx`: "Sam is the wolf", the scorekeeper taps a partner, Lone wolf or Blind wolf (blind only before anyone scores the hole; always alone; pays `blindWolfMultiplier`, default 2×), Change keeps the wolf. The stored truth is `GameConfig.wolfPicks`; `lib/games/wolfRound.ts` `resolveWolfResults`/`withWolfResults` derives `wolfResults` from picks + scores (score corrections re-score), attached in `useSupabaseRound`/`useRoundData`, so money still flows through `calculateWolfStandings`. A fully scored hole with no pick is "Pick needed" and stays out of the money (chips jump to earlier holes). Catch-up on 17-18 (18-hole only): last on points, ties to the earliest seat; a saved pick keeps its wolf. `wolf.ts` bugs fixed: running carryover never reset; Wolf card carryover default `?? true` → false; hole summary for 3 players. Setup note corrected (partners 2 a man, lone 4 from each, blind 8). Voice builder plans Wolf again (carryover, empty picks).
+- **Scorekeeper writes (Agents B + D), migrations applied to prod:**
+  - `20261128000000_finish_round_scorekeepers`: `finish_round(round_id)` (SECURITY DEFINER, `is_scorekeeper`, sets only `status`/`updated_at`). The only `rounds` UPDATE policy is creator-only, so a promoted scorekeeper's finish matched 0 rows, PostgREST said 200 and the app navigated to results while the round stayed live. `lib/finishRound.ts` (falls back to the UPDATE + `.select('id')` before the function exists); `useFinishRound` awaits the server and stays put on failure; non-scorekeepers don't see Finish / End round early ("The scorekeeper finishes the round").
+  - `20261128000100_set_round_games_scorekeepers`: `set_round_games(round_id, games jsonb)` (scorekeepers only; array ≤256 KB; sets only `games`/`updated_at`). `lib/saveRoundGames.ts`; every `updateGames` goes through it; failures toast instead of vanishing. Any scorekeeper can now rewrite the round's games (incl. stakes), which matches the game settings sheet they already see.
+- **AI fallback logging (Agent B):** `lib/planRoundClient.ts` returns `{plan}` or `{plan: null, fallback: {reason: timeout|http_error|network|invalid_response, ms, status?, server_error?}}`; `reportPlanFallback` → `logger.error` (Sentry) + PostHog `ai_round_fallback` (offline network failures only a breadcrumb). Never logs the sentence or friends' names (tested).
+- **Launch speed (Agent C):** startup JS (entry + modulepreloads) **1,169 → 733 kB raw, 371 → 227 kB gzip**; web bundle 34.7 → 16.9 MB. Sentry (`lib/sentrySdk.ts`), Session Replay (`sentryReplay.ts`, +5 s) and PostHog (`posthogSdk.ts`) load by dynamic import after first paint (`lib/whenIdle.ts`). `lib/sentry.ts`/`posthog.ts` are facades that queue calls in order (max 100) and replay them; `initSentry()` catches uncaught errors/rejections until Sentry's handlers take over, and an early error loads the SDK at once. Tested in `sentry.test.ts`/`posthog.test.ts`. Sign-in videos 20.8 → 3.0 MB (re-encoded, no audio) + `golf-bg-poster.jpg` shown first; the form never waits on a video.
+- Measured with `bun run build` and a script summing `dist/index.html`'s entry + modulepreload chunks.
+- Checks on the merged code: **1607 unit + 3 page**, typecheck **137**, lint 0 errors (14 warnings), build OK, **QA 107/107** (incl. the new Wolf journey).
+
+Phase P3.16 (website live AI builder; numbered P3.15 on its own branch) — 2026-11-30:
 - New edge function **`site-game-builder`** (v1, `verify_jwt = false` in `config.toml`) powers the "Now try it with your group's game" demo on matchgolf.info (`matchgolf` repo, `src/components/site/GameBuilderDemo.tsx`). It is a copy of `parse-house-game` (same prompt, Haiku model list and sanitising; **keep them in step** when the prompt changes) with website-only guards: only `Origin` matchgolf.info / www / the workers.dev preview, per-IP 5/min and 20/hour, 300 parses/hour per instance, 400-character cap, nothing stored. Verified live: 200 in ~3.5 s from matchgolf.info, 403 from any other origin. Cost is Haiku-sized (fractions of a cent per parse) on the project `ANTHROPIC_API_KEY`.
 - Not used by the app. Deploy with the Supabase MCP `deploy_edge_function` (the management API returns 403 through this proxy).
 
-Phase P3.16 (3.2 submission) — 2026-12-02:
+Phase P3.17 (Report + Block for App Review 1.2) — 2026-11-30/12-02, **merged to `main` in PR #21 (`a8fa8f7`)**, shipping in 3.2:
+- **Why:** answering the age rating's social-media question "yes" made Apple require "user-generated content: yes", and with it Guideline 1.2: users must be able to report offensive content and block abusive users, and reports must be acted on. The app had neither. The user chose to ship only this fix in 3.2 (built on `claude/report-block-3-2` off `main`); P3.15 waits for 3.3.
+- **Report:** `components/social/ModerationMenu.tsx` (44pt ⋯ on other people's content, never your own) → `ReportSheet.tsx` (six reasons, optional details ≤500, "Thanks. We'll review it within 24 hours."). Surfaces: watch-party chat, round chat, round comments, feed rounds, public profiles. Stored in **`content_reports`** (reporter, target type/id, target user, reason, details, status open/reviewed/actioned; unique per reporter+target, duplicates count as success; RLS: insert/select own only).
+- **Block:** same menu + profile header, with a confirm. **`user_blocks`** (blocker-only RLS). Blocking deletes any friendship/request between the two; hides their messages, comments, feed rounds and profile ("You blocked [name]" + Unblock), their friend requests and search results. Server side: friendships INSERT policy `NOT is_blocked_with(friend_id)` (new SECURITY DEFINER `is_blocked_with`, pinned to `auth.uid()`), and `push_allowed_recipients` excludes blocks both ways. Shared store `useBlockedUsers` in `hooks/useModeration.ts`.
+- **Terms:** section 8 "Objectionable Content and Abusive Users".
+- **Owner review:** reports in `content_reports` (Supabase SQL editor); remove the content row or delete the account, then set `status = 'actioned'` (or `'reviewed'`). PostHog `content_reported` (type + reason only) for a Slack destination (**not set up yet: owner to add one to #match-alerts**); also `user_blocked` / `user_unblocked`.
+- Migration **`20261130000000_content_reports_and_blocks` applied to prod** (the existing friendships INSERT policy name was checked first so the block check replaces it rather than sitting beside it).
+- Test infra: `src/test/setup.ts` exposes jsdom's `NodeFilter` and input/textarea/button classes (dialog/sheet tests); `useModeration` has a `__setModerationClientForTests` seam (other files replace the Supabase module).
+- QA journey "report a watch-party message and block its author" (`mockBackend({ watchMessages })`). A worktree needs the gitignored `.env.local` copied in or every QA screen renders blank.
+- Checks on the PR: 1515 unit + 3 page, typecheck 153, lint 0 errors, QA 107/107, CI green.
+
+Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, shipping in 3.3 (PR #37):
+- **Why:** the user wants the builder to cope when golfers ask for games that can't be played, don't make sense or aren't golf, with the review screen adapting rather than failing, and a bigger grounding and eval set.
+- **Taxonomy.** `UNSUPPORTED_REASONS` in `roundPlan/types.ts`: `not_golf`, `unknown_game`, `side_bet`, `game_builder`, `in_hole`, `format`, `limit`, `not_money`, `house_rule`, `conflict`, `unclear`. The planner returns `{said, why}` for each thing it didn't set up. Apps that don't send the `reasons` capability (3.2 and older) still get plain phrases, with `house_rule` dropped (`plan-round/validate.ts`). `conflict` and `unclear` block tee-off until acknowledged; the rest are notes.
+- **Review screen** (`components/play/PlayReview.tsx`, `PlaySheets.tsx`, `PlayNotARound.tsx`):
+  - Red items sit at the top, under the sentence, each with one-tap fixes (`DraftFix`: apply an override, or open the edit / course / stake / teams / paywall / Game Builder sheet).
+  - Examples: "Play Nines instead · $1 a point" for Vegas in a threesome, "Leave out", "Keep $1,000,000", "Search" for a missing course.
+  - A "Not set up" card explains each note by reason (side bets go on the scorecard, house games go in the Game Builder, and so on).
+  - Stakes are tap-to-edit: quick amounts, a typed amount, or "No money, just for fun". The team sheet picks partners.
+  - A sentence that isn't a round (bowling, a Masters bet, "the usual" with no history) gets its own screen offering last round's games, examples, "Say it again" and "Set up by hand".
+  - Overrides accumulate (`roundPlan/overrides.ts` `mergeOverrides`). Analytics: `ai_round_fix`, plus `issue_codes` / `not_set_up` / `not_a_round` on `ai_round_drafted`.
+- **Catalogue** (`_shared/golfGames.ts`): 67 games (30 yes, 1 as, 4 builder, 14 side, 18 no) and 12 round terms (`ROUND_TERMS`: beer stakes, mulligans, gimmes, winter rules, max score, other hole counts, strokes given, mixed tees, shotgun, big groups, not golf, "the usual").
+  - New games: keep score, team Nassau, team skins, the three-point game, against par, pot / sweeps, skins pot, two best balls / Cha Cha Cha, shootout, bisque, Calcutta, string game, putts and fairways stats, gross and net.
+  - Gross and net is now `yes`: two custom games, one gross and one net.
+- **Prompt rules added after live runs:**
+  - Keep absurd amounts and percentages as said; the review screen asks the golfer to check them.
+  - "5-5-10": set $5 and name the $10 total as a limit.
+  - Different amounts on different games are normal. Only one game at different amounts per player is a limit.
+  - Two custom bets that differ only in net or gross (low net $10, low gross $5) are two games.
+  - A spoken correction ("five, no wait, ten") is not a conflict. The prompt's own conflict example used to be one.
+- **Evals: 202 cases** (108 base + 94 edge in `evals/round-plan/edgeCases.ts` and `edgeCasesMore.ts`). Edge cases carry `why` (the reason expected) and `draft` (the issue, the fix offered, `then` overrides, ready to tee off afterwards). These are checked offline through `buildDraft` in `evals.test.ts`. Offline parser 137/140 (`LOCAL_BASELINE = 137`); it now reads "$2.50", shared amounts over comma lists and skips filler words ("um", "like").
+- **Live (Opus, effort low, `plan-round-eval` v9): 201/202**, p50 2.1 s, ~$1.80 a full run. It was 179/183 before the prompt fixes. The one miss passes 5/5 on repeat.
+- **`plan-round-eval`** is v9 with a new token (hash in source; the token itself only in the session scratchpad). Its `_shared/golfGames.ts` is a comment-stripped copy with the same entries. Deploy the real file when `plan-round` goes to production.
+- **`plan-round` v9 deployed to production 2026-12-09** (see P3.21). 3.3 sends the `reasons` capability; older clients get plain phrases.
+- QA: screens `play-review-fixes` and `play-not-a-round`. Journeys: Vegas threesome → Nines, not a round (bowling), and beer + greenies + Zombie Golf + mulligans with the stake sheet.
+- Checks: **1676 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), QA 120 + 1 timing flake on round-complete (passes 6/6 alone).
+
+Phase P3.19 (classification check across models) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
+- **Why:** the user asked to make sure good models do the classification (sorting what can't be set up into the 11 reasons, spotting "not a round").
+- **New held-out set `evals/round-plan/classifyCases.ts`** (77 cases: 62 labelled items mostly worded unlike the catalogue and prompt (a few, e.g. disc golf, pickleball, "improve your lie", are catalogue aliases), plus 15 ordinary rounds that must flag nothing). Not in `CASES` and not in CI; don't tune the prompt against it. Run with `run.ts --set=classify` (`--set=all` for both). The offline parser can run it too (no `aiOnly`).
+- **New report `evals/round-plan/classify.ts`**: per-reason precision/recall, macro-F1, false alarms on ordinary rounds, blocking (conflict/unclear) recall/precision, not-a-round accuracy, `--matrix` confusion matrix. `rescore.ts` also finds classify cases.
+- **Results** (full set × 2 runs, after the owner topped up): Opus 5.5 medium 124/124 items right, macro-F1 1.00, main set 202/202; Opus low 122/124 (misses "three-jacks" = snake) and 201/202; Sonnet low 119/124, main set 197/202 (five games/settings dropped silently: wrong money); Haiku low 113/124 (blocks tee-off with `unclear` for an unknown game and the snake, sets up disc golf/pickleball, plays "reverse skins" silently); offline parser 6/62. No model flagged anything on the 30 ordinary-round runs. Opus medium costs the same per setup (~$0.008) and adds ~0.2 s p50 / ~0.5 s p90.
+- **Decision: Opus 5.5, effort medium, one call.** `plan-round/index.ts` now sends `effort: "medium"` (deployed in `plan-round` v9) and `run.ts` defaults to medium. Table and misses in `evals/round-plan/README.md`.
+- **Outage 2026-12-09 ~10:28–10:35 UTC: the project's Anthropic balance ran out** during four parallel eval runs, taking down production `plan-round`, `parse-house-game` and `site-game-builder` (400 "credit balance is too low"). The owner topped it up. Follow-ups: turn on auto-reload; alert on plan-round model errors.
+- **Evals have their own key (plan-round-eval v11, deployed 2026-12-09):** it reads `ANTHROPIC_EVAL_API_KEY` only and returns 503 `not_configured` if it's missing or equal to the app's `ANTHROPIC_API_KEY` (verified live: 503 until the secret is added). The owner creates the key in a separate `Evals` Anthropic workspace with a monthly spend limit and saves it as a Supabase Edge Function secret (steps in `evals/round-plan/README.md`). **The owner added the key on 2026-12-09; verified the same day** (one request through plan-round-eval succeeded, ~$0.002; the same call had returned 503 before the key was added). v11 redeployed the v10 files unchanged except `index.ts`.
+Phase P3.20 (3.2 and 3.2.1 App Store submissions; numbered P3.16 on `main`) — 2026-12-02/08:
 - 3.2 (13) built from `main` 29959f9 (Report and Block + PR #22 test fix). Two macOS runs failed on npm downloads (hung install, then tarball integrity errors): just re-run.
 - `product-pages.mjs`: `latest()` prefers a page's editable draft; `sync` skips pages already waiting for review; `submit` leaves out a page with no screenshots (Apple: "App screenshot missing") and names it, instead of failing the app submission.
 - Merging a PR from a Claude session may not start `testflight.yml`; dispatch it by hand on `main`.
@@ -691,6 +749,12 @@ Phase P3.16 (3.2 submission) — 2026-12-02:
 - **MATCH GOLF submitted 2026-12-03 17:44 UTC** (screenshots 1-6, its own promo text), with identical drafts of the four live pages (submission `87780a36`, Waiting for Review). A retry stopped mid-upload left a screenshot stuck "upload in progress", which locked the page inside an unsent submission. The fix was the new `unsubmit-pages` task, then `product-pages` (clean re-upload), then `submit-pages` about 10 minutes later. `submit` now also sends an unsent submission left by an earlier run. Never stop a job that is uploading screenshots.
 
 - **App description (2026-12-03):** the live description had hard line breaks mid-sentence (pasted wrapped text). Rewritten in `appstore/description.txt` (sections, bullets, Wolf left out while hidden); `submit --with-app` now sets it, Apple doesn't allow description edits on a live version, so it ships as **3.2.1** (no app code changes since 3.2), submitted 2026-12-08 after MATCH GOLF was approved. `submit --with-app` now creates the App Store version (`APP_VERSION`, set by `ci_beta`) when none is open for editing. **3.2.1 (9) submitted 2026-12-08 16:32 UTC** (submission `42c80725`, Waiting for Review, automatic release). The TestFlight run uploaded and processed the build, then failed on Apple's internal-tester step (`buildBetaDetails` not found), so it was submitted with the App Store task `submit-release` (`build_number` 9, `app_version` 3.2.1). Fixes on the way: `submit-release` now passes `app_version`; `submit` picks the open version from the full list (Apple's `appStoreState` filter missed 3.2.1, which the upload had already created); `status` lists every app version.
+
+Phase P3.21 (3.3 release) — 2026-12-09:
+- `main` (3.2.1 release tooling, P3.20) merged into `claude/matchplay-golf-app-2hb6ib`; `MARKETING_VERSION` **3.3**. PR #37 to `main` carries P3.15 (one money calculation, Wolf, scorekeeper writes, launch speed) and P3.18/P3.19 (AI builder reasons + fixes, classification check).
+- `appstore/description.txt`: lists Wolf again and custom games (Daytona, Acey Deucey, split sixes, low ball, low total); the review screen's "tells you why and offers a fix". It is set when 3.3 is submitted.
+- **`plan-round` v9 deployed** with the repo files (the full `golfGames.ts`, not the compact copy); downloaded back and all five files are byte-identical to the repo. Boot check 401 without a user. The model path is the same code `plan-round-eval` ran 202/202 today.
+- **Review submission waits** for 3.2.1 (submitted 2026-12-08, Waiting for Review): Apple allows one open submission per app. Then the App Store session submits 3.3 (`submit-release` with the 3.3 build number, or `testflight.yml` with `submit_for_review`).
 
 ## V2 Feature Status
 | Feature | Status | Notes |

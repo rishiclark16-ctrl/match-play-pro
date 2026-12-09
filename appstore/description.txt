@@ -1,13 +1,14 @@
 MATCH Golf is the scoring app built for how you actually play. Score your round, run every bet at once, and settle up before you leave the parking lot.
 
 SAY IT AND PLAY
-Tell MATCH the course, your group and the bet ("Sam, Jack and Tim, $5 Nassau with presses") and it builds the card. Describe your own house game in plain English and MATCH sets up the scoring.
+Tell MATCH the course, your group and the bet ("Sam, Jack and Tim, $5 Nassau with presses") and it builds the card. If something can't be set up, it tells you why and offers a fix. Describe your own house game in plain English and MATCH sets up the scoring.
 
 EVERY GAME YOUR GROUP PLAYS
 • Nassau with auto-presses
 • Skins with carryovers
 • Match play, including 2v2 best ball and low-total team matches
-• Stableford, Vegas, Sixes, Nines and more
+• Wolf, Stableford, Vegas, Sixes, Nines and more
+• Games like Daytona, Acey Deucey, split sixes and low ball, low total, set up from how you describe them
 • Junk: closest to the pin, greenies, sandies and snake
 
 SCORE BY TAP OR VOICE

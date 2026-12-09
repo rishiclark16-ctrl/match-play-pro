@@ -10,14 +10,14 @@ import { generateId } from '@/types/golf';
 import { capture } from '@/lib/posthog';
 import { logger } from '@/lib/logger';
 import { localParse } from '@/lib/roundPlan/localParse';
+import { planRoundWithAI, reportPlanFallback, type InvokePlanRound } from '@/lib/planRoundClient';
 import { buildDraft, canTeeOff, type DraftDeps, type DraftOverrides, type RoundDraft } from '@/lib/roundPlan/buildDraft';
 import { searchCoursesApi, getCourseDetailsApi } from '@/lib/roundPlan/courseApi';
 import type { PlanSource, RoundPlan } from '@/lib/roundPlan/types';
+import { mergeOverrides } from '@/lib/roundPlan/overrides';
 import type { FriendLike } from '@/lib/roundPlan/names';
 
 export type BuilderPhase = 'idle' | 'thinking' | 'review' | 'creating';
-
-const AI_TIMEOUT_MS = 15_000;
 
 /**
  * Every accepted friend (useFriends pages 20 at a time, which would leave
@@ -38,19 +38,7 @@ async function fetchAllFriends(userId: string): Promise<FriendLike[]> {
     .map(p => ({ profileId: p.id, name: p.full_name as string, handicap: p.handicap ?? null }));
 }
 
-/** Asks the plan-round edge function; null means "use the offline parser". */
-async function planWithAI(text: string, friendNames: string[]): Promise<RoundPlan | null> {
-  // capabilities: what this build can play. The server keeps anything newer out of older apps.
-  const call = supabase.functions.invoke('plan-round', { body: { text, friends: friendNames, capabilities: ['teamScoring', 'custom'] } });
-  const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), AI_TIMEOUT_MS));
-  try {
-    const res = await Promise.race([call, timeout]);
-    if (!res || res.error || !res.data?.plan) return null;
-    return res.data.plan as RoundPlan;
-  } catch {
-    return null;
-  }
-}
+const invokePlanRound: InvokePlanRound = body => supabase.functions.invoke('plan-round', { body });
 
 /**
  * "Say it and play": a sentence in, a reviewed round out.
@@ -109,7 +97,9 @@ export function useRoundBuilder() {
     setFailure(null);
     overridesRef.current = {};
     const started = Date.now();
-    const ai = await planWithAI(clean, deps.friends.map(f => f.name));
+    const result = await planRoundWithAI(clean, deps.friends.map(f => f.name), { invoke: invokePlanRound });
+    if (result.fallback) reportPlanFallback(result.fallback);
+    const ai = result.plan;
     const plan = ai ?? localParse(clean);
     const source: PlanSource = ai ? 'ai' : 'local';
     planRef.current = { plan, text: clean, source };
@@ -121,6 +111,9 @@ export function useRoundBuilder() {
         source,
         ms: Date.now() - started,
         issues: d.issues.length,
+        issue_codes: [...new Set(d.issues.map(i => i.code ?? 'other'))],
+        not_set_up: [...new Set(d.notes.map(n => n.why))],
+        not_a_round: d.notARound,
         assumptions: d.assumptions.length,
         players: d.players.length,
         games: d.games.map(g => g.type),
@@ -136,14 +129,7 @@ export function useRoundBuilder() {
   /** Re-resolves with the user's picks from the review screen. */
   const update = useCallback(async (o: DraftOverrides) => {
     if (!deps || !planRef.current) return;
-    const prev = overridesRef.current;
-    overridesRef.current = {
-      ...prev,
-      ...o,
-      friendFor: { ...prev.friendFor, ...o.friendFor },
-      dropGames: [...new Set([...(prev.dropGames ?? []), ...(o.dropGames ?? [])])],
-      ...(o.course ? { teeName: o.teeName } : {}),
-    };
+    overridesRef.current = mergeOverrides(overridesRef.current, o);
     const { plan, text, source } = planRef.current;
     setDraft(await buildDraft(plan, text, source, deps, overridesRef.current));
   }, [deps]);

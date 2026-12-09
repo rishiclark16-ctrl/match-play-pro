@@ -1,5 +1,9 @@
 // plan-round-eval: runs the plan-round prompt for the eval suite (evals/round-plan/run.ts
-// with --endpoint), using the project's ANTHROPIC_API_KEY so the key never leaves Supabase.
+// with --endpoint), with its own key so the key never leaves Supabase.
+//
+// The key is ANTHROPIC_EVAL_API_KEY, never the app's ANTHROPIC_API_KEY: on 2026-12-09 eval
+// runs emptied the shared balance and took the app's AI down. Create it in a separate
+// Anthropic workspace with a monthly spend limit. Without it, this function refuses (503).
 //
 // Not called by the app. Locked by a one-off token: the caller sends it in x-eval-token and
 // only its SHA-256 lives here. To run a new eval, generate a token, put its hash below and
@@ -8,7 +12,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { PLAN_SCHEMA, SYSTEM, userContent } from "../_shared/planRoundPrompt.ts";
 import { finalizePlan } from "../plan-round/validate.ts";
 
-const TOKEN_SHA256 = "13d39e4662afd4082343559ca1046352f3c9b915de5dab74b7ffd13475a1a40a";
+const TOKEN_SHA256 = "94aa8b2061fd55b1334aec1d8faccf74f9acde53e6722dceffe06537d9d7636f";
 const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const EFFORTS = ["low", "medium", "high"];
 // Server-side fallback is not offered on Haiku.
@@ -40,8 +44,9 @@ Deno.serve(async (req: Request) => {
   const friends = Array.isArray(body.friends) ? body.friends.filter((f): f is string => typeof f === "string").slice(0, 300) : [];
   if (!MODELS.includes(model) || !EFFORTS.includes(effort) || text.length < 3) return json({ error: "bad_request" }, 400);
 
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) return json({ error: "not_configured" }, 503);
+  const apiKey = Deno.env.get("ANTHROPIC_EVAL_API_KEY");
+  if (!apiKey) return json({ error: "not_configured", message: "Set the ANTHROPIC_EVAL_API_KEY secret (a key from the evals workspace)." }, 503);
+  if (apiKey === Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "not_configured", message: "ANTHROPIC_EVAL_API_KEY is the app's key; use a key from the evals workspace." }, 503);
   const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 });
 
   const request: Anthropic.MessageCreateParamsNonStreaming = {
@@ -66,7 +71,7 @@ Deno.serve(async (req: Request) => {
     let plan: unknown = null;
     let finalError: string | null = null;
     try {
-      const final = finalizePlan(JSON.parse(out), ["teamScoring", "custom"]);
+      const final = finalizePlan(JSON.parse(out), ["teamScoring", "custom", "reasons"]);
       if (final.ok) plan = final.plan;
       else finalError = final.reason;
     } catch (e) {

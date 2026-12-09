@@ -14,14 +14,6 @@ export function moneyClass(amount: number): string {
   return MONEY_EVEN;
 }
 
-/** "+$28", "−$28" (true minus), "$0". Whole dollars unless cents are present. */
-export function formatMoney(amount: number, { signed = true }: { signed?: boolean } = {}): string {
-  const abs = Math.abs(amount);
-  const body = Number.isInteger(Math.round(abs * 100) / 100) ? abs.toFixed(0) : abs.toFixed(2);
-  if (!signed || amount === 0) return `$${body}`;
-  return `${amount > 0 ? '+' : '−'}$${body}`;
-}
-
 /** Relative-to-par colour on white: under = Forest, over = loss red, even = Ink. */
 export function toParClass(relToPar: number): string {
   if (relToPar < 0) return 'text-[#14532D]';

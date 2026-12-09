@@ -1,17 +1,93 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertCircle, ChevronRight, Crown, Flag, Loader2, Pencil, UserRound, WifiOff } from 'lucide-react';
+import { AlertCircle, ChevronRight, Crown, Flag, Info, Loader2, Pencil, UserRound, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fdPrimaryCta, fdCard } from '@/components/golf/setupStyles';
 import { CtaFooter, SectionLabel } from '@/components/golf/setupUi';
 import { PaywallModal } from '@/components/subscription/PaywallModal';
 import { canTeeOff, type DraftOverrides, type RoundDraft } from '@/lib/roundPlan/buildDraft';
-import { GAME_LABEL, TEAM_SCORING_LABEL, stakeLabel } from '@/lib/roundPlan/games';
+import { GAME_LABEL, STAKE_UNIT, TEAM_SCORING_LABEL, stakeLabel } from '@/lib/roundPlan/games';
+import { capture } from '@/lib/posthog';
 import { describeSpec } from '@/lib/games/custom/describe';
 import type { FriendLike } from '@/lib/roundPlan/names';
-import type { PlanGameType } from '@/lib/roundPlan/types';
+import type { DraftFix, DraftNote, PlanGameType, UnsupportedReason } from '@/lib/roundPlan/types';
 import type { GameConfig } from '@/types/golf';
-import { CourseSheet, FriendSheet, TeeSheet } from './PlaySheets';
+import { CourseSheet, FriendSheet, StakeSheet, TeamSheet, TeeSheet } from './PlaySheets';
+
+/** A row of one-tap fixes; the first is the suggested one. */
+export function FixChips({ fixes, onFix, tone = 'loss' }: { fixes: DraftFix[]; onFix: (f: DraftFix) => void; tone?: 'loss' | 'neutral' }) {
+  if (!fixes.length) return null;
+  return (
+    <div className="mt-2.5 flex flex-wrap gap-2 pl-[26px]">
+      {fixes.map((f, i) => (
+        <button
+          key={f.label}
+          onClick={() => onFix(f)}
+          data-testid="fix-chip"
+          className={cn(
+            'min-h-[44px] rounded-full px-4 text-[14px] font-bold',
+            i === 0 && tone === 'loss' ? 'bg-foreground text-background' : 'border-2 border-border bg-card text-foreground',
+          )}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const NOTE_HEADING: Record<UnsupportedReason, string> = {
+  not_golf: 'Not golf',
+  unknown_game: 'New to MATCH',
+  side_bet: 'Add during the round',
+  game_builder: 'Build it once',
+  in_hole: 'Can’t score it yet',
+  format: 'Can’t score it yet',
+  limit: 'Not yet',
+  not_money: 'No money',
+  house_rule: 'Agreed on the tee',
+  conflict: 'Check',
+  unclear: 'Check',
+};
+
+/** Things said that weren't set up, each with why and what to do instead. Never blocks. */
+export function NotSetUp({ notes, onFix }: { notes: DraftNote[]; onFix: (f: DraftFix, code: string) => void }) {
+  if (!notes.length) return null;
+  return (
+    <section aria-label="Not set up">
+      <SectionLabel>Not set up</SectionLabel>
+      <ul className={cn(fdCard, 'divide-y divide-border overflow-hidden')} data-testid="not-set-up">
+        {notes.map(n => (
+          <li key={`${n.why}:${n.said}`} className="px-4 py-3">
+            <p className="text-[12px] font-semibold text-muted-foreground pl-[26px]">{NOTE_HEADING[n.why]}</p>
+            <p className="flex gap-2.5 text-[15px] leading-snug text-foreground">
+              <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" /> {n.message}
+            </p>
+            <FixChips fixes={n.fixes} onFix={f => onFix(f, n.why)} tone="neutral" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The game a key names, for the amount sheet's title and unit. */
+function gameForKey(key: string, games: GameConfig[], keys: Record<string, string>) {
+  const game = games.find(g => keys[g.id] === key) ?? null;
+  const type = (game?.type ?? (key.startsWith('custom:') ? 'custom' : key)) as PlanGameType;
+  const name = game?.spec?.name ?? (key.startsWith('custom:') ? key.slice(7).replace(/^./, c => c.toUpperCase()) : GAME_LABEL[type] ?? key);
+  const unit = game?.type === 'custom' && game.spec
+    ? (game.spec.payout === 'per_segment' ? 'a bet' : game.spec.scoring === 'holes' ? 'a hole' : 'a point')
+    : STAKE_UNIT[type]?.unit ?? 'a point';
+  return { game, name, unit };
+}
+
+type SheetState =
+  | null | 'tee' | 'course'
+  | { friend: string; current: string | null }
+  | { stake: string }
+  | { teams: string };
 
 function gameDetail(g: GameConfig, names: Map<string, string>): string | null {
   const bits: string[] = [];
@@ -35,9 +111,27 @@ interface PlayReviewProps {
   onTeeOff: () => void;
 }
 
+const hasStake = (g: GameConfig) => g.type === 'custom' || !!STAKE_UNIT[g.type as PlanGameType];
+
 export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit, onTeeOff }: PlayReviewProps) {
-  const [sheet, setSheet] = useState<null | 'tee' | 'course' | { spoken: string; current: string | null }>(null);
-  const [paywallFor, setPaywallFor] = useState<PlanGameType | null>(null);
+  const navigate = useNavigate();
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [paywallFor, setPaywallFor] = useState<string | null>(null);
+
+  const runFix = (f: DraftFix, code: string) => {
+    capture('ai_round_fix', { code, fix: f.open ?? 'apply' });
+    if (f.apply) onUpdate(f.apply);
+    switch (f.open) {
+      case 'edit': onEdit(); break;
+      case 'course': setSheet('course'); break;
+      case 'stake': if (f.target) setSheet({ stake: f.target }); break;
+      case 'teams': if (f.target) setSheet({ teams: f.target }); break;
+      case 'paywall': setPaywallFor('More players'); break;
+      case 'builder': navigate('/my-formats/new', { state: { prefillDescription: f.target ?? '' } }); break;
+    }
+  };
+  const stakeSheet = sheet && typeof sheet === 'object' && 'stake' in sheet ? gameForKey(sheet.stake, draft.games, draft.gameKeys) : null;
+  const teamsSheet = sheet && typeof sheet === 'object' && 'teams' in sheet ? gameForKey(sheet.teams, draft.games, draft.gameKeys) : null;
   const ready = canTeeOff(draft);
   const firstNames = new Map(draft.players.map(p => [p.key, p.name.split(' ')[0]]));
   const loc = draft.course?.candidate.location;
@@ -53,6 +147,20 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
             <WifiOff className="h-3.5 w-3.5" /> Set up offline from your words. Check the details
           </p>
+        )}
+
+        {/* What blocks the round comes first, where it's seen */}
+        {draft.issues.length > 0 && (
+          <section className="rounded-[20px] border border-loss/30 bg-loss/[0.05] p-4 space-y-4" aria-live="polite" data-testid="draft-issues">
+            {draft.issues.map((i, n) => (
+              <div key={i.key ?? n}>
+                <p className="flex gap-2.5 text-[15px] font-semibold leading-snug text-loss">
+                  <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {i.message}
+                </p>
+                <FixChips fixes={i.fixes ?? []} onFix={f => runFix(f, i.code ?? 'other')} />
+              </div>
+            ))}
+          </section>
         )}
 
         {/* Course */}
@@ -92,7 +200,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
                   </span>
                   <button
                     disabled={p.kind === 'you'}
-                    onClick={() => setSheet({ spoken: p.spoken, current: p.profileId })}
+                    onClick={() => setSheet({ friend: p.spoken, current: p.profileId })}
                     className="flex-1 min-w-0 min-h-[44px] text-left flex flex-col justify-center"
                   >
                     <span className="block text-[16px] font-semibold text-foreground truncate">{p.name}{p.kind === 'you' && ' (you)'}</span>
@@ -144,7 +252,15 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
                       </ul>
                     )}
                   </span>
-                  {g.stakes > 0 && <span className="text-[15px] font-bold text-primary tabular-nums">{stakeLabel(g)}</span>}
+                  {hasStake(g) && draft.gameKeys[g.id] ? (
+                    <button
+                      onClick={() => setSheet({ stake: draft.gameKeys[g.id] })}
+                      aria-label={`Change the ${g.spec?.name ?? GAME_LABEL[type] ?? g.type} amount`}
+                      className="-my-2 min-h-[44px] max-w-[48%] text-right text-[15px] font-bold text-primary tabular-nums underline decoration-primary/30 underline-offset-4"
+                    >
+                      {g.stakes > 0 ? stakeLabel(g) : 'No money'}
+                    </button>
+                  ) : g.stakes > 0 && <span className="text-[15px] font-bold text-primary tabular-nums">{stakeLabel(g)}</span>}
                 </div>
               );
             })}
@@ -161,16 +277,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
           </div>
         </section>
 
-        {/* Must fix */}
-        {draft.issues.length > 0 && (
-          <section className="rounded-[20px] border border-loss/30 bg-loss/[0.05] p-4 space-y-2" aria-live="polite">
-            {draft.issues.map((i, n) => (
-              <p key={n} className="flex gap-2.5 text-[15px] font-semibold leading-snug text-loss">
-                <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {i.message}
-              </p>
-            ))}
-          </section>
-        )}
+        <NotSetUp notes={draft.notes} onFix={runFix} />
 
         {/* Decided for you */}
         {draft.assumptions.length > 0 && (
@@ -200,7 +307,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
           </div>
         ) : (
           <motion.button whileTap={{ scale: 0.98 }} onClick={onTeeOff} disabled={!ready || creating} className={fdPrimaryCta}>
-            {creating ? <Loader2 className="h-5 w-5 animate-spin" /> : ready ? 'Tee off' : 'Fix the red items to start'}
+            {creating ? <Loader2 className="h-5 w-5 animate-spin" /> : ready ? 'Tee off' : 'Sort out the red items to start'}
           </motion.button>
         )}
       </CtaFooter>
@@ -214,13 +321,27 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
         initialQuery={draft.courseQuery ?? draft.course?.name ?? ''} choices={draft.courseChoices}
         onPick={c => { setSheet(null); onUpdate({ course: c }); }}
       />
-      {sheet && typeof sheet === 'object' && (
+      {sheet && typeof sheet === 'object' && 'friend' in sheet && (
         <FriendSheet
-          open onOpenChange={o => !o && setSheet(null)} spoken={sheet.spoken} friends={friends} current={sheet.current}
-          onPick={id => { const k = sheet.spoken.toLowerCase(); setSheet(null); onUpdate({ friendFor: { [k]: id } }); }}
+          open onOpenChange={o => !o && setSheet(null)} spoken={sheet.friend} friends={friends} current={sheet.current}
+          onPick={id => { const k = sheet.friend.toLowerCase(); setSheet(null); onUpdate({ friendFor: { [k]: id } }); }}
         />
       )}
-      <PaywallModal open={!!paywallFor} onOpenChange={o => !o && setPaywallFor(null)} feature={paywallFor ? GAME_LABEL[paywallFor] : undefined} />
+      {stakeSheet && sheet && typeof sheet === 'object' && 'stake' in sheet && (
+        <StakeSheet
+          open onOpenChange={o => !o && setSheet(null)} title={`${stakeSheet.name} amount`} unit={stakeSheet.unit}
+          current={stakeSheet.game?.stakes ?? null}
+          onPick={amount => { const k = sheet.stake; setSheet(null); onUpdate({ stakeFor: { [k]: amount } }); }}
+        />
+      )}
+      {teamsSheet && sheet && typeof sheet === 'object' && 'teams' in sheet && (
+        <TeamSheet
+          open onOpenChange={o => !o && setSheet(null)} title={`${teamsSheet.name} teams`}
+          players={draft.players.map(p => ({ key: p.key, name: p.name }))}
+          onPick={teams => { const k = sheet.teams; setSheet(null); onUpdate({ teamsFor: { [k]: teams } }); }}
+        />
+      )}
+      <PaywallModal open={!!paywallFor} onOpenChange={o => !o && setPaywallFor(null)} feature={paywallFor ? GAME_LABEL[paywallFor as PlanGameType] ?? paywallFor : undefined} />
     </>
   );
 }

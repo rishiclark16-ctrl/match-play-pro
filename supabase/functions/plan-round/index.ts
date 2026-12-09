@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     max_tokens: 4096,
     // The instructions and glossary are identical on every call: cache them.
     system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: "low", format: { type: "json_schema", schema: PLAN_SCHEMA as unknown as Record<string, unknown> } },
+    output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN_SCHEMA as unknown as Record<string, unknown> } },
     messages: [{ role: "user", content: userContent }],
   };
 

@@ -104,7 +104,46 @@ export interface RoundPlan {
   /** 'full' (default), 'none' (gross / scratch), or a percentage of full handicap. */
   handicaps: { mode: 'full' | 'none' | 'percent'; percent: number | null } | null;
   /** Things the speaker asked for that MATCH cannot set up. Shown, never dropped silently. */
-  unsupported: string[];
+  unsupported: PlanUnsupported[];
+}
+
+/**
+ * Why something the golfer said wasn't set up. Each reason has its own copy and
+ * action on the review screen (src/lib/roundPlan/notes.ts), so a request that doesn't
+ * make sense is explained and, where possible, fixed in one tap.
+ */
+export const UNSUPPORTED_REASONS = [
+  /** Not a golf round at all ("order a pizza", "mini golf"). */
+  'not_golf',
+  /** A game name MATCH doesn't know, with no rules said ("Flamingo"). */
+  'unknown_game',
+  /** Junk / prop bets added on the scorecard during the round (greenies, sandies, snake). */
+  'side_bet',
+  /** A game the AI Game Builder (house games) can build, not one sentence (Rabbit, Bingo Bango Bongo). */
+  'game_builder',
+  /** Needs something the card doesn't record: who hit first, putts, a decision mid-hole (hammer). */
+  'in_hole',
+  /** A shot-sharing team format (scramble, alternate shot): one score per team. */
+  'format',
+  /** Something the app can't do yet: 27 holes, strokes given, different tees, pot skins. */
+  'limit',
+  /** Playing for something other than money (a beer, lunch, pride). */
+  'not_money',
+  /** Agreed on the tee, nothing to set up (mulligans, gimmes, winter rules). */
+  'house_rule',
+  /** Two things said that can't both be true ($5 and $10 on the Nassau, net and no handicaps). */
+  'conflict',
+  /** Too vague or doesn't work in golf as said ("the usual", "highest score wins"). */
+  'unclear',
+] as const;
+export type UnsupportedReason = typeof UNSUPPORTED_REASONS[number];
+
+export interface PlanUnsupported {
+  /** Short phrase for what was asked, in the golfer's words ("closest to the pin", "27 holes"). */
+  said: string;
+  why: UnsupportedReason;
+  /** App-side only (never from the server): the sentence's ending, replacing the reason's own. */
+  detail?: string;
 }
 
 export type PlanSource = 'ai' | 'local';
@@ -134,8 +173,64 @@ export interface DraftAssumption {
   message: string;
 }
 
+/** Choices the user made on the review screen. Re-running buildDraft with them is how edits apply. */
+export interface DraftOverrides {
+  /** Picked from the course search (CourseCandidate from courseMatch). */
+  course?: import('./courseMatch').CourseCandidate;
+  teeName?: string;
+  /** Spoken name (lower-case) -> friend profile id, or null to keep them a guest. */
+  friendFor?: Record<string, string | null>;
+  /** Games the user chose to leave out, by type (e.g. Pro games on a free account). */
+  dropGames?: PlanGameType[];
+  /** Games the user chose to leave out, by game key (gameKey(): type, or "custom:<name>"). */
+  dropKeys?: string[];
+  /** Play a different game for the player count ("Play Nines instead"), by type said. */
+  swapGames?: Partial<Record<PlanGameType, PlanGameType>>;
+  /** Amount the user set on the review screen, by game key. */
+  stakeFor?: Record<string, number>;
+  /** Teams picked on the review screen, by game key: two lists of draft player keys. */
+  teamsFor?: Record<string, [string[], string[]]>;
+  /** Issue keys the user looked at and kept ("Keep $5", "Looks right"). */
+  acknowledged?: string[];
+  /** "Count me in": the speaker plays after all. */
+  userPlaying?: boolean;
+  /** "Use full handicaps" when the percentage said doesn't work. */
+  handicaps?: 'full';
+}
+
+/**
+ * One tap that resolves an issue or note. `apply` re-runs the draft with those
+ * overrides; `open` asks the screen to open something (a sheet, the composer,
+ * the Game Builder, the paywall).
+ */
+export interface DraftFix {
+  label: string;
+  apply?: DraftOverrides;
+  open?: 'edit' | 'course' | 'stake' | 'teams' | 'builder' | 'paywall';
+  /** For open 'stake' / 'teams': the game key. For 'builder': the text to start from. */
+  target?: string;
+}
+
+export type IssueCode =
+  | 'course' | 'player_ambiguous' | 'not_playing' | 'no_players' | 'player_limit' | 'handicap_percent'
+  | 'player_count' | 'teams' | 'stake_missing' | 'stake_high' | 'stake_unsaid' | 'custom_invalid'
+  | 'needs_update' | 'conflict' | 'unclear';
+
 /** Something that must be fixed before the round can start. */
 export interface DraftIssue {
   field: 'course' | 'tee' | 'players' | 'games';
   message: string;
+  code?: IssueCode;
+  /** Stable id, so "Keep as shown" survives re-resolving. Set for acknowledgeable issues. */
+  key?: string;
+  fixes?: DraftFix[];
+}
+
+/** Something said that wasn't set up, explained, with what to do instead. Never blocks. */
+export interface DraftNote {
+  said: string;
+  why: UnsupportedReason;
+  /** One sentence: why it isn't set up and what happens instead. */
+  message: string;
+  fixes: DraftFix[];
 }

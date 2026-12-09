@@ -3,7 +3,8 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LedgerEntry } from '@/hooks/useGroupLedger';
 import { hapticLight } from '@/lib/haptics';
-import { formatAmount, formatDate, ledgerSpringTransition, ledgerSectionLabel, moneyTone } from './ledgerHelpers';
+import { formatDate, ledgerSpringTransition, ledgerSectionLabel, moneyTone } from './ledgerHelpers';
+import { formatMoney } from '@/lib/formatMoney';
 
 export interface RoundsGroupedItem {
   roundId: string;
@@ -21,7 +22,7 @@ interface RoundsHistoryListProps {
   profileNameMap: Map<string, string>;
 }
 
-const signed = (n: number) => `${n > 0.005 ? '+' : n < -0.005 ? '-' : ''}${formatAmount(n)}`;
+const signed = (n: number) => `${n > 0.005 ? '+' : n < -0.005 ? '-' : ''}${formatMoney(n, { signed: false })}`;
 
 export function RoundsHistoryList({
   rounds,

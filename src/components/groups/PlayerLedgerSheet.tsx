@@ -2,6 +2,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { formatMoney } from '@/lib/formatMoney';
 import { PlayerBalance, Settlement, LedgerEntry } from '@/hooks/useGroupLedger';
 
 interface PlayerLedgerSheetProps {
@@ -15,11 +16,6 @@ interface PlayerLedgerSheetProps {
 }
 
 const springTransition = { type: 'spring', stiffness: 300, damping: 28 } as const;
-
-function formatAmount(amount: number): string {
-  const abs = Math.abs(amount);
-  return `$${abs.toFixed(2).replace(/\.00$/, '')}`;
-}
 
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '';
@@ -122,7 +118,7 @@ export function PlayerLedgerSheet({
               className="text-4xl font-black mt-3 tracking-[-0.04em]"
               style={{ color: balanceColor }}
             >
-              {isPositive ? '+' : '-'}{formatAmount(player.netBalance)}
+              {isPositive ? '+' : '-'}{formatMoney(player.netBalance, { signed: false })}
             </p>
             <p className="text-on-forest-muted text-[13px] mt-1">
               {player.roundsPlayed} rounds played
@@ -186,7 +182,7 @@ export function PlayerLedgerSheet({
                           h2h.net >= 0 ? 'text-primary' : 'text-loss'
                         )}
                       >
-                        {h2h.net >= 0 ? '+' : '-'}{formatAmount(h2h.net)}
+                        {h2h.net >= 0 ? '+' : '-'}{formatMoney(h2h.net, { signed: false })}
                       </span>
                     </motion.div>
                   );
@@ -202,7 +198,7 @@ export function PlayerLedgerSheet({
               onClick={() => onSettle(player.profileId)}
               className="w-full mt-4 h-[60px] bg-foreground text-background font-bold text-[16px] rounded-[20px]"
             >
-              Settle up · {formatAmount(player.netBalance)}
+              Settle up · {formatMoney(player.netBalance, { signed: false })}
             </motion.button>
           )}
 
@@ -220,7 +216,7 @@ export function PlayerLedgerSheet({
                   .map((entry, i) => {
                     const gameTypes = Object.entries(entry.gameBreakdown)
                       .filter(([, v]) => v !== 0)
-                      .map(([k, v]) => `${k}: ${v >= 0 ? '+' : ''}${formatAmount(v)}`)
+                      .map(([k, v]) => `${k}: ${v >= 0 ? '+' : ''}${formatMoney(v, { signed: false })}`)
                       .join(' · ');
 
                     return (
@@ -248,7 +244,7 @@ export function PlayerLedgerSheet({
                             entry.amount >= 0 ? 'text-primary' : 'text-loss'
                           )}
                         >
-                          {entry.amount >= 0 ? '+' : '-'}{formatAmount(entry.amount)}
+                          {entry.amount >= 0 ? '+' : '-'}{formatMoney(entry.amount, { signed: false })}
                         </span>
                       </motion.div>
                     );

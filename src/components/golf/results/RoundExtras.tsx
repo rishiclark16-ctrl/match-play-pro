@@ -7,7 +7,8 @@ import type { Player } from '@/types/golf';
 import { getPropBetLabel, getPropBetIcon, type PropBet } from '@/types/betting';
 import type { JunkSummaryEntry } from '@/hooks/useRoundCompleteState';
 import { Reveal, ResultsCard, SectionLabel, Pill } from './resultsUi';
-import { firstName, formatMoney, moneyClass } from './resultsFormat';
+import { firstName, moneyClass } from './resultsFormat';
+import { formatMoney } from '@/lib/formatMoney';
 
 /**
  * Presentational sections for the round-results screen that sit around the

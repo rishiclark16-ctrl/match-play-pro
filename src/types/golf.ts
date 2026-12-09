@@ -52,11 +52,25 @@ export interface GameConfig {
   spec?: GameSpec;               // Custom game (type === 'custom'): the rule set, scored by lib/games/custom
   useNet?: boolean;              // Use handicap strokes for this game
   blindWolfMultiplier?: number;  // Wolf: Blind Wolf point multiplier (default 2x)
-  wolfResults?: WolfHoleResult[]; // Wolf: Results for each hole
+  wolfResults?: WolfHoleResult[]; // Wolf: Results for each hole (derived from wolfPicks + scores when picks exist)
+  wolfPicks?: WolfPick[];        // Wolf: the pick the scorekeeper recorded on each hole (source of truth)
   // House Game extras (type === 'house' only)
   activePrimitives?: Array<{ id: string; value: string | number | boolean | null }>;
   houseGameId?: string;
   bbbResults?: BingoBangoHoleResult[]; // House Game: Bingo Bango Bongo results
+}
+
+/**
+ * The wolf's decision on one hole, as recorded on the scorecard.
+ * partnerId null = lone wolf; isBlindWolf = lone wolf declared before any tee shot.
+ * wolfId is who was the wolf when the pick was made (it stands even if a later score
+ * correction would change the 17-18 catch-up wolf: that's what was played).
+ */
+export interface WolfPick {
+  holeNumber: number;
+  wolfId: string;
+  partnerId: string | null;
+  isBlindWolf: boolean;
 }
 
 // Wolf hole result (imported from wolf.ts but defined here for type)
