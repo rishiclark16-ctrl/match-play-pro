@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Account: onboarding Continue stays above the keyboard"
+name: "Account - onboarding Continue stays above the keyboard"
 tags: [account, native]
 ---
 - runFlow:

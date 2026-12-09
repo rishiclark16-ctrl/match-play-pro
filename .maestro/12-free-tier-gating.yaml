@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Setup: free tier offers to start without a Pro game"
+name: "Setup - free tier offers to start without a Pro game"
 tags: [setup, money]
 ---
 - runFlow:

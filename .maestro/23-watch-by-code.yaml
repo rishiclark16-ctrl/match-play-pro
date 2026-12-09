@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Social: watch a round by code (wrong code explains, right code opens it)"
+name: "Social - watch a round by code (wrong code explains, right code opens it)"
 tags: [social]
 ---
 - runFlow:
@@ -16,7 +16,7 @@ tags: [social]
 - takeScreenshot: 23-wrong-code
 - tapOn: "Round code"
 - eraseText: 10
-- inputText: "FORE42"
+- inputText: "FARE42"
 - tapOn: "Join round"
 - extendedWaitUntil:
     visible: "Hole.*"

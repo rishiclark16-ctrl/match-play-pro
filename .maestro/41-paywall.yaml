@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Profile: free tier sees prices next to the buy button"
+name: "Profile - free tier sees prices next to the buy button"
 tags: [profile, money]
 ---
 - runFlow:

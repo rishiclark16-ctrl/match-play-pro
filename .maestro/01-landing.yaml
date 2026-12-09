@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Account: opening screen"
+name: "Account - opening screen"
 tags: [account, smoke]
 ---
 - runFlow:

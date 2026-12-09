@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Scoring: leaderboard from the scorecard"
+name: "Scoring - leaderboard from the scorecard"
 tags: [scoring]
 ---
 - runFlow:

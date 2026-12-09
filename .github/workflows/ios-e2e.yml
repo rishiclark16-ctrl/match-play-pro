@@ -102,6 +102,10 @@ jobs:
             --format junit --output maestro-report.xml \
             --test-output-dir maestro-output
 
+      - name: Fake backend requests (for agent review)
+        if: always()
+        run: grep -v '"/__' mock-backend.log | tail -n 400 || true
+
       - name: Print screenshots into the log (for agent review)
         # Artifacts aren't readable from every review session, so each screenshot is
         # also printed as a small base64 JPEG between markers. Decode with
@@ -123,5 +127,4 @@ jobs:
             maestro-report.xml
             maestro-output
             mock-backend.log
-            ~/.maestro/tests
           retention-days: 14

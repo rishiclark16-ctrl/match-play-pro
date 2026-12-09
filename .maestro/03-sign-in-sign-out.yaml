@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Account: sign in reaches Home, sign out returns to the opening screen"
+name: "Account - sign in reaches Home, sign out returns to the opening screen"
 tags: [account, smoke]
 ---
 - runFlow:

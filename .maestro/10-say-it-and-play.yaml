@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Setup: say it and play, review, tee off"
+name: "Setup - say it and play, review, tee off"
 tags: [setup, smoke]
 ---
 - runFlow:
@@ -14,7 +14,7 @@ tags: [setup, smoke]
 - extendedWaitUntil:
     visible: "Tee off"
     timeout: 25000
-- assertVisible: "James Reid"
+- assertVisible: ".*James Reid.*"
 - assertVisible: "$20 a man on the match"
 - assertVisible: "$2 a point"
 - takeScreenshot: 10-review

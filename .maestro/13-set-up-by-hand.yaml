@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Setup: set up by hand opens the course step"
+name: "Setup - set up by hand opens the course step"
 tags: [setup]
 ---
 - runFlow:

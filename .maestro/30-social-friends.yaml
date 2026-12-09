@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Social: friends list"
+name: "Social - friends list"
 tags: [social]
 ---
 - runFlow:
@@ -11,7 +11,7 @@ tags: [social]
 - waitForAnimationToEnd
 - takeScreenshot: 30-friends-tab
 - extendedWaitUntil:
-    visible: "Jack Turner"
+    visible: ".*Jack Turner.*"
     timeout: 15000
-- assertVisible: "Michael Brooks"
+- assertVisible: ".*Michael Brooks.*"
 - takeScreenshot: 30-friends

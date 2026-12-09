@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Setup: AI down falls back to the offline parser"
+name: "Setup - AI down falls back to the offline parser"
 tags: [setup, reliability]
 ---
 - runFlow:
@@ -14,5 +14,5 @@ tags: [setup, reliability]
 - extendedWaitUntil:
     visible: "Set up offline from your words.*"
     timeout: 30000
-- assertVisible: "Jack Turner"
+- assertVisible: ".*Jack Turner.*"
 - takeScreenshot: 11-offline

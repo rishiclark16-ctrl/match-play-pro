@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Scoring: open the live round, enter a score, it is saved"
+name: "Scoring - open the live round, enter a score, it is saved"
 tags: [scoring, smoke]
 ---
 - runFlow:

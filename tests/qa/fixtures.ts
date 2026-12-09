@@ -36,7 +36,7 @@ const games = [
 ];
 const round = (id: string, status: string, gameList: unknown[] = games) => ({
   id, course_name: 'Sonoma GC (II)', course_id: null, holes: 18, hole_info: holeInfo, stroke_play: true, match_play: true,
-  stakes: 20, slope: 136, rating: 72.7, status, created_at: now, updated_at: now, join_code: 'FORE42', created_by: UID,
+  stakes: 20, slope: 136, rating: 72.7, status, created_at: now, updated_at: now, join_code: 'FARE42', created_by: UID,
   scorekeeper_ids: [UID], games: gameList, teams: null, handicap_mode: 'auto', tee_sets: null, mixed_tees: false, stableford: false, modified_stableford: false,
 });
 const playersFor = (rid: string) => people.map((p, i) => ({
@@ -180,7 +180,7 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
   if (u.includes('/rest/v1/rpc/lookup_round_by_join_code')) {
     const code = String((req.body as { code?: string } | null)?.code ?? '').toUpperCase();
     const r = tables.rounds.find(x => x.id === R_LIVE);
-    return ok(code === 'FORE42' && r ? [{ id: r.id, course_name: r.course_name, status: r.status }] : []);
+    return ok(code === 'FARE42' && r ? [{ id: r.id, course_name: r.course_name, status: r.status }] : []);
   }
   if (u.includes('/rest/v1/rpc/') && method === 'POST') {
     state.writes.push({ table: `rpc/${u.split('/rpc/')[1].split('?')[0]}`, method, body: req.body });

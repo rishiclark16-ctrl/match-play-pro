@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Account: server down gives a clear message, not a frozen screen"
+name: "Account - server down gives a clear message, not a frozen screen"
 tags: [account, reliability]
 ---
 - runFlow:

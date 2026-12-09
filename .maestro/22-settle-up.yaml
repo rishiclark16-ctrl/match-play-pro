@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Money: finished round settles up (Sam +$22, matches the live tracker)"
+name: "Money - finished round settles up (Sam +$22, matches the live tracker)"
 tags: [money, smoke]
 ---
 - runFlow:
