@@ -1,5 +1,5 @@
 {
-  "_doc": "Every route in src/App.tsx must be listed: either the native flows that reach it, or 'todo' with why. src/test/maestroCoverage.test.ts enforces it. Review agents update this when screens change.",
+  "_doc": "Every route in src/App.tsx must be listed: either the native flows that reach it, or 'todo' with why. src/lib/maestroCoverage.test.ts enforces it. Review agents update this when screens change.",
   "routes": {
     "/": ["03-sign-in-sign-out.yaml", "20-score-entry.yaml"],
     "/auth": ["01-landing.yaml", "02-sign-in-wrong-password.yaml", "04-backend-down.yaml"],
