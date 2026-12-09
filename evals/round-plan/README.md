@@ -11,7 +11,7 @@ Checks that "say it and play" understands golf the way golfers say it.
 | `cases.ts` | 108 sentences golfers say (plus the edge cases below), each with what must be understood (`expect`), what the app must set up (`engine`, including money on a short card) and whether only the AI can do it (`aiOnly`). |
 | `edgeCases.ts`, `edgeCasesMore.ts` | 94 edge cases: not golf, games MATCH doesn't know, side bets, house games, formats and limits, playing for a beer, house rules, conflicts and corrections, vague asks, wrong player counts, odd amounts and handicaps, rambling or shorthand speech. Each says why it isn't set up (`why`, one of `UNSUPPORTED_REASONS`) and, with `draft`, what the review screen offers: the blocking issue, the one-tap fix and whether the round can start after it. |
 | `supabase/functions/_shared/customExamples.ts` | Worked custom-game examples shown to the AI; each must resolve and validate (`customExamples.test.ts`). |
-| `classifyCases.ts` | Held-out classification set: 62 things to sort into the eleven reasons, all worded differently from the catalogue and the prompt ("three-jacks", "a do-over per nine", "disc golf"), plus 15 ordinary rounds that must flag nothing. Not in `CASES`: **don't tune the prompt against it**. |
+| `classifyCases.ts` | Held-out classification set: 62 things to sort into the eleven reasons, mostly worded differently from the catalogue and the prompt ("three-jacks", "a do-over per nine", "crazy golf"), plus 15 ordinary rounds that must flag nothing. Not in `CASES`: **don't tune the prompt against it**. |
 | `classify.ts` | Classification report from saved runs: per-reason precision and recall, macro-F1, false alarms on ordinary rounds, blocking (conflict/unclear) recall and precision, not-a-round accuracy and, with `--matrix`, the confusion matrix. |
 | `score.ts` | Compares a plan with a case and lists every mismatch in plain words. |
 | `run.ts` | Runs the cases through the real model (or the offline parser) and writes a report. |
@@ -40,14 +40,29 @@ bun evals/round-plan/run.ts --set=classify --repeat=2      # held-out classifica
 bun evals/round-plan/classify.ts --matrix evals/round-plan/results/<report>.json   # reason precision/recall
 ```
 
-The eval shares the app's Anthropic key when it runs through `plan-round-eval`, so a long run
-spends the same balance golfers use. Check the balance first (2026-12-09: four parallel runs
-emptied it and took the app's AI down). Better: give evals their own key or workspace.
+Eval spending is capped separately from the app: the eval key belongs to its own Anthropic
+workspace with a monthly spend limit (setup below), so a long run stops at the limit instead of
+emptying the balance golfers use.
 
-**Without a key here, through the app's key:** the `plan-round-eval` edge function runs the
-same request as `plan-round` (same prompt, schema and `plan-round/validate.ts` checks) with
-the project's `ANTHROPIC_API_KEY`, and returns the plan the app would get. It is locked by a
-one-off token: generate one, put its SHA-256 in `TOKEN_SHA256` in
+### Eval key setup (once)
+
+1. Anthropic Console → Settings → Workspaces → create a workspace named `Evals` (not the default
+   workspace: its spend limit may not cover all usage).
+2. Console → Spend limits → Workspace limits → `Evals` → set a monthly spend limit ($25 covers
+   about ten full runs of both sets on Opus).
+3. Console → API keys → create a key in the `Evals` workspace.
+4. Supabase dashboard → Edge Functions → Secrets → add `ANTHROPIC_EVAL_API_KEY` with that key.
+   Paste it there only, never into a chat or the repo.
+
+Workspaces probably still draw on the organisation's credit balance, so keep auto-reload on for
+the app; the spend limit is what stops evals using it all.
+
+**Without a key here, through its own key:** the `plan-round-eval` edge function runs the
+same request as `plan-round` (same prompt, schema and `plan-round/validate.ts` checks) and
+returns the plan the app would get. It uses **`ANTHROPIC_EVAL_API_KEY`**, never the app's
+`ANTHROPIC_API_KEY`, and answers 503 `not_configured` if that secret is missing or is the
+app's key. (On 2026-12-09 eval runs on the shared key emptied the balance and took the app's
+AI down.) It is locked by a one-off token: generate one, put its SHA-256 in `TOKEN_SHA256` in
 `supabase/functions/plan-round-eval/index.ts`, redeploy, then:
 
 ```bash

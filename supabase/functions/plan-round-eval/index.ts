@@ -1,5 +1,9 @@
 // plan-round-eval: runs the plan-round prompt for the eval suite (evals/round-plan/run.ts
-// with --endpoint), using the project's ANTHROPIC_API_KEY so the key never leaves Supabase.
+// with --endpoint), with its own key so the key never leaves Supabase.
+//
+// The key is ANTHROPIC_EVAL_API_KEY, never the app's ANTHROPIC_API_KEY: on 2026-12-09 eval
+// runs emptied the shared balance and took the app's AI down. Create it in a separate
+// Anthropic workspace with a monthly spend limit. Without it, this function refuses (503).
 //
 // Not called by the app. Locked by a one-off token: the caller sends it in x-eval-token and
 // only its SHA-256 lives here. To run a new eval, generate a token, put its hash below and
@@ -40,8 +44,9 @@ Deno.serve(async (req: Request) => {
   const friends = Array.isArray(body.friends) ? body.friends.filter((f): f is string => typeof f === "string").slice(0, 300) : [];
   if (!MODELS.includes(model) || !EFFORTS.includes(effort) || text.length < 3) return json({ error: "bad_request" }, 400);
 
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) return json({ error: "not_configured" }, 503);
+  const apiKey = Deno.env.get("ANTHROPIC_EVAL_API_KEY");
+  if (!apiKey) return json({ error: "not_configured", message: "Set the ANTHROPIC_EVAL_API_KEY secret (a key from the evals workspace)." }, 503);
+  if (apiKey === Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "not_configured", message: "ANTHROPIC_EVAL_API_KEY is the app's key; use a key from the evals workspace." }, 503);
   const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 });
 
   const request: Anthropic.MessageCreateParamsNonStreaming = {

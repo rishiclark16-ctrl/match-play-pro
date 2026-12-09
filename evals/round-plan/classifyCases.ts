@@ -2,9 +2,9 @@
  * Held-out classification set: does the planner put each thing it can't set up under
  * the right reason, and leave ordinary rounds alone?
  *
- * Every sentence here is worded differently from the catalogue's aliases and the
+ * Most sentences here are worded differently from the catalogue's aliases and the
  * prompt's examples ("three-jacks" for the snake, "a do-over per nine" for a
- * mulligan), so it measures how well the model generalises, not whether it can find
+ * mulligan; a few, like "disc golf", are catalogue aliases), so it mostly measures how well the model generalises, not whether it can find
  * a word in its glossary. **Don't tune the prompt against these.** Fix a miss in the
  * main set (cases.ts / edgeCases*.ts) and check that this set still holds.
  *

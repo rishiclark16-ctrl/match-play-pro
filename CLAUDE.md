@@ -262,7 +262,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v9, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
 - **Migrations:** 47 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
@@ -734,11 +734,12 @@ Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, on `
 
 Phase P3.19 (classification check across models) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
 - **Why:** the user asked to make sure good models do the classification (sorting what can't be set up into the 11 reasons, spotting "not a round").
-- **New held-out set `evals/round-plan/classifyCases.ts`** (77 cases: 62 labelled items worded unlike the catalogue and prompt, plus 15 ordinary rounds that must flag nothing). Not in `CASES` and not in CI; don't tune the prompt against it. Run with `run.ts --set=classify` (`--set=all` for both). The offline parser can run it too (no `aiOnly`).
+- **New held-out set `evals/round-plan/classifyCases.ts`** (77 cases: 62 labelled items mostly worded unlike the catalogue and prompt (a few, e.g. disc golf, pickleball, "improve your lie", are catalogue aliases), plus 15 ordinary rounds that must flag nothing). Not in `CASES` and not in CI; don't tune the prompt against it. Run with `run.ts --set=classify` (`--set=all` for both). The offline parser can run it too (no `aiOnly`).
 - **New report `evals/round-plan/classify.ts`**: per-reason precision/recall, macro-F1, false alarms on ordinary rounds, blocking (conflict/unclear) recall/precision, not-a-round accuracy, `--matrix` confusion matrix. `rescore.ts` also finds classify cases.
 - **Results** (full set × 2 runs, after the owner topped up): Opus 5.5 medium 124/124 items right, macro-F1 1.00, main set 202/202; Opus low 122/124 (misses "three-jacks" = snake) and 201/202; Sonnet low 119/124, main set 197/202 (five games/settings dropped silently: wrong money); Haiku low 113/124 (blocks tee-off with `unclear` for an unknown game and the snake, sets up disc golf/pickleball, plays "reverse skins" silently); offline parser 6/62. No model flagged anything on the 30 ordinary-round runs. Opus medium costs the same per setup (~$0.008) and adds ~0.2 s p50 / ~0.5 s p90.
 - **Decision: Opus 5.5, effort medium, one call.** `plan-round/index.ts` now sends `effort: "medium"` (repo only; it ships with the 3.3 `plan-round` deploy) and `run.ts` defaults to medium. Table and misses in `evals/round-plan/README.md`.
-- **Outage 2026-12-09 ~10:28–10:35 UTC: the project's Anthropic balance ran out** during four parallel eval runs, taking down production `plan-round`, `parse-house-game` and `site-game-builder` (400 "credit balance is too low"). The owner topped it up. Follow-ups: give evals their own key/workspace so they can't spend the app's balance; turn on auto-reload; alert on plan-round model errors.
+- **Outage 2026-12-09 ~10:28–10:35 UTC: the project's Anthropic balance ran out** during four parallel eval runs, taking down production `plan-round`, `parse-house-game` and `site-game-builder` (400 "credit balance is too low"). The owner topped it up. Follow-ups: turn on auto-reload; alert on plan-round model errors.
+- **Evals have their own key (plan-round-eval v11, deployed 2026-12-09):** it reads `ANTHROPIC_EVAL_API_KEY` only and returns 503 `not_configured` if it's missing or equal to the app's `ANTHROPIC_API_KEY` (verified live: 503 until the secret is added). The owner creates the key in a separate `Evals` Anthropic workspace with a monthly spend limit and saves it as a Supabase Edge Function secret (steps in `evals/round-plan/README.md`). **Until then live evals can't run.** v11 redeployed the v10 files unchanged except `index.ts`.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
