@@ -758,7 +758,7 @@ Phase P3.21 (3.3 release) — 2026-12-09:
 - **3.3 (9) uploaded to TestFlight** (11:27 UTC, ~10 min) and **submitted for review 2026-12-09 11:28 UTC** after 3.2.1 was approved (READY_FOR_SALE): App Store task `submit-release` (`build_number` 9, `app_version` 3.3, release notes below), submission `26af3489`, WAITING_FOR_REVIEW, automatic release. It created the 3.3 version, attached build 9, and set "What's New" and the new description on en-CA.
 - What's New: Wolf is back (scorekeeper picks the partner or lone wolf on the scorecard); more games (Daytona, Acey Deucey, split sixes, low ball and low total); say it and play tells you about anything it can't set up with a one-tap fix; the money adds up the same on every screen; any scorekeeper can finish the round; faster launch and a smaller download.
 
-Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
+Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, merged to `main` (PR #45):
 - **Why (user report):** pop-down banners were hidden by the Dynamic Island; onboarding had no visible next step; onboarding should only ever show once.
 - **Toasts under the island:** Sonner 1.7 ignores `offset` on screens ≤600px and used its 16px `--mobile-offset`. `ui/sonner.tsx` now sets `offset` and `mobileOffset` to `{ top: calc(var(--safe-top) + 8px), left/right/bottom 16px }`. New CSS var `--safe-top: max(env(safe-area-inset-top), 59px)` in `index.css`; `.pt-safe-content` uses it. `OfflineBanner` is auto-height: colour behind the island, text row (36px) below it. Watch Party header and the scorecard tour's close button use `--safe-top`.
 - **Onboarding's Next was under the keyboard:** no `@capacitor/keyboard`, so the iOS keyboard slides over the web view and covered the bottom CTA on the autofocused name/phone/handicap steps. New `hooks/useVisualViewport.ts`; `Onboarding` sizes itself to the visible area (`fixed`, height = `visualViewport.height`), so Next sits just above the keyboard. Return advances (`enterKeyHint`). Bottom CTA respects the home-indicator inset.
@@ -769,7 +769,7 @@ Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, on 
   - 11 sheet close buttons 32-36pt and mostly unlabelled → 44pt + "Close"; side-bet winner chips, breakdown-sheet player tabs, friend-search tabs, composer Clear, group sheet Add/remove → 44pt.
   - Stroke allocation and Create group sheets had no `SheetTitle` (VoiceOver had no name; React warned).
   - QA mock: PATCH returns the updated row like PostgREST (the empty reply made Profile's autosave loop in tests only).
-- **Version 3.4** (`MARKETING_VERSION`). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted once 3.3's review closes.
+- **Version 3.4** (`MARKETING_VERSION`). **Merged to `main` in PR #45 (`5fa9b62`); 3.4 (9) uploaded to TestFlight** (run 48345080655, started by the merge). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted (App Store task `submit-release`, `build_number` 9, `app_version` 3.4) once 3.3's review closes.
 - Checks: **1685 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), build OK, QA 127/127 (3 new journeys), sweep 18/18 on both phones.
 
 ## V2 Feature Status
