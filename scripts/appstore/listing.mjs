@@ -52,7 +52,7 @@ async function show(asc, appId) {
   }
   const events = await tryGet(asc, 'In-app events', `/v1/apps/${appId}/appEvents`);
   if (events) console.log(`In-app events: ${events.length ? events.map((e) => `${e.attributes.referenceName} (${e.attributes.eventState})`).join(', ') : 'none'}`);
-  const noms = await tryGet(asc, 'Featuring nominations', `/v1/nominations?filter[state]=DRAFT,SUBMITTED,ARCHIVED`);
+  const noms = await tryGet(asc, 'Featuring nominations', `/v1/nominations?filter[state]=SUBMITTED`);
   if (noms) console.log(`Featuring nominations: ${noms.length ? noms.map((n) => `${n.attributes.name} (${n.attributes.state})`).join(', ') : 'none'}`);
   const live = versions.find((v) => v.attributes.appStoreState === 'READY_FOR_SALE');
   if (live) {
@@ -63,15 +63,22 @@ async function show(asc, appId) {
 
 async function promo(asc, appId, cfg) {
   const versions = await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS`);
-  const live = versions.find((v) => v.attributes.appStoreState === 'READY_FOR_SALE');
-  if (!live) throw new Error('No live version.');
-  const locs = await asc.all(`/v1/appStoreVersions/${live.id}/appStoreVersionLocalizations`);
-  for (const l of locs) {
-    await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
-      data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { promotionalText: cfg.promotionalText } },
-    });
+  // The live version plus any newer one, so the text survives the next release.
+  const liveIdx = versions.findIndex((v) => v.attributes.appStoreState === 'READY_FOR_SALE');
+  const targets = versions.slice(0, liveIdx + 1);
+  for (const v of targets) {
+    try {
+      const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
+      for (const l of locs) {
+        await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
+          data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { promotionalText: cfg.promotionalText } },
+        });
+      }
+      console.log(`Set promotional text on ${v.attributes.versionString}.`);
+    } catch (e) {
+      console.log(`Couldn't set promotional text on ${v.attributes.versionString} (${v.attributes.appStoreState}): ${e.message.split('\n')[0]}`);
+    }
   }
-  console.log(`Set promotional text on ${live.attributes.versionString} (${locs.map((l) => l.attributes.locale).join(', ')}).`);
 }
 
 async function main() {
