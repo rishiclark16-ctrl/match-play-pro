@@ -706,7 +706,7 @@ Phase P3.17 (Report + Block for App Review 1.2) — 2026-11-30/12-02, **merged t
 - QA journey "report a watch-party message and block its author" (`mockBackend({ watchMessages })`). A worktree needs the gitignored `.env.local` copied in or every QA screen renders blank.
 - Checks on the PR: 1515 unit + 3 page, typecheck 153, lint 0 errors, QA 107/107, CI green.
 
-Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, shipping in 3.3 (PR #37):
+Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, in 3.3 (PR #37, submitted to App Review 2026-12-09):
 - **Why:** the user wants the builder to cope when golfers ask for games that can't be played, don't make sense or aren't golf, with the review screen adapting rather than failing, and a bigger grounding and eval set.
 - **Taxonomy.** `UNSUPPORTED_REASONS` in `roundPlan/types.ts`: `not_golf`, `unknown_game`, `side_bet`, `game_builder`, `in_hole`, `format`, `limit`, `not_money`, `house_rule`, `conflict`, `unclear`. The planner returns `{said, why}` for each thing it didn't set up. Apps that don't send the `reasons` capability (3.2 and older) still get plain phrases, with `house_rule` dropped (`plan-round/validate.ts`). `conflict` and `unclear` block tee-off until acknowledged; the rest are notes.
 - **Review screen** (`components/play/PlayReview.tsx`, `PlaySheets.tsx`, `PlayNotARound.tsx`):
@@ -754,7 +754,9 @@ Phase P3.21 (3.3 release) — 2026-12-09:
 - `main` (3.2.1 release tooling, P3.20) merged into `claude/matchplay-golf-app-2hb6ib`; `MARKETING_VERSION` **3.3**. PR #37 to `main` carries P3.15 (one money calculation, Wolf, scorekeeper writes, launch speed) and P3.18/P3.19 (AI builder reasons + fixes, classification check).
 - `appstore/description.txt`: lists Wolf again and custom games (Daytona, Acey Deucey, split sixes, low ball, low total); the review screen's "tells you why and offers a fix". It is set when 3.3 is submitted.
 - **`plan-round` v9 deployed** with the repo files (the full `golfGames.ts`, not the compact copy); downloaded back and all five files are byte-identical to the repo. Boot check 401 without a user. The model path is the same code `plan-round-eval` ran 202/202 today.
-- **Review submission waits** for 3.2.1 (submitted 2026-12-08, Waiting for Review): Apple allows one open submission per app. Then the App Store session submits 3.3 (`submit-release` with the 3.3 build number, or `testflight.yml` with `submit_for_review`).
+- **Merged to `main` in PR #37 (`759818b`).** The merge started `testflight.yml` on its own this time (run 48289802209); a manual dispatch queued behind it and was cancelled. Check for a push-triggered run before dispatching.
+- **3.3 (9) uploaded to TestFlight** (11:27 UTC, ~10 min) and **submitted for review 2026-12-09 11:28 UTC** after 3.2.1 was approved (READY_FOR_SALE): App Store task `submit-release` (`build_number` 9, `app_version` 3.3, release notes below), submission `26af3489`, WAITING_FOR_REVIEW, automatic release. It created the 3.3 version, attached build 9, and set "What's New" and the new description on en-CA.
+- What's New: Wolf is back (scorekeeper picks the partner or lone wolf on the scorecard); more games (Daytona, Acey Deucey, split sixes, low ball and low total); say it and play tells you about anything it can't set up with a one-tap fix; the money adds up the same on every screen; any scorekeeper can finish the round; faster launch and a smaller download.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
