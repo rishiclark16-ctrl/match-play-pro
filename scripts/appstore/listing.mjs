@@ -90,7 +90,7 @@ async function nominate(asc, appId, doSubmit) {
   const attributes = {
     name: n.name, type: n.type, description: n.description, notes: n.notes,
     publishStartDate: n.publishStartDate, deviceFamilies: ['IPHONE', 'IPAD'],
-    hasInAppEvents: false, launchInSelectedMarketsFirst: false, preOrderEnabled: false,
+    hasInAppEvents: false, preOrderEnabled: false,
   };
   if (nom) {
     nom = (await asc.patch(`/v1/nominations/${nom.id}`, { data: { type: 'nominations', id: nom.id, attributes } })).data;
