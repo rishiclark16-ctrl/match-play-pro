@@ -81,6 +81,36 @@ async function promo(asc, appId, cfg) {
   }
 }
 
+// Featuring nomination from appstore/nomination.json. Creates a draft (or
+// updates the draft with the same name), then submits it when --submit.
+async function nominate(asc, appId, doSubmit) {
+  const n = JSON.parse(fs.readFileSync(new URL('../../appstore/nomination.json', import.meta.url), 'utf8'));
+  const drafts = await asc.all('/v1/nominations?filter[state]=DRAFT');
+  let nom = drafts.find((d) => d.attributes.name === n.name);
+  const attributes = {
+    name: n.name, type: n.type, description: n.description, notes: n.notes,
+    publishStartDate: n.publishStartDate, deviceFamilies: ['IPHONE', 'IPAD'],
+    hasInAppEvents: false, launchInSelectedMarketsFirst: false, preOrderEnabled: false,
+  };
+  if (nom) {
+    nom = (await asc.patch(`/v1/nominations/${nom.id}`, { data: { type: 'nominations', id: nom.id, attributes } })).data;
+    console.log(`Updated draft nomination "${n.name}".`);
+  } else {
+    nom = (await asc.post('/v1/nominations', {
+      data: {
+        type: 'nominations',
+        attributes: { ...attributes, submitted: false },
+        relationships: { relatedApps: { data: [{ type: 'apps', id: appId }] } },
+      },
+    })).data;
+    console.log(`Created draft nomination "${n.name}".`);
+  }
+  if (doSubmit) {
+    await asc.patch(`/v1/nominations/${nom.id}`, { data: { type: 'nominations', id: nom.id, attributes: { submitted: true } } });
+    console.log('Submitted the nomination to Apple.');
+  }
+}
+
 async function main() {
   const cmd = process.argv[2] || 'show';
   const cfg = loadListing();
@@ -88,8 +118,9 @@ async function main() {
   const asc = new Asc();
   const appId = await asc.appId(BUNDLE_ID);
   if (cmd === 'show') return show(asc, appId);
+  if (cmd === 'nominate') return nominate(asc, appId, process.argv.includes('--submit'));
   if (cmd === 'promo') { await promo(asc, appId, cfg); return show(asc, appId); }
-  throw new Error(`Unknown command ${cmd}. Use show, check or promo.`);
+  throw new Error(`Unknown command ${cmd}. Use show, check, promo or nominate [--submit].`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

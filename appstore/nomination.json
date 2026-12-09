@@ -1,0 +1,7 @@
+{
+  "name": "MATCH Golf: say your round, AI sets up the bets",
+  "type": "APP_ENHANCEMENTS",
+  "publishStartDate": "2026-12-15T00:00:00Z",
+  "description": "MATCH Golf is a scorecard for golfers who play for a little money with their group. In 3.3 you tell MATCH the course, your group and the bet in one sentence (\"Sam, Jack and Tim at Sonoma, $5 Nassau, skins with carryovers\") and it sets up the whole round: players, handicap strokes, teams and every game. It understands the games golfers actually play, from Nassau and skins to Vegas, Wolf and Sixes, and lets a group invent its own (Daytona, Acey Deucey, low ball, low total). If a request doesn't add up, it says why and offers a fix instead of guessing. Everyone sees live scores and the money as it changes, and at the end MATCH settles up who pays whom. Built for full sun: light design, big numbers, 44pt targets, voice scoring, and it keeps scoring with no signal.",
+  "notes": "Independent developer. Golf trips over the winter and the spring season start are a natural fit. Happy to provide a promo code or a demo account."
+}
