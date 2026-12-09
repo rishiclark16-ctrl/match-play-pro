@@ -1,0 +1,10 @@
+# Signed in on Home with tours out of the way.
+appId: dev.matchgolf.app
+---
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000
+- tapOn:
+    text: "Skip"
+    optional: true

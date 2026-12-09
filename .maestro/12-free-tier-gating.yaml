@@ -1,0 +1,21 @@
+appId: dev.matchgolf.app
+name: "Setup: free tier offers to start without a Pro game"
+tags: [setup, money]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"tier":"free"}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Play"
+- tapOn: "Describe your round"
+- inputText: "Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point"
+- hideKeyboard
+- tapOn: "Set it up"
+- extendedWaitUntil:
+    visible: "Unlock Sixes.*"
+    timeout: 25000
+- takeScreenshot: 12-gated
+- tapOn: "Start without Sixes.*"
+- scrollUntilVisible:
+    element: "Tee off"
+- assertVisible: "Tee off"

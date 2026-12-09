@@ -28,9 +28,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build web bundle
-        # The production Supabase URL + anon key are committed in .env.production.
-        run: bun run build
+      - name: Build web bundle against the fake backend
+        # Tests must never touch production: the app talks to tests/native/server.ts.
+        env:
+          E2E_MOCK_BACKEND: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+        run: |
+          bun run build
+          grep -q "127.0.0.1:54321" dist/assets/*.js || { echo "bundle does not point at the fake backend"; exit 1; }
+          if grep -q "puqgbsxabcyxrbwwoznn.supabase.co" dist/assets/*.js; then echo "bundle still points at production"; exit 1; fi
 
       - name: Capacitor sync
         run: npx cap sync ios
@@ -48,6 +54,13 @@ jobs:
         run: |
           [ -f App/Config.xcconfig ] || echo "// Generated on CI" > App/Config.xcconfig
           pod install
+
+      - name: Allow plain http to the local fake backend (test build only)
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" $P 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" $P 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" $P
 
       - name: Build for simulator (unsigned)
         working-directory: ios/App
@@ -70,6 +83,11 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> $GITHUB_PATH
 
+      - name: Start fake backend
+        run: |
+          nohup bun tests/native/server.ts > mock-backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:54321/__health && break; sleep 1; done
+
       - name: Run flows
         run: |
           maestro --device "$UDID" test .maestro \
@@ -83,5 +101,6 @@ jobs:
           path: |
             maestro-report.xml
             maestro-output
+            mock-backend.log
             ~/.maestro/tests
           retention-days: 14

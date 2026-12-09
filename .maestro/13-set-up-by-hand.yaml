@@ -1,0 +1,14 @@
+appId: dev.matchgolf.app
+name: "Setup: set up by hand opens the course step"
+tags: [setup]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Play"
+- tapOn: "Set up by hand"
+- extendedWaitUntil:
+    visible: ".*[Cc]ourse.*"
+    timeout: 15000
+- takeScreenshot: 13-by-hand

@@ -1,0 +1,18 @@
+appId: dev.matchgolf.app
+name: "Setup: AI down falls back to the offline parser"
+tags: [setup, reliability]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"ai":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Play"
+- tapOn: "Describe your round"
+- inputText: "Sonoma with Jack and Tim, $20 match"
+- hideKeyboard
+- tapOn: "Set it up"
+- extendedWaitUntil:
+    visible: "Set up offline from your words.*"
+    timeout: 30000
+- assertVisible: "Jack Turner"
+- takeScreenshot: 11-offline

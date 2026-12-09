@@ -1,0 +1,24 @@
+appId: dev.matchgolf.app
+name: "Scoring: open the live round, enter a score, it is saved"
+tags: [scoring, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Open live round at.*"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Hole 13"
+    timeout: 20000
+- takeScreenshot: 20-scorecard
+- tapOn:
+    text: "Increase score"
+    index: 0
+- extendedWaitUntil:
+    visible: "Hole 13"
+    timeout: 5000
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('scores') >= 0}

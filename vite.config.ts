@@ -14,6 +14,13 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
   },
   plugins: [
+    // Native e2e (Maestro): let the test build reach the fake backend on 127.0.0.1.
+    // Only when E2E_MOCK_BACKEND=1; production builds keep the strict CSP.
+    process.env.E2E_MOCK_BACKEND === "1" && {
+      name: "e2e-mock-backend-csp",
+      transformIndexHtml: (html: string) =>
+        html.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:54321 ws://127.0.0.1:54321"),
+    },
     react(),
     // Sentry source map upload - only in production builds with auth token
     mode === "production" && process.env.SENTRY_AUTH_TOKEN && sentryVitePlugin({

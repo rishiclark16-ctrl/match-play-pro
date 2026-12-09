@@ -1,15 +1,20 @@
-# Signs in with the shared e2e account (same one tests/e2e uses).
+# Email sign-in from the opening screen. The fake backend accepts golf1234.
 appId: dev.matchgolf.app
 ---
+# First launch after clearState can take a while (splash + bundle load).
 - extendedWaitUntil:
-    visible: "Already have an account?.*"
-    timeout: 20000
-- tapOn: "Sign in"
+    visible: "Continue with Apple"
+    timeout: 60000
+- tapOn:
+    text: "Sign in"
+    index: 0
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 10000
 - tapOn: "you@example.com"
-- inputText: ${E2E_EMAIL || "e2e-test@matchgolf.dev"}
+- inputText: "sam@example.com"
 - tapOn: "••••••••"
-- inputText: ${E2E_PASSWORD || "TestMatch2026!"}
-- hideKeyboard
+- inputText: ${PASSWORD || "golf1234"}
 - tapOn:
     text: "Sign in"
     index: -1

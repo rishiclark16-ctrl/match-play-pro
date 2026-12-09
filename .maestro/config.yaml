@@ -1,5 +1,6 @@
-# Maestro runs every flow in this folder (except subflows/) on the iOS simulator.
-# CI: .github/workflows/ios-e2e.yml. Guide: .maestro/README.md
+# Maestro runs every flow in this folder (not subflows/ or scripts/) on the iOS simulator,
+# against the fake backend in tests/native/server.ts. CI: .github/workflows/ios-e2e.yml.
+# Guide: .maestro/README.md. Route coverage: .maestro/coverage.json.
 flows:
   - "*.yaml"
 executionOrder:

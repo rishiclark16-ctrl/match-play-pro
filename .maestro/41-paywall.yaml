@@ -1,0 +1,14 @@
+appId: dev.matchgolf.app
+name: "Profile: free tier sees prices next to the buy button"
+tags: [profile, money]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"tier":"free"}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Profile"
+- tapOn: "(?i).*(upgrade|go pro|unlock).*"
+- extendedWaitUntil:
+    visible: ".*\\$24\\.99.*"
+    timeout: 15000
+- takeScreenshot: 41-paywall
