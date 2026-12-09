@@ -651,7 +651,7 @@ Phase P3.12 (team review) — 2026-11-27:
 Phase P3.13 (the "this week" list + login) — 2026-11-27/28, on `claude/matchplay-golf-app-2hb6ib`:
 - **Toaster mounted** (`App.tsx`, `ui/sonner.tsx` light, top-centre). QA journey checks a toast shows.
 - **Security (all applied/deployed to prod):**
-  - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **The secret is not set yet**: until it is, Pro after purchase relies on the webhook (seconds).
+  - `sync-subscription` v21 reads the Pro entitlement from RevenueCat's REST API (`REVENUECAT_SECRET_KEY`, app user id = Supabase user id) and only **upgrades** (expiries come from the webhook). Without the secret it writes nothing and returns `verified: false`. **Secret set 2026-12-09** (V1 secret key, entered by the user in the Supabase dashboard); verified live with a throwaway account: the function returned `verified: true` (RevenueCat accepted the key), then the account was deleted.
   - `send-push` v15: recipients filtered by new service-role function `push_allowed_recipients(sender, targets, round_id)` (migration `20261127000000`): friends or pending requests, co-players, group mates, or friends of a round's players for the watch-party push; blocked excluded. Max 200 recipients, title 120, body 400, data 2 KB.
   - Migration `20261127000100_scores_scorekeepers_only`: dropped the "Editors can …" score policies; scorekeepers can insert/update/delete. Matches the app (`Scorecard.tsx` `canEditScores`).
 - **Money:**
