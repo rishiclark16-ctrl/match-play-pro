@@ -12,8 +12,8 @@ const STEPS = [
   },
   {
     emoji: '⛳',
-    title: 'Start a round',
-    body: 'Tap the + button to pick your course, add your crew, and choose your games. Everything is set up in under a minute.',
+    title: 'Say it and play',
+    body: 'Tap the mic and say your round: "Me, Jack and Sam at Pebble, $5 skins." MATCH sets up the course, players and games.',
   },
   {
     emoji: '🎙️',
@@ -23,7 +23,7 @@ const STEPS = [
   {
     emoji: '💰',
     title: 'Every game, automatic',
-    body: 'Nassau, Skins, Wolf, Match Play — all tracked at once. Auto-presses fire themselves. Nothing to manage.',
+    body: 'Nassau, Skins, Wolf, Vegas, Match Play and more, all tracked at once. Presses happen on their own.',
   },
   {
     emoji: '🤝',
@@ -33,7 +33,7 @@ const STEPS = [
   {
     emoji: '👥',
     title: 'Save your crew',
-    body: 'Create a Golf Group for your regular game. Save your house rules and they load automatically every round.',
+    body: 'Make a Golf Group for your regular game. Save your house rules once and use them every round.',
   },
 ];
 

@@ -608,6 +608,7 @@ export type Database = {
           grandfathered_at: string | null
           handicap: number | null
           has_onboarded: boolean
+          tutorials_seen: string[]
           home_course_id: string | null
           home_course_name: string | null
           id: string
@@ -630,6 +631,7 @@ export type Database = {
           grandfathered_at?: string | null
           handicap?: number | null
           has_onboarded?: boolean
+          tutorials_seen?: string[]
           home_course_id?: string | null
           home_course_name?: string | null
           id: string
@@ -652,6 +654,7 @@ export type Database = {
           grandfathered_at?: string | null
           handicap?: number | null
           has_onboarded?: boolean
+          tutorials_seen?: string[]
           home_course_id?: string | null
           home_course_name?: string | null
           id?: string
@@ -1343,6 +1346,7 @@ export type Database = {
         Returns: boolean
       }
       finish_round: { Args: { p_round_id: string }; Returns: boolean }
+      mark_tutorial_seen: { Args: { p_key: string }; Returns: undefined }
       get_friend_count:{ Args: { check_user_id: string }; Returns: number }
       get_group_count: { Args: { check_user_id: string }; Returns: number }
       get_head_to_head: {

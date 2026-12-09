@@ -362,3 +362,64 @@ test('playing for a beer, a side bet and a game MATCH does not know: explained, 
   const round = backend.writes.find(w => w.table === 'rounds')?.body as { games: { type: string; stakes: number }[] };
   expect(round.games.map(g => [g.type, g.stakes])).toEqual([['skins', 2]]);
 });
+
+// Toasts used Sonner's 16px phone offset and slid under the Dynamic Island.
+test('toasts sit below the Dynamic Island', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Invite friends to MATCH' }).click();
+  const toast = page.locator('[data-sonner-toast]').first();
+  await expect(toast).toBeVisible({ timeout: 5_000 });
+  await page.waitForTimeout(600); // slide-in
+  const box = await toast.boundingBox();
+  expect(box!.y, 'toast top (the island ends at 59pt)').toBeGreaterThanOrEqual(59);
+});
+
+// The keyboard slides over the web view in the iOS app. Simulate it by shrinking the
+// visual viewport: onboarding's Next button must sit above it, and Return must work.
+test('onboarding: Next stays above the keyboard, and onboarding shows once', async ({ page }) => {
+  const KEYBOARD = 336;
+  await page.addInitScript(k => {
+    const listeners: Record<string, (() => void)[]> = {};
+    const vv = {
+      get height() { return window.innerHeight - k; },
+      offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
+      get width() { return window.innerWidth; },
+      addEventListener: (t: string, f: () => void) => { (listeners[t] ||= []).push(f); },
+      removeEventListener: () => {},
+    };
+    Object.defineProperty(window, 'visualViewport', { get: () => vv, configurable: true });
+  }, KEYBOARD);
+  const backend = await mockBackend(page, { onboarded: false });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
+  const next = page.getByTestId('onboarding-next');
+  await expect(next).toBeVisible();
+  const box = await next.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(box!.y + box!.height, 'Next button bottom vs keyboard top').toBeLessThanOrEqual(viewport.height - KEYBOARD);
+
+  // Return on the name step moves on and records onboarding as done.
+  await page.getByLabel('Your name').fill('Sam Carter');
+  await page.getByLabel('Your name').press('Enter');
+  await expect(page.getByText('Add a profile photo')).toBeVisible();
+  await expect.poll(() => backend.writes.some(w => w.table === 'profiles' && (w.body as { has_onboarded?: boolean })?.has_onboarded === true)).toBe(true);
+
+  // The (mock) profile still says not onboarded; this phone remembers, so it never comes back.
+  await page.goto('/');
+  await page.waitForTimeout(1500);
+  await expect(page).not.toHaveURL(/\/onboarding/);
+});
+
+test('scorecard tour: shows once, closing it counts', async ({ page }) => {
+  const backend = await mockBackend(page, { tutorialsSeen: false });
+  await page.goto(`/round/${R_LIVE}`);
+  const skip = page.getByRole('button', { name: 'Skip', exact: true });
+  await expect(skip).toBeVisible({ timeout: 15_000 });
+  await skip.click();
+  await expect.poll(() => backend.writes.some(w => w.table === 'rpc/mark_tutorial_seen')).toBe(true);
+  await page.reload();
+  await expect(page.getByText('Hole 13').first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0);
+});

@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBackend, R_DONE, R_LIVE, SENTENCE } from './mockBackend';
 import { audit, ratchet, watchConsole } from './audit';
 
-interface Screen { name: string; path: string; signedIn?: boolean; plan?: unknown; ready?: (page: Page) => Promise<void> }
+interface Screen { name: string; path: string; signedIn?: boolean; onboarded?: boolean; plan?: unknown; ready?: (page: Page) => Promise<void> }
 
 const sayIt = (text: string, until: (page: Page) => Promise<void>) => async (page: Page) => {
   await page.getByLabel('Describe your round').fill(text);
@@ -63,7 +63,7 @@ const SCREENS: Screen[] = [
   { name: 'join', path: '/join' },
   { name: 'watch', path: `/watch/${R_LIVE}` },
   { name: 'friend-profile', path: '/profile/u-jack' },
-  { name: 'onboarding', path: '/onboarding' },
+  { name: 'onboarding', path: '/onboarding', onboarded: false },
   { name: 'privacy-policy', path: '/privacy-policy', signedIn: false },
   { name: 'terms', path: '/terms-of-service', signedIn: false },
   { name: 'support', path: '/support', signedIn: false },
@@ -80,7 +80,7 @@ const SCREENS: Screen[] = [
 for (const screen of SCREENS) {
   test(`${screen.name}`, async ({ page }, testInfo) => {
     const consoleFindings = watchConsole(page);
-    await mockBackend(page, { signedIn: screen.signedIn, plan: screen.plan, tier: screen.name === 'paywall' ? 'free' : 'pro' });
+    await mockBackend(page, { signedIn: screen.signedIn, plan: screen.plan, onboarded: screen.onboarded, tier: screen.name === 'paywall' ? 'free' : 'pro' });
     await page.goto(screen.path);
     await page.waitForLoadState('networkidle');
     // The launch splash fades over the first screen; audit what's under it, not the fade.

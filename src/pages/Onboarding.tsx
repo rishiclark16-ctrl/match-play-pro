@@ -10,6 +10,8 @@ import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { validatePlayerName, normalizePhone } from '@/lib/validation';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { markOnboardedOnDevice, needsOnboarding } from '@/lib/tutorialsSeen';
 
 async function getCroppedFile(imageSrc: string, cropArea: Area, fileName: string): Promise<File> {
   const image = new Image();
@@ -69,6 +71,9 @@ export default function Onboarding() {
   const [zoom, setZoom] = useState(1);
   const [croppedArea, setCroppedArea] = useState<Area | null>(null);
 
+  const area = useVisualViewport();
+  const keyboardOpen = area?.keyboardOpen ?? false;
+
   const step: OnboardingStep = STEPS[currentStep];
   const isLastStep = currentStep === STEPS.length - 1;
 
@@ -81,6 +86,15 @@ export default function Onboarding() {
       namePrefilled.current = true;
     }
   }, [profile]);
+
+  // Onboarding shows once ever. Anyone who has already finished it and lands
+  // here (a stale link, the back gesture) goes home.
+  const checkedOnArrival = useRef(false);
+  useEffect(() => {
+    if (!profile || checkedOnArrival.current) return;
+    checkedOnArrival.current = true;
+    if (!needsOnboarding(profile)) navigate('/', { replace: true });
+  }, [profile, navigate]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -156,7 +170,7 @@ export default function Onboarding() {
         return;
       }
       hapticSuccess();
-      sessionStorage.setItem('onboarded', '1');
+      if (profile) markOnboardedOnDevice(profile.id);
       navigate('/', { replace: true, state: { showTutorial: true, fromOnboarding: true } });
     } catch {
       toast.error('Something went wrong. Please try again.');
@@ -174,6 +188,11 @@ export default function Onboarding() {
         hapticError();
         return;
       }
+      // The name is the only required step. Once it's in, onboarding counts as
+      // done, so closing the app on a later step never brings it back.
+      void updateProfile({ full_name: name.trim(), has_onboarded: true }).then(ok => {
+        if (ok && profile) markOnboardedOnDevice(profile.id);
+      });
     }
     if (isLastStep) {
       finish();
@@ -194,10 +213,26 @@ export default function Onboarding() {
   const total = STEPS.length;
   const stepNo = currentStep + 1;
 
+  // Return on the keyboard moves to the next step.
+  const nextOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleContinue();
+    }
+  };
+
   return (
-    <div className="h-screen flex flex-col bg-background">
+    // Sized to the part of the screen the keyboard leaves visible, so the Next
+    // button always sits just above the keyboard instead of under it.
+    <div
+      className="fixed inset-x-0 top-0 flex flex-col bg-background"
+      style={{
+        height: area ? `${area.height}px` : '100dvh',
+        transform: area?.offsetTop ? `translateY(${area.offsetTop}px)` : undefined,
+      }}
+    >
       {/* Progress bar + skip */}
-      <header className="flex-shrink-0 px-5 pt-safe-content pb-3">
+      <header className={cn('flex-shrink-0 px-5 pb-3', keyboardOpen ? 'pt-3' : 'pt-safe-content')}>
         <div className="flex items-center justify-between gap-4 h-11">
           <OnboardingProgress total={total} current={currentStep} />
           {step !== 'name' && (
@@ -228,6 +263,8 @@ export default function Onboarding() {
                   placeholder="Your name"
                   autoFocus
                   autoComplete="name"
+                  enterKeyHint={isLastStep ? 'done' : 'next'}
+                  onKeyDown={nextOnEnter}
                   maxLength={50}
                   className={cn(onboardingInputClass, 'text-[24px]')}
                 />
@@ -285,6 +322,8 @@ export default function Onboarding() {
                 <input
                   type="tel"
                   inputMode="tel"
+                  enterKeyHint={isLastStep ? 'done' : 'next'}
+                  onKeyDown={nextOnEnter}
                   aria-label="Phone number"
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
@@ -304,6 +343,8 @@ export default function Onboarding() {
                 <input
                   type="number"
                   inputMode="decimal"
+                  enterKeyHint={isLastStep ? 'done' : 'next'}
+                  onKeyDown={nextOnEnter}
                   aria-label="Handicap index"
                   value={handicap}
                   onChange={e => setHandicap(e.target.value)}
@@ -373,8 +414,11 @@ export default function Onboarding() {
       </main>
 
       {/* Bottom CTA */}
-      <div className="flex-shrink-0 px-5 pb-safe pt-3 bg-background">
-        <div className="flex gap-2 pb-3">
+      <div
+        className="flex-shrink-0 px-5 pt-3 bg-background"
+        style={{ paddingBottom: keyboardOpen ? '12px' : 'max(12px, env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div className="flex gap-2">
           {currentStep > 0 && (
             <motion.button
               whileTap={{ scale: 0.96 }}
@@ -389,6 +433,7 @@ export default function Onboarding() {
           <motion.button
             whileTap={{ scale: 0.98 }}
             onClick={handleContinue}
+            data-testid="onboarding-next"
             disabled={saving || (step === 'name' && !name.trim())}
             className="flex-1 bg-ink text-ink-foreground rounded-[20px] h-[60px] font-bold text-[16px] flex items-center justify-center gap-2 disabled:opacity-40"
           >

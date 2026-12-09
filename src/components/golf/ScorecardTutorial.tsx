@@ -16,7 +16,8 @@ interface TutorialStep {
 
 interface ScorecardTutorialProps {
   isOpen: boolean;
-  onComplete: (dontShowAgain: boolean) => void;
+  /** Finished, skipped or closed: all count as seen; it never shows again. */
+  onComplete: () => void;
   playerNames: string[];
   voiceButtonRef?: React.RefObject<HTMLDivElement>;
   playerCardRef?: React.RefObject<HTMLDivElement>;
@@ -34,7 +35,6 @@ export function ScorecardTutorial({
   leaderboardRef,
 }: ScorecardTutorialProps) {
   const [currentStep, setCurrentStep] = useState(0);
-  const [dontShowAgain, setDontShowAgain] = useState(false);
   const [spotlightRect, setSpotlightRect] = useState<DOMRect | null>(null);
 
   // Build tutorial steps with player names - with null safety
@@ -125,14 +125,14 @@ export function ScorecardTutorial({
 
   const handleNext = useCallback(() => {
     if (isLastStep) {
-      onComplete(dontShowAgain);
+      onComplete();
     } else {
       setCurrentStep(prev => prev + 1);
     }
-  }, [isLastStep, onComplete, dontShowAgain]);
+  }, [isLastStep, onComplete]);
 
   const handleSkip = useCallback(() => {
-    onComplete(false);
+    onComplete();
   }, [onComplete]);
 
   const handlePrevious = useCallback(() => {
@@ -218,7 +218,7 @@ export function ScorecardTutorial({
           {/* Close button - positioned below notch/dynamic island */}
           <button
             onClick={handleSkip}
-            className="absolute top-[70px] right-4 z-50 p-2 rounded-full bg-white/10 backdrop-blur-sm text-white/70 hover:text-white transition-colors"
+            className="absolute top-[calc(var(--safe-top)+8px)] right-4 z-50 w-11 h-11 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-sm text-white/70 hover:text-white transition-colors"
             aria-label="Skip tutorial"
           >
             <X className="w-5 h-5" />
@@ -288,21 +288,6 @@ export function ScorecardTutorial({
                       </p>
                     )}
 
-                    {/* Don't show again checkbox on last step */}
-                    {isLastStep && (
-                      <label className="flex items-center gap-2 cursor-pointer mt-3 justify-center">
-                        <input
-                          type="checkbox"
-                          checked={dontShowAgain}
-                          onChange={(e) => setDontShowAgain(e.target.checked)}
-                          className="w-4 h-4 rounded border-border text-foreground focus:ring-foreground"
-                        />
-                        <span className="text-sm text-muted-foreground">
-                          Don't show this again
-                        </span>
-                      </label>
-                    )}
-
                     {/* Navigation */}
                     <motion.button
                       whileTap={{ scale: 0.97 }}
@@ -317,7 +302,7 @@ export function ScorecardTutorial({
                       {!isFirstStep ? (
                         <button
                           onClick={handlePrevious}
-                          className="text-muted-foreground text-sm font-medium py-2 px-1"
+                          className="text-muted-foreground text-sm font-semibold h-11 px-3 -mx-3"
                         >
                           Back
                         </button>
@@ -326,7 +311,7 @@ export function ScorecardTutorial({
                       )}
                       <button
                         onClick={handleSkip}
-                        className="text-muted-foreground text-sm font-medium py-2 px-1"
+                        className="text-muted-foreground text-sm font-semibold h-11 px-3 -mx-3"
                       >
                         Skip
                       </button>

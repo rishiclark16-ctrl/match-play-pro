@@ -82,6 +82,10 @@ export interface BackendOptions {
   auth?: 'down' | 'hang';
   /** Rows returned by the get_watch_party_messages RPC (watch-party chat). */
   watchMessages?: Record<string, unknown>[];
+  /** false: a brand-new account that hasn't been through onboarding. */
+  onboarded?: boolean;
+  /** false: this phone and profile have seen no tutorials, so they show. */
+  tutorialsSeen?: boolean;
 }
 
 export interface Backend {
@@ -111,7 +115,8 @@ function filterRows(rows: Record<string, unknown>[], url: string) {
 export async function mockBackend(page: Page, opts: BackendOptions = {}): Promise<Backend> {
   const tier = opts.tier ?? 'pro';
   const profile = {
-    id: UID, full_name: 'Sam Carter', email: 'sam@example.com', handicap: 8.4, has_onboarded: true, subscription_tier: tier,
+    id: UID, full_name: 'Sam Carter', email: 'sam@example.com', handicap: 8.4, has_onboarded: opts.onboarded ?? true, subscription_tier: tier,
+    tutorials_seen: opts.tutorialsSeen === false ? [] : ['app', 'scorecard', 'ai_builder'],
     friend_code: 'SAM8', avatar_url: null, tee_preference: null, home_course_name: 'Sonoma GC', phone: null,
   };
   const friendProfiles = [
@@ -136,12 +141,13 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
   };
   const backend: Backend = { writes: [] };
 
-  await page.addInitScript(s => {
+  await page.addInitScript(([s, seen]) => {
     if (s) localStorage.setItem('sb-puqgbsxabcyxrbwwoznn-auth-token', JSON.stringify(s));
+    if (!seen) return;
     localStorage.setItem('ai_builder_tutorial_seen_v1', '1');
     localStorage.setItem('match_tutorial_seen', '1');
     localStorage.setItem('match-golf-settings', JSON.stringify({ tutorialDismissed: true, tutorialViewCount: 9 }));
-  }, opts.signedIn === false ? null : session);
+  }, [opts.signedIn === false ? null : session, opts.tutorialsSeen !== false] as const);
 
   await page.route(/supabase\.co/, async (r: Route) => {
     const req = r.request();
@@ -164,6 +170,11 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
     }
     if (u.includes('/functions/v1/')) return r.fulfill({ json: {} });
     if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return r.fulfill({ json: opts.watchMessages ?? [] });
+    if (u.includes('/rest/v1/rpc/') && method === 'POST') {
+      let body: unknown = null;
+      try { body = req.postDataJSON(); } catch { body = req.postData(); }
+      backend.writes.push({ table: `rpc/${u.split('/rpc/')[1].split('?')[0]}`, method, body });
+    }
     if (u.includes('/rest/v1/rpc/')) return r.fulfill({ json: /subscription|is_pro/.test(u) ? { is_pro: tier === 'pro', tier } : [] });
     const m = u.match(/\/rest\/v1\/([a-z_]+)/);
     if (m) {
@@ -171,6 +182,13 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
         let body: unknown = null;
         try { body = req.postDataJSON(); } catch { body = req.postData(); }
         backend.writes.push({ table: m[1], method, body });
+        // PATCH returns the updated rows, like PostgREST with return=representation.
+        if (method === 'PATCH' && body && typeof body === 'object') {
+          const rows = filterRows(tables[m[1]] ?? [], u);
+          for (const row of rows) Object.assign(row, body);
+          if (one) return rows[0] ? r.fulfill({ json: rows[0] }) : r.fulfill({ status: 406, json: { code: 'PGRST116' } });
+          return r.fulfill({ status: 200, json: rows });
+        }
         return r.fulfill({ status: 201, json: [] });
       }
       const rows = filterRows(tables[m[1]] ?? [], u);

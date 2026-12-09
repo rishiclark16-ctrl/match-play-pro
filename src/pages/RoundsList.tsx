@@ -7,11 +7,13 @@ import { HomeRoundCard } from '@/components/home/HomeRoundCard';
 import { PageSkeleton } from '@/components/ui/page-skeleton';
 import { useAllRoundsList } from '@/hooks/useAllRoundsList';
 import { hapticLight } from '@/lib/haptics';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const spring = { type: 'spring' as const, stiffness: 260, damping: 22 };
 
 export default function RoundsList() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const [query, setQuery] = useState('');
   const { items, isLoading } = useAllRoundsList();
 
@@ -49,7 +51,7 @@ export default function RoundsList() {
         whileTap={{ scale: 0.92 }}
         onClick={() => {
           hapticLight();
-          navigate(-1);
+          goBack();
         }}
         aria-label="Back"
         className="h-11 w-11 -ml-2 rounded-full flex items-center justify-center active:bg-muted"

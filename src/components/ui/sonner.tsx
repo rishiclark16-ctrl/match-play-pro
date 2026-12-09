@@ -2,14 +2,18 @@ import { Toaster as Sonner, toast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
+const TOAST_OFFSET = { top: "calc(var(--safe-top) + 8px)", left: "16px", right: "16px", bottom: "16px" };
+
 const Toaster = ({ ...props }: ToasterProps) => {
-  // The app is light-only (Fairway Day). Toasts sit at the top, below the status bar
-  // and clear of the bottom nav.
+  // The app is light-only (Fairway Day). Toasts sit at the top, below the Dynamic
+  // Island, and clear of the bottom nav. On phones Sonner reads `mobileOffset`
+  // (its default 16px put toasts under the island), so both are set.
   return (
     <Sonner
       theme="light"
       position="top-center"
-      offset="calc(env(safe-area-inset-top, 0px) + 12px)"
+      offset={TOAST_OFFSET}
+      mobileOffset={TOAST_OFFSET}
       duration={4000}
       className="toaster group"
       toastOptions={{

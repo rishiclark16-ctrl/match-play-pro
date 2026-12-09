@@ -182,9 +182,9 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 mb-4">
-          <h2 className="text-[24px] font-extrabold tracking-[-0.02em] text-foreground">
+          <SheetTitle className="text-[24px] font-extrabold tracking-[-0.02em] text-foreground">
             {editingGroup ? 'Edit group' : 'Create group'}
-          </h2>
+          </SheetTitle>
           <button
             onClick={() => onOpenChange(false)}
             aria-label="Close"
@@ -251,7 +251,8 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
                     {member.id !== 'self' && (
                       <button
                         onClick={() => handleRemoveMember(member.id)}
-                        className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground ml-auto"
+                        aria-label={`Remove ${member.name}`}
+                        className="w-11 h-11 -my-2 -mr-1 rounded-xl bg-muted flex items-center justify-center text-muted-foreground ml-auto"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -303,7 +304,7 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
               {!showAddGuest && (
                 <button
                   onClick={() => setShowAddGuest(true)}
-                  className="text-[12px] font-bold text-foreground flex items-center gap-1"
+                  className="h-11 -my-3 px-2 -mr-2 text-[12px] font-bold text-foreground flex items-center gap-1"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Add

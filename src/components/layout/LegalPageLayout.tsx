@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /**
  * Shell for long-form legal text (Privacy Policy, Terms of Service).
@@ -8,10 +8,10 @@ import { PageHeader } from './PageHeader';
  * so the legal copy itself never has to change for a visual refresh.
  */
 export function LegalPageLayout({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   return (
     <div className="h-screen flex flex-col bg-background">
-      <PageHeader title={title} eyebrow="MATCH Golf" onBack={() => navigate(-1)} />
+      <PageHeader title={title} eyebrow="MATCH Golf" onBack={() => goBack()} />
       <main className="flex-1 overflow-y-auto px-5 pt-1 pb-nav">
         <div className="max-w-3xl mx-auto">
           <p className="inline-flex items-center h-8 px-3 rounded-full bg-muted text-[12px] font-semibold text-muted-foreground mb-4">

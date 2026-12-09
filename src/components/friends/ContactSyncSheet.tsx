@@ -104,7 +104,8 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
           <h2 className="text-[20px] font-black tracking-[-0.04em] text-[#0F1F17]">Sync Contacts</h2>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground"
+            aria-label="Close"
+            className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center text-muted-foreground"
           >
             <X className="h-4 w-4" />
           </button>

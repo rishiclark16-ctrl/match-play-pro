@@ -98,7 +98,8 @@ export function BingoBangoSheet({
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 onClick={() => { hapticLight(); onClose(); }}
-                className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center"
+                aria-label="Close"
+                className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </motion.button>

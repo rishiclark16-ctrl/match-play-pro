@@ -16,12 +16,14 @@ import { HeroCard, HeroTile, SetupHeader } from '@/components/golf/setupUi';
 import { NoticeCard } from '@/components/golf/HouseGameConfirmParts';
 import { fdPrimaryCta } from '@/components/golf/setupStyles';
 import { cn } from '@/lib/utils';
+import { useGoBack } from '@/hooks/useGoBack';
 
 // ── Main edit page ────────────────────────────────────────────────────────────
 export default function HouseGameEdit() {
   const { groupId, formatId } = useParams<{ groupId?: string; formatId?: string }>();
   const isPersonal = !groupId;
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
 
   // Group mode hooks
@@ -134,7 +136,7 @@ export default function HouseGameEdit() {
       if (id) {
         hapticSuccess();
         toast.success('Format updated!');
-        navigate(-1);
+        goBack();
       } else {
         toast.error('Failed to save — try again');
       }
@@ -164,7 +166,7 @@ export default function HouseGameEdit() {
         if (ok) {
           hapticSuccess();
           toast.success('Format removed');
-          navigate(-1);
+          goBack();
         } else {
           hapticError();
           toast.error('Failed to delete — try again');
@@ -190,7 +192,7 @@ export default function HouseGameEdit() {
 
   const spring = { type: 'spring' as const, stiffness: 300, damping: 28 };
   const currentSource = isPersonal ? personalFormat : houseGame;
-  const back = () => navigate(-1);
+  const back = () => goBack();
 
   if (loading) {
     return (

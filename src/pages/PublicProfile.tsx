@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useGoBack } from '@/hooks/useGoBack';
 
 interface PublicProfileData {
   id: string;
@@ -33,6 +34,7 @@ const TEE_LABELS: Record<string, string> = {
 export default function PublicProfile() {
   const { profileId } = useParams<{ profileId: string }>();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
   const { friends, pendingRequests, sentRequests, sendFriendRequestByProfileId } = useFriends();
 
@@ -115,7 +117,7 @@ export default function PublicProfile() {
       <div className="flex items-center gap-3">
         <motion.button
           whileTap={{ scale: 0.9 }}
-          onClick={() => navigate(-1)}
+          onClick={() => goBack()}
           aria-label="Back"
           className="h-11 w-11 rounded-[14px] bg-muted flex items-center justify-center"
         >

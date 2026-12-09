@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
 
-export type FindingKind = 'console' | 'overflow' | 'tap-target' | 'a11y';
+export type FindingKind = 'console' | 'overflow' | 'tap-target' | 'a11y' | 'island';
 export interface Finding { kind: FindingKind; key: string; detail: string }
 
 /** Starts collecting console errors and uncaught exceptions. Call before navigating. */
@@ -32,7 +32,7 @@ export function watchConsole(page: Page): Finding[] {
 }
 
 /** Elements that stick out past the viewport (cause sideways scroll or clipped UI). */
-async function overflow(page: Page): Promise<Finding[]> {
+export async function overflow(page: Page): Promise<Finding[]> {
   const items = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
     const out: { key: string; detail: string }[] = [];
@@ -70,7 +70,7 @@ async function overflow(page: Page): Promise<Finding[]> {
 }
 
 /** Interactive elements smaller than Apple's 44x44pt minimum. */
-async function tapTargets(page: Page): Promise<Finding[]> {
+export async function tapTargets(page: Page): Promise<Finding[]> {
   const items = await page.evaluate(() => {
     const out: { key: string; detail: string }[] = [];
     const sel = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], input:not([type="hidden"]), select, textarea';
@@ -97,6 +97,31 @@ async function tapTargets(page: Page): Promise<Finding[]> {
   return items.map(i => ({ kind: 'tap-target' as const, ...i }));
 }
 
+/**
+ * Buttons, links and fields under the Dynamic Island / status bar (top 54pt on
+ * phones), where a tap can't reach them. Phones only: iPad has no island.
+ */
+export async function islandCollisions(page: Page): Promise<Finding[]> {
+  const items = await page.evaluate(() => {
+    if (window.innerWidth > 600) return [];
+    const out: { key: string; detail: string }[] = [];
+    const sel = 'button, a[href], [role="button"], [role="tab"], input:not([type="hidden"]), textarea, [data-sonner-toast]';
+    for (const el of Array.from(document.querySelectorAll(sel))) {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (!r.width || !r.height || style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+      // Only what's on screen now, and not something scrolled up under a header.
+      if (r.top < 0 || r.top >= 54 || r.bottom <= 0) continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, Math.max(r.top + 2, 1));
+      if (hit && !el.contains(hit) && !hit.contains(el)) continue; // covered by something else
+      const name = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      out.push({ key: `island: ${el.tagName.toLowerCase()} "${name}"`, detail: `top ${Math.round(r.top)}` });
+    }
+    return out;
+  });
+  return items.map(i => ({ kind: 'island' as const, ...i }));
+}
+
 /** Serious and critical WCAG 2 A/AA violations, colour contrast included (the app is used in full sun). */
 async function accessibility(page: Page): Promise<Finding[]> {
   const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -109,7 +134,7 @@ async function accessibility(page: Page): Promise<Finding[]> {
 }
 
 export async function audit(page: Page, consoleFindings: Finding[]): Promise<Finding[]> {
-  const all = [...consoleFindings, ...(await overflow(page)), ...(await tapTargets(page)), ...(await accessibility(page))];
+  const all = [...consoleFindings, ...(await overflow(page)), ...(await tapTargets(page)), ...(await islandCollisions(page)), ...(await accessibility(page))];
   const byKey = new Map<string, Finding>();
   for (const f of all) if (!byKey.has(f.key)) byKey.set(f.key, f);
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));

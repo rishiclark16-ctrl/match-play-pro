@@ -101,8 +101,8 @@ export function PlayComposer({ initialText, lastRoundText, busy, autoListen, onS
             className="w-full resize-none bg-transparent px-4 pt-4 pb-2 text-[18px] font-semibold leading-snug text-foreground placeholder:font-normal placeholder:text-muted-foreground/60 outline-none focus:outline-none focus-visible:outline-none"
           />
           {text && !listening && (
-            <div className="flex justify-end px-3 pb-3">
-              <button onClick={() => setText('')} className="text-[13px] font-semibold text-muted-foreground px-2 py-1">
+            <div className="flex justify-end px-1 pb-1">
+              <button onClick={() => setText('')} className="h-11 min-w-11 px-3 text-[13px] font-semibold text-muted-foreground">
                 Clear
               </button>
             </div>

@@ -103,7 +103,8 @@ export function BettingBreakdownSheet({
           </SheetTitle>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center"
+            aria-label="Close"
+            className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -118,7 +119,7 @@ export function BettingBreakdownSheet({
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setActivePlayerId(player.playerId)}
                 className={cn(
-                  "flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all",
+                  "flex-shrink-0 px-4 min-h-11 rounded-xl text-sm font-semibold transition-all",
                   activePlayerId === player.playerId
                     ? "bg-foreground text-background"
                     : "bg-muted text-muted-foreground"

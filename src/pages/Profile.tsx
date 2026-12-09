@@ -25,9 +25,11 @@ import { ProfilePlanCard } from '@/components/profile/ProfilePlanCard';
 import { TeePreferencePicker } from '@/components/profile/TeePreferencePicker';
 import { DeleteAccountDialog } from '@/components/profile/DeleteAccountDialog';
 import { NotificationSettings } from '@/components/profile/NotificationSettings';
+import { useGoBack } from '@/hooks/useGoBack';
 
 export default function Profile() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user, signOut, deleteAccount } = useAuth();
   const { profile, loading, updateProfile, uploadAvatar } = useProfile();
   const { friends } = useFriends();
@@ -228,7 +230,7 @@ export default function Profile() {
         friendCode={profile?.friend_code}
         copied={copied}
         isSigningOut={isSigningOut}
-        onBack={() => navigate(-1)}
+        onBack={() => goBack()}
         onSignOut={handleSignOut}
         onCopyFriendCode={handleCopyFriendCode}
         onOpenFriends={() => { hapticLight(); navigate('/social?tab=friends'); }}

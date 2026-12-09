@@ -263,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 47 files in `supabase/migrations/`
+- **Migrations:** 48 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1679 pass, 0 fail** (1676 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1676 tests)
+**1688 pass, 0 fail** (1685 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1685 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -706,7 +706,7 @@ Phase P3.17 (Report + Block for App Review 1.2) — 2026-11-30/12-02, **merged t
 - QA journey "report a watch-party message and block its author" (`mockBackend({ watchMessages })`). A worktree needs the gitignored `.env.local` copied in or every QA screen renders blank.
 - Checks on the PR: 1515 unit + 3 page, typecheck 153, lint 0 errors, QA 107/107, CI green.
 
-Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, shipping in 3.3 (PR #37):
+Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, in 3.3 (PR #37, submitted to App Review 2026-12-09):
 - **Why:** the user wants the builder to cope when golfers ask for games that can't be played, don't make sense or aren't golf, with the review screen adapting rather than failing, and a bigger grounding and eval set.
 - **Taxonomy.** `UNSUPPORTED_REASONS` in `roundPlan/types.ts`: `not_golf`, `unknown_game`, `side_bet`, `game_builder`, `in_hole`, `format`, `limit`, `not_money`, `house_rule`, `conflict`, `unclear`. The planner returns `{said, why}` for each thing it didn't set up. Apps that don't send the `reasons` capability (3.2 and older) still get plain phrases, with `house_rule` dropped (`plan-round/validate.ts`). `conflict` and `unclear` block tee-off until acknowledged; the rest are notes.
 - **Review screen** (`components/play/PlayReview.tsx`, `PlaySheets.tsx`, `PlayNotARound.tsx`):
@@ -754,7 +754,23 @@ Phase P3.21 (3.3 release) — 2026-12-09:
 - `main` (3.2.1 release tooling, P3.20) merged into `claude/matchplay-golf-app-2hb6ib`; `MARKETING_VERSION` **3.3**. PR #37 to `main` carries P3.15 (one money calculation, Wolf, scorekeeper writes, launch speed) and P3.18/P3.19 (AI builder reasons + fixes, classification check).
 - `appstore/description.txt`: lists Wolf again and custom games (Daytona, Acey Deucey, split sixes, low ball, low total); the review screen's "tells you why and offers a fix". It is set when 3.3 is submitted.
 - **`plan-round` v9 deployed** with the repo files (the full `golfGames.ts`, not the compact copy); downloaded back and all five files are byte-identical to the repo. Boot check 401 without a user. The model path is the same code `plan-round-eval` ran 202/202 today.
-- **Review submission waits** for 3.2.1 (submitted 2026-12-08, Waiting for Review): Apple allows one open submission per app. Then the App Store session submits 3.3 (`submit-release` with the 3.3 build number, or `testflight.yml` with `submit_for_review`).
+- **Merged to `main` in PR #37 (`759818b`).** The merge started `testflight.yml` on its own this time (run 48289802209); a manual dispatch queued behind it and was cancelled. Check for a push-triggered run before dispatching.
+- **3.3 (9) uploaded to TestFlight** (11:27 UTC, ~10 min) and **submitted for review 2026-12-09 11:28 UTC** after 3.2.1 was approved (READY_FOR_SALE): App Store task `submit-release` (`build_number` 9, `app_version` 3.3, release notes below), submission `26af3489`, WAITING_FOR_REVIEW, automatic release. It created the 3.3 version, attached build 9, and set "What's New" and the new description on en-CA.
+- What's New: Wolf is back (scorekeeper picks the partner or lone wolf on the scorecard); more games (Daytona, Acey Deucey, split sixes, low ball and low total); say it and play tells you about anything it can't set up with a one-tap fix; the money adds up the same on every screen; any scorekeeper can finish the round; faster launch and a smaller download.
+
+Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
+- **Why (user report):** pop-down banners were hidden by the Dynamic Island; onboarding had no visible next step; onboarding should only ever show once.
+- **Toasts under the island:** Sonner 1.7 ignores `offset` on screens ≤600px and used its 16px `--mobile-offset`. `ui/sonner.tsx` now sets `offset` and `mobileOffset` to `{ top: calc(var(--safe-top) + 8px), left/right/bottom 16px }`. New CSS var `--safe-top: max(env(safe-area-inset-top), 59px)` in `index.css`; `.pt-safe-content` uses it. `OfflineBanner` is auto-height: colour behind the island, text row (36px) below it. Watch Party header and the scorecard tour's close button use `--safe-top`.
+- **Onboarding's Next was under the keyboard:** no `@capacitor/keyboard`, so the iOS keyboard slides over the web view and covered the bottom CTA on the autofocused name/phone/handicap steps. New `hooks/useVisualViewport.ts`; `Onboarding` sizes itself to the visible area (`fixed`, height = `visualViewport.height`), so Next sits just above the keyboard. Return advances (`enterKeyHint`). Bottom CTA respects the home-indicator inset.
+- **Once ever:** `lib/tutorialsSeen.ts` records onboarding and the three tours (`app`, `scorecard`, `ai_builder`) on the phone (localStorage) and the profile. The name step saves `has_onboarded: true`, so quitting mid-flow never brings it back; a finished user on `/onboarding` goes home; `OnboardingRedirect` redirects only if the profile says not onboarded *and* this phone never saw them finish. Scorecard tour was shown up to 3 rounds; now once, any Skip/close counts, checkbox removed, Back/Skip/close 44pt. App tour copy updated (say it and play, not the old + button).
+- **Migration `20261209000000_onboarding_once` (applied to prod):** 14 April profiles stuck at `has_onboarded = false` (sent to onboarding on every launch) marked done; `profiles.tutorials_seen text[]` (38 players who have played get `app`, `scorecard`); `mark_tutorial_seen(key)` (SECURITY DEFINER, caller's row only, keys whitelisted, authenticated only). Old clients are unaffected.
+- **UI audit:** screen audit gained a Dynamic Island check (phones: no button, field or toast in the top 54pt; all 25 screens clean). New opt-in button sweep `tests/qa/sweep.spec.ts` (`QA_SWEEP=1`) tapped every control on 18 screens at iPhone SE and Pro Max. Fixed what it found:
+  - Back on a screen opened from a push or link left a **blank page** (`navigate(-1)` with no history): `hooks/useGoBack.ts` falls back to Home; 13 screens.
+  - 11 sheet close buttons 32-36pt and mostly unlabelled → 44pt + "Close"; side-bet winner chips, breakdown-sheet player tabs, friend-search tabs, composer Clear, group sheet Add/remove → 44pt.
+  - Stroke allocation and Create group sheets had no `SheetTitle` (VoiceOver had no name; React warned).
+  - QA mock: PATCH returns the updated row like PostgREST (the empty reply made Profile's autosave loop in tests only).
+- **Version 3.4** (`MARKETING_VERSION`). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted once 3.3's review closes.
+- Checks: **1685 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), build OK, QA 127/127 (3 new journeys), sweep 18/18 on both phones.
 
 Phase P3.22 (free App Store marketing) — 2026-12-09:
 - **`appstore/listing.json`** (promo text ≤170, subtitle ≤30, keywords ≤100, checked by `listing.mjs check` in the App Store PR check) and **`scripts/appstore/listing.mjs`** (`show`, `promo`, `nominate [--submit]`). App Store workflow tasks: `listing`, `listing-promo`, `nominate`, `nominate-submit`.
@@ -768,7 +784,7 @@ Phase P3.22 (free App Store marketing) — 2026-12-09:
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Onboarding flow (name/photo/handicap/tees/course) | ✅ Done | `has_onboarded` col, `/onboarding` route, `OnboardingRedirect` in App.tsx; name step is required (P2.13) |
-| App tutorial overlay | ✅ Done | `AppTutorial` component, triggered via `location.state.showTutorial` |
+| App tutorial overlay | ✅ Done | `AppTutorial` component, triggered via `location.state.showTutorial`; once ever (`lib/tutorialsSeen.ts`, P3.22) |
 | Personal game formats | ✅ Done | `personal_game_formats` table, `usePersonalGameFormats`, `/my-formats/*` routes |
 | Push notifications — round invites | ✅ Done | `useCreateSupabaseRound` → `sendPushToProfiles` → `send-push` edge fn |
 | Share round results | ✅ Done | Canvas image + native share + SMS/email in `RoundComplete.tsx` |

@@ -14,6 +14,7 @@ fictional foursome, a live round, a finished round and the Sonoma GC course card
 | Console | a new `console.error` or uncaught exception |
 | Overflow | something sticks out past the screen edge or the page scrolls sideways |
 | Tap targets | a button, link or input is smaller than Apple's 44×44pt |
+| Dynamic Island | on phones, a button, field or toast sits in the top 54pt (under the island / status bar) |
 | Accessibility | a new serious/critical WCAG 2 A/AA violation (axe-core), colour contrast included — the app is used in full sun |
 
 A full-page screenshot of every screen is attached to the HTML report.
@@ -21,6 +22,20 @@ A full-page screenshot of every screen is attached to the HTML report.
 **Core journeys** (phone sizes) — `journeys.spec.ts`: say a round → review → Tee off (and the
 round, players and team ids the app writes), the offline fallback, Pro games on a free account,
 manual setup, the centre tab, entering a score, and the settle-up total for a team match.
+Also: toasts sit below the island, onboarding's Next stays above the keyboard (simulated by
+shrinking `visualViewport`) and onboarding and the scorecard tour show once.
+
+**Button sweep** (opt-in, not in CI) — `sweep.spec.ts`: on 18 screens, taps every visible control
+one at a time from a fresh load and reports what it did (navigated, changed the screen, sent a
+write, or nothing), plus the size, overflow and island checks on whatever it opened (sheets,
+dialogs). Fails only on a crash or console error. Use it before a release:
+
+```bash
+QA_SWEEP=1 QA_CHROMIUM=/opt/pw-browsers/chromium bunx playwright test -c playwright.qa.config.ts tests/qa/sweep.spec.ts --project=iphone-se
+```
+
+"NOTHING HAPPENED" on the current tab or an already-selected option is expected. An element
+reported under the island at `top` < 30 after the sweep scrolled it into view is a scroll artifact.
 
 ## Known debt (the baseline)
 

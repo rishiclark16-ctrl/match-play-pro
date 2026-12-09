@@ -16,6 +16,7 @@ import { useSentryContext } from '@/hooks/useSentryContext';
 import { useProfile } from '@/hooks/useProfile';
 import NotFound from "./pages/NotFound";
 import { SplashScreen } from "@/components/ui/splash-screen";
+import { markOnboardedOnDevice, needsOnboarding, syncSeenFromProfile } from "@/lib/tutorialsSeen";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { Toaster } from '@/components/ui/sonner';
 
@@ -54,14 +55,19 @@ function OnboardingRedirect() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Copy the profile's "seen" record onto this phone once it loads.
+  useEffect(() => {
+    if (profile) syncSeenFromProfile(profile);
+  }, [profile]);
+
   useEffect(() => {
     if (loading || !profile) return;
     if ((location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding) {
-      sessionStorage.setItem('onboarded', '1');
+      markOnboardedOnDevice(profile.id);
       return;
     }
-    if (sessionStorage.getItem('onboarded')) return;
-    if (profile.has_onboarded === false && location.pathname !== '/onboarding') {
+    // Once ever: never again after this phone has seen them finish it.
+    if (needsOnboarding(profile) && location.pathname !== '/onboarding') {
       navigate('/onboarding', { replace: true });
     }
   }, [profile, loading, location.pathname, location.state, navigate]);
