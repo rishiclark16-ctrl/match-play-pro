@@ -1,0 +1,194 @@
+import SwiftUI
+
+struct EntryTarget: Identifiable, Equatable {
+    let playerId: String
+    let hole: Int
+    var id: String { "\(playerId)#\(hole)" }
+}
+
+/// One hole at a time: tap a player to score them, arrows to move between holes,
+/// the $ button for the money.
+struct RoundView: View {
+    let roundId: String
+    @Environment(WatchStore.self) private var store
+    @State private var hole: Int?
+    @State private var entry: EntryTarget?
+    @State private var showMoney = false
+    @State private var demoShown = false
+
+    var body: some View {
+        Group {
+            if let card = store.scorecard, card.round.id == roundId {
+                let current = hole ?? card.resumeHole
+                HoleView(
+                    card: card,
+                    hole: current,
+                    canScore: card.round.canScore,
+                    onTap: { player in
+                        entry = EntryTarget(playerId: player.id, hole: current)
+                    },
+                    onNext: { move(card, from: current, by: 1) }
+                )
+                .navigationTitle("Hole \(current)")
+                .toolbar { toolbar(card, current) }
+                .onAppear { showDemoScreen(card, current) }
+            } else {
+                switch store.roundPhase {
+                case .failed(let message):
+                    VStack(spacing: 8) {
+                        Text(message).font(.footnote).multilineTextAlignment(.center)
+                        Button("Try again") { Task { await store.open(roundId: roundId) } }
+                    }
+                default:
+                    ProgressView()
+                }
+            }
+        }
+        .sheet(item: $entry) { target in
+            ScoreEntryView(hole: target.hole, firstPlayerId: target.playerId)
+        }
+        .sheet(isPresented: $showMoney) { MoneyView() }
+        .task(id: roundId) { await store.follow(roundId: roundId) }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(_ card: Scorecard, _ current: Int) -> some ToolbarContent {
+        if card.round.money.hasMoney {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showMoney = true } label: { Image(systemName: "dollarsign") }
+                    .accessibilityLabel("Money")
+            }
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button { move(card, from: current, by: -1) } label: { Image(systemName: "chevron.left") }
+                .disabled(current == card.holeNumbers.first)
+                .accessibilityLabel("Previous hole")
+            Spacer()
+            Button { move(card, from: current, by: 1) } label: { Image(systemName: "chevron.right") }
+                .disabled(current == card.holeNumbers.last)
+                .accessibilityLabel("Next hole")
+        }
+    }
+
+    private func move(_ card: Scorecard, from current: Int, by step: Int) {
+        let numbers = card.holeNumbers
+        guard let i = numbers.firstIndex(of: current) else { return }
+        let next = i + step
+        guard numbers.indices.contains(next) else { return }
+        hole = numbers[next]
+    }
+
+    private func showDemoScreen(_ card: Scorecard, _ current: Int) {
+        guard !demoShown, let screen = store.demoScreen else { return }
+        demoShown = true
+        switch screen {
+        case .money: showMoney = true
+        case .entry:
+            if let p = card.scoringPlayers.dropFirst().first { entry = EntryTarget(playerId: p.id, hole: current) }
+        case .hole, .rounds: break
+        }
+    }
+}
+
+struct HoleView: View {
+    let card: Scorecard
+    let hole: Int
+    let canScore: Bool
+    let onTap: (WatchPlayer) -> Void
+    let onNext: () -> Void
+    @Environment(WatchStore.self) private var store
+
+    var body: some View {
+        let info = card.hole(hole)
+        List {
+            Section {
+                ForEach(card.scoringPlayers) { player in
+                    Button { onTap(player) } label: {
+                        PlayerScoreRow(card: card, player: player, hole: hole, par: info?.par ?? 4)
+                    }
+                    .disabled(!canScore)
+                }
+            } header: {
+                Text(holeLine(info))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.lime)
+                    .textCase(nil)
+            } footer: {
+                footer
+            }
+
+            if canScore, card.isComplete(hole: hole), hole != card.holeNumbers.last {
+                Button(action: onNext) {
+                    Label("Next hole", systemImage: "arrow.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .tint(Palette.lime)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if let notice = store.notice {
+            Text(notice)
+                .foregroundStyle(Palette.loss)
+                .onTapGesture { store.dismissNotice() }
+        } else if store.isOffline && store.pendingCount > 0 {
+            Text("No signal · \(store.pendingCount) saved on your watch")
+        } else if card.round.isFinished {
+            Text("Round finished")
+        } else if !canScore {
+            Text("Only the scorekeepers enter scores.")
+        }
+    }
+
+    private func holeLine(_ info: WatchHole?) -> String {
+        guard let info else { return "Hole \(hole)" }
+        var parts = ["Par \(info.par)"]
+        if let y = GolfText.yardage(info.yardage) { parts.append(y) }
+        if let si = info.handicap { parts.append("SI \(si)") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+struct PlayerScoreRow: View {
+    let card: Scorecard
+    let player: WatchPlayer
+    let hole: Int
+    let par: Int
+
+    var body: some View {
+        let strokes = card.strokes(playerId: player.id, hole: hole)
+        let received = player.strokesReceived(onHole: hole)
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 3) {
+                    Text(player.shortName)
+                        .font(.headline)
+                        .lineLimit(1)
+                    if received > 0 {
+                        // One dot per handicap stroke on this hole, like a paper card.
+                        Text(String(repeating: "•", count: min(received, 3)))
+                            .foregroundStyle(Palette.lime)
+                            .accessibilityLabel("\(received) handicap \(received == 1 ? "stroke" : "strokes")")
+                    }
+                }
+                Text(GolfText.toPar(card.toPar(playerId: player.id)))
+                    .font(.caption2)
+                    .foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 4)
+            if let strokes {
+                Text("\(strokes)")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.score(strokes, par: par))
+            } else {
+                Text("–")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

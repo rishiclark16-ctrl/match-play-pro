@@ -1,0 +1,120 @@
+name: Apple Watch
+
+# The MATCH watch app (ios/App/MatchWatch). Linux: the platform-independent core's
+# unit tests and the Xcode project check. macOS: a real watchOS build (simulator and
+# device, unsigned) and demo-mode simulator screenshots, uploaded as an artifact.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/App/MatchWatch/**'
+      - 'ios/App/App/WatchBridgePlugin.swift'
+      - 'ios/App/App.xcodeproj/**'
+      - 'scripts/ios/**'
+      - '.github/workflows/watch.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/App/MatchWatch/**'
+      - 'ios/App/App/WatchBridgePlugin.swift'
+      - 'ios/App/App.xcodeproj/**'
+      - 'scripts/ios/**'
+      - '.github/workflows/watch.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Watch core tests + project check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Unit tests (MatchWatchCore)
+        working-directory: ios/App/MatchWatch
+        run: swift test
+
+      - name: Xcode project matches the watch sources and App version
+        run: |
+          gem install xcodeproj --no-document --user-install
+          export PATH="$(ruby -e 'print Gem.user_dir')/bin:$PATH"
+          ruby scripts/ios/add-watch-target.rb --check
+
+  build:
+    name: watchOS build + simulator screenshots
+    runs-on: macos-15
+    timeout-minutes: 30
+    needs: core
+    env:
+      PROJECT: ios/App/App.xcodeproj
+      SCHEME: MatchWatch
+      BUNDLE_ID: dev.matchgolf.app.watchkitapp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i watch || echo "::warning::no watchOS simulator runtime on this image"
+
+      - name: Build for a watch (device, unsigned)
+        run: |
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=watchOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Pick a watch simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          watches = [d for rt, ds in devices.items() if "watchOS" in rt for d in ds if d["name"].startswith("Apple Watch")]
+          # Prefer a big screen (Ultra / 46mm) for screenshots.
+          watches.sort(key=lambda d: ("Ultra" not in d["name"], "46mm" not in d["name"], d["name"]))
+          print(watches[0]["udid"] if watches else "")')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          if [ -z "$UDID" ]; then echo "::warning::no Apple Watch simulator available"; else xcrun simctl list devices | grep "$UDID"; fi
+
+      - name: Build for the simulator
+        if: steps.sim.outputs.udid != ''
+        run: |
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Demo-mode screenshots
+        if: steps.sim.outputs.udid != ''
+        continue-on-error: true
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(find build/sim/Build/Products -name 'MatchWatch.app' -maxdepth 2 | head -1)
+          mkdir -p watch-screenshots
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          for screen in rounds hole entry money; do
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BUNDLE_ID" -demo "$screen"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "watch-screenshots/$screen.png"
+          done
+          ls -la watch-screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-screenshots-${{ github.run_number }}
+          path: watch-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,63 @@
+# MATCH for Apple Watch
+
+Score a round from the wrist and see the money, without taking the phone out of the bag.
+
+Status: **first version built, not yet on a watch.** It compiles and its core logic is unit-tested on Linux; the SwiftUI part is built and screenshotted by the `Apple Watch` GitHub workflow on macOS. Nothing has run on a real watch yet.
+
+## What it does (v1)
+
+- **Live rounds**: the rounds you play in or created in the last 3 days that are still live. With one, it opens straight onto it.
+- **Hole screen**: par, yardage, stroke index; each player's score for the hole, handicap-stroke dots (•) and their total to par. Opens on the first hole still missing a score, like the phone scorecard.
+- **Score entry**: tap a player, turn the Digital Crown (or − / +), Save. It starts on the player's net par (par + their strokes on the hole), names the score (Birdie, Bogey…), then moves on to the next player without a score and closes when the hole is done. Success haptic on every save.
+- **Money** ($ button): net per player, per game, and who pays whom: the same numbers as every phone screen.
+- **No signal**: scores are saved on the watch at once and sent when the connection returns, even if the app was closed in between.
+- **Who can score**: the round's creator and named scorekeepers, the same rule the database enforces. Everyone else sees the scores read-only.
+
+Not in v1: Wolf partner picks, side bets (greenies, snake), starting or finishing a round, complications, the round's chat.
+
+## How it fits together
+
+```
+iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+)
+  useWatchPairing ─ status / sendPairing ─▶ WatchBridgePlugin ═WatchConnectivity═▶ PhoneLink
+        │                                                                          │
+        └─ POST watch-api/pair ──▶ one-time token ─────────────────────────────▶  WatchAPI.pair
+                                                                                   │  POST /auth/v1/verify
+                                                                                   ▼  (the watch's OWN session)
+                                    Supabase ◀── GET watch-api/rounds, watch-api/round?id=
+                                             ◀── POST rest/v1/scores (upsert, RLS: scorekeepers)
+```
+
+- **One money calculation.** The watch has no money code. `watch-api` runs the app's `computeRoundMoney` from a generated bundle (`supabase/functions/watch-api/engine.bundle.js`, built from `src/lib/watch/watchRound.ts` by `bun scripts/watch/build-engine.ts`). CI fails if the bundle is stale, so any change to `src/lib/games` must be followed by a rebuild and a redeploy of `watch-api`.
+- **Its own session.** The phone never sends its own tokens. Supabase rotates refresh tokens and revokes the whole family when one is reused, so sharing one would sign the phone out. Instead `watch-api/pair` mints a single-use magic-link token (`auth.admin.generateLink`; no email is sent) and the watch exchanges it for its own session, stored in the watch Keychain. Signing out on the phone signs the watch out (queued `userInfo`, delivered in order).
+- **Polling, not realtime.** watchOS doesn't allow the websocket Realtime needs outside audio apps, so the open round refreshes every 15 s and after each save.
+- **Score writes** are the phone's exact upsert (`scores` on `player_id,hole_number`), under the same RLS.
+
+## Code
+
+| Path | What |
+| --- | --- |
+| `ios/App/MatchWatch/Core/` | Platform-independent Swift (models, API client, offline queue, scorecard rules, demo data). A Swift package (`Package.swift`) so it builds and tests anywhere: `cd ios/App/MatchWatch && swift test` |
+| `ios/App/MatchWatch/App/` | SwiftUI app, WatchConnectivity (`PhoneLink`), Keychain session store |
+| `ios/App/MatchWatch/Tests/` | 23 XCTest cases: payload decoding, scorecard rules, auth refresh/retry, score upsert shape, offline queue |
+| `ios/App/App/WatchBridgePlugin.swift` | iPhone side of WatchConnectivity (Capacitor plugin `WatchBridge`) |
+| `src/lib/watchBridge.ts`, `src/hooks/useWatchPairing.ts` | When the phone pairs (start, resume, the watch asks, watch changes) and signs the watch out |
+| `src/lib/watch/watchRound.ts` | The watch's round payload, built with the app's own transforms, money and resume-hole logic |
+| `supabase/functions/watch-api/` | `pair`, `rounds`, `round` |
+| `scripts/ios/add-watch-target.rb` | Adds/updates the `MatchWatch` target, its scheme and the embed in `App.xcodeproj`. Idempotent; `--check` in CI |
+
+**Adding a Swift file:** put it in `App/` or `Core/` and run `gem install xcodeproj && ruby scripts/ios/add-watch-target.rb`. CI fails until you do.
+
+**Bumping the version:** the watch app's version and build must equal the iPhone app's. After changing `MARKETING_VERSION`, run the script again (CI checks). `increment_build_number` in fastlane already updates every target's build number.
+
+## Running it
+
+- **Demo mode** (no account, no network): launch with `-demo rounds|hole|entry|money`. The CI workflow uses it for screenshots (artifact `watch-screenshots-N`).
+- **On a Mac:** open `ios/App/App.xcworkspace`, pick the `MatchWatch` scheme and a watch simulator. To pair for real, run the `App` scheme on an iPhone with a paired watch and sign in.
+
+## Before the first release with the watch app
+
+1. **Deploy `watch-api`** (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on). Then check pairing end to end on a real phone + watch: the `generateLink` → `/auth/v1/verify` exchange has only been tested against a fake server.
+2. **Bundle ID:** `dev.matchgolf.app.watchkitapp` is new. CI uses cloud-managed signing with `-allowProvisioningUpdates`, which should register it on the first archive. The manual `.p12` fallback in `ci_beta` only re-signs the `App` target and would need a watch profile.
+3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app. The CI demo screenshots are a starting point.
+4. App Review sees a watch app that says "Open MATCH on your iPhone to connect": that is expected for a companion app, but mention it in the review notes.

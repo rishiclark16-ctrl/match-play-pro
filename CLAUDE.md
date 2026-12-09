@@ -69,7 +69,9 @@ ios/
 │   ├── App/
 │   │   ├── Info.plist
 │   │   ├── RevenueCatManager.swift
-│   │   └── RevenueCatPlugin.swift
+│   │   ├── RevenueCatPlugin.swift
+│   │   └── WatchBridgePlugin.swift   # iPhone side of WatchConnectivity
+│   ├── MatchWatch/         # Apple Watch app (SwiftUI): App/, Core/ (Swift package, swift test), Tests/
 │   └── Podfile
 └── fastlane/
 
@@ -262,13 +264,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (Apple Watch; in the repo, **not deployed yet**, P3.25)
 - **Migrations:** 48 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1688 pass, 0 fail** (1685 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1685 tests)
+**1712 pass, 0 fail** (1709 unit + 3 page tests), plus 23 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1709 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -787,6 +789,20 @@ Phase P3.24 (free App Store marketing; numbered P3.22 on `main`) — 2026-12-09:
 - **In-App Event artwork ready** in `appstore/event/`: `event-card-1920x1080.png` (text top-left, bottom third clear for Apple's overlay) and `event-details-1080x1920.png`, built from `card.html`/`details.html` (Sora, Fairway Day forest/lime, phones cropped from the 3.1 App Store screenshots) with Playwright. Text in `event.json` (badge MAJOR_UPDATE, "Make up your own game", custom games + Wolf). Not created in App Store Connect yet: it needs 3.3 live (the event describes 3.3) and the review slot free.
 - Not done yet: a Product Page Optimization test.
 
+Phase P3.25 (Apple Watch app, first version) — 2026-12-09, on `claude/apple-watch-app` (not on `main`):
+- **Why / decision:** the user asked to start the Apple Watch version. Notion 09.4/09.6 said a watch app should wait for the native-rewrite decision; the user chose instead a **native SwiftUI watch app on top of the Capacitor iPhone app, no rewrite**, v1 = **scores + live money**. The rewrite argument assumed the watch needed a Swift copy of the money engine; it doesn't, because the engine is pure TS and runs on the server. Guide: **`docs/apple-watch.md`**.
+- **Watch app `ios/App/MatchWatch/`** (watchOS 10, bundle `dev.matchgolf.app.watchkitapp`, target `MatchWatch`, embedded in App via "Embed Watch Content"): live rounds list (auto-opens a single one), hole screen (par/yards/SI, scores, stroke dots, to-par), Digital Crown score entry (starts at net par, names the score, moves to the next unscored player, success haptic), money sheet, connect screen, demo mode (`-demo rounds|hole|entry|money`).
+  - `Core/` is plain Foundation Swift and a Swift package: **23 XCTest cases pass on Linux** (Swift 6.1.2 toolchain in the scratchpad; CI uses the runner's). `App/` (SwiftUI, WatchConnectivity, Keychain) can't compile on Linux: it was only syntax-checked (`swiftc -parse`); the `Apple Watch` workflow builds it on macOS.
+  - Offline: scores go into a file-backed queue first (one per player+hole), uploaded after; refusals (403 etc.) are dropped, signed-out keeps them, pairing a different account clears them.
+  - Polls the round every 15 s (watchOS forbids Realtime's websocket outside audio apps).
+- **Auth:** the watch has its **own** Supabase session. `watch-api/pair` (phone's JWT) mints a single-use magic-link token with `auth.admin.generateLink` (no email sent); the phone sends it over WatchConnectivity `transferUserInfo`; the watch exchanges it at `/auth/v1/verify` (`type: email`, falls back to `magiclink`). Sharing the phone's refresh token would trip Supabase's reuse detection and sign the phone out. Phone sign-out (user → null in `useWatchPairing`) queues a sign-out to the watch; a pending pair is cancelled first. **The verify exchange is only tested against a fake server.**
+- **Edge function `supabase/functions/watch-api/`** (`verify_jwt` on, reads use the caller's JWT so RLS applies): `POST pair`, `GET rounds` (live, last 3 days, max 10), `GET round?id=`. Payload v1 built by **`src/lib/watch/watchRound.ts`** (app transforms + Wolf results + `computeRoundMoney` + `formatMoney` + `resumeHole`; 15 tests incl. agreement with `computeRoundMoney` on a net skins+Nassau foursome) and shipped as the generated **`engine.bundle.js`** (`bun scripts/watch/build-engine.ts`; logger swapped for a console stub). **Any change to `src/lib/games` or anything the bundle imports needs a rebuild (CI `--check` fails otherwise) and a `watch-api` redeploy.** Not deployed yet.
+- **Phone:** `ios/App/App/WatchBridgePlugin.swift` (Capacitor `WatchBridge`: `status`, `sendPairing`, `signOut`; events `needsPairing`, `statusChanged`), registered in `MatchBridgeViewController`. `src/lib/watchBridge.ts` (pair only if a watch with MATCH is paired and not signed in as this user; one token a minute unless the watch asks; 9 tests incl. one that the watch's hardcoded Supabase URL/key equal `.env.production`) and `src/hooks/useWatchPairing.ts` (mounted in `AppContent`). Needs a native rebuild (new Swift file), not just a web update.
+- **Xcode project:** edited only by **`scripts/ios/add-watch-target.rb`** (xcodeproj gem; idempotent; `--check` in CI). It adds the target, files, scheme `MatchWatch`, embed + dependency, `WatchBridgePlugin.swift`, and copies `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` from App (Apple requires them equal). **After a version bump or a new watch Swift file, re-run it.**
+- **CI:** `ci.yml` checks the bundle is fresh; new `.github/workflows/watch.yml`: Linux `swift test` + project check, then macOS-15 unsigned watchOS device + simulator builds and demo screenshots (artifact). Path-filtered (macOS minutes cost 10×). **Not run yet** (pushes from Claude branches don't start Actions; a PR does).
+- **Before release:** deploy `watch-api` and test pairing on a real phone + watch; the first cloud-signed archive must register the new bundle id (the manual `.p12` fallback only re-signs App); App Store Connect will require Apple Watch screenshots for the version; App Review notes should mention the watch connects through the phone.
+- Checks: **1709 unit + 3 page**, 23 Swift, typecheck 133, lint 0 errors (10 warnings), `build:dev` OK.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
@@ -801,3 +817,4 @@ Phase P3.24 (free App Store marketing; numbered P3.22 on `main`) — 2026-12-09:
 | Offline indicator UX | ✅ Done | `OfflineBanner` in `App.tsx`; shows pending count, syncing state |
 | Stats — all-time records | ✅ Done | Best round, best payout, most skins cards in Stats page |
 | Stats — scoring trend | ✅ Done | ▲/▼ trend badge on avg score (requires 10+ rounds) |
+| Apple Watch app (scores + live money) | 🚧 Built, not shipped | `ios/App/MatchWatch`, `watch-api`; see P3.25 and `docs/apple-watch.md` |

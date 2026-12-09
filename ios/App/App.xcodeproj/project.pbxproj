@@ -7,7 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0B9829FCEDA84586EB1F500A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B49F2A2628A76B435A7B47E6 /* Foundation.framework */; };
+		27FDC22CD7E866887BC9B7CD /* MatchWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F6671DAE607B1531840330 /* MatchWatchApp.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		4432989CDE873B004E4B70B8 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45A9BC1ADFD845116404464 /* ConnectView.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30A1FED79650016851F /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3091FED79650016851F /* SceneDelegate.swift */; };
@@ -15,16 +18,62 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		7C4FEAA8DEE4176FFC0636C0 /* ScoreEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3909920CB1AEFA72DA10CC59 /* ScoreEntryView.swift */; };
+		7D7C136A4F395137244CB4D5 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FA82756F16A7BC4F995C24 /* DemoData.swift */; };
+		8FE313CA171CA2C55DAB0E77 /* MoneyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2919F3BC07DC8D32F49E03 /* MoneyView.swift */; };
+		9F054CACEA4A0628758761A1 /* KeychainSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8EB14FD1B5373B1D79FEB2 /* KeychainSessionStore.swift */; };
+		A5CCE7B8516785E9A7CFFD80 /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 018997C76411BBDC3CABE4A3 /* WatchStore.swift */; };
+		A5F742BF819C217033A789E9 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02F450C6E11A378C56ADA6D /* PhoneLink.swift */; };
+		B3D5A70706C55B217CB0C715 /* WatchBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6389AB7733942B5F0EC768B /* WatchBridgePlugin.swift */; };
+		C2A425567E24F322CBB64387 /* MatchWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 815169C065632605867FFF57 /* MatchWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CB3E8DD1583E8732D9944EAC /* Scorecard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1ADE0E041EFD5A4692881C0 /* Scorecard.swift */; };
+		CD1F28E2186AAE9178693E57 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD7D69893D2BB6024F7989E9 /* Models.swift */; };
+		CD25A6756FB71596900564C4 /* RoundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D22E95CF8E9ABD4FA4E04D /* RoundView.swift */; };
 		CD8EE7E92F2BD9C8006E8011 /* RevenueCatManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8EE7E72F2BD9C8006E8011 /* RevenueCatManager.swift */; };
 		CD8EE7EA2F2BD9C8006E8011 /* RevenueCatPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8EE7E82F2BD9C8006E8011 /* RevenueCatPlugin.swift */; };
 		CD8EE7EB2F2BD9C8006E8011 /* RevenueCatPlugin.m in Sources */ = {isa = PBXBuildFile; fileRef = CD8EE7EC2F2BD9C8006E8011 /* RevenueCatPlugin.m */; };
 		CD8EE7EF2F2BD9C8006E8011 /* MatchBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8EE7EE2F2BD9C8006E8011 /* MatchBridgeViewController.swift */; };
+		D048C10D0E94384D5E6A96E2 /* RoundsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC55673F9A8B7FED768DF26 /* RoundsView.swift */; };
+		E9BC1E735D9525EACF9ED52F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33C0CEFA6B400831928C0DC4 /* Assets.xcassets */; };
+		F4E2BFB32844E37BB6BE935E /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609DACED171DEB8784186F92 /* API.swift */; };
 		FC0C362B9A06C8EC476B4704 /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C50720F0A12BAAECEB051AD /* Pods_App.framework */; };
+		FE6047AF339286D5DB817AB8 /* ScoreSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491278B3248D5117A259DD80 /* ScoreSync.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		1388E36535813337BA55C5C9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6DF8AF1AD1E37DAAF7352E4A;
+			remoteInfo = MatchWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7D2621E5B22D81DF296BE8EF /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C2A425567E24F322CBB64387 /* MatchWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		018997C76411BBDC3CABE4A3 /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
+		11F6671DAE607B1531840330 /* MatchWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatchWatchApp.swift; sourceTree = "<group>"; };
+		18FA82756F16A7BC4F995C24 /* DemoData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
+		1C2919F3BC07DC8D32F49E03 /* MoneyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MoneyView.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		33C0CEFA6B400831928C0DC4 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3909920CB1AEFA72DA10CC59 /* ScoreEntryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreEntryView.swift; sourceTree = "<group>"; };
+		46D22E95CF8E9ABD4FA4E04D /* RoundView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoundView.swift; sourceTree = "<group>"; };
+		491278B3248D5117A259DD80 /* ScoreSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreSync.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -34,17 +83,35 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		609DACED171DEB8784186F92 /* API.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
 		727053151C6AF7ABC24CDEAD /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		7C50720F0A12BAAECEB051AD /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		815169C065632605867FFF57 /* MatchWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MatchWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E264253D51C0C832518FBF0 /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
+		B49F2A2628A76B435A7B47E6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		B6389AB7733942B5F0EC768B /* WatchBridgePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchBridgePlugin.swift; sourceTree = "<group>"; };
+		CCC55673F9A8B7FED768DF26 /* RoundsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoundsView.swift; sourceTree = "<group>"; };
+		CD7D69893D2BB6024F7989E9 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CD8EE7E72F2BD9C8006E8011 /* RevenueCatManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevenueCatManager.swift; sourceTree = "<group>"; };
 		CD8EE7E82F2BD9C8006E8011 /* RevenueCatPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevenueCatPlugin.swift; sourceTree = "<group>"; };
 		CD8EE7EC2F2BD9C8006E8011 /* RevenueCatPlugin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RevenueCatPlugin.m; sourceTree = "<group>"; };
-		CD8EE7EE2F2BD9C8006E8011 /* MatchBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchBridgeViewController.swift; sourceTree = "<group>"; };
 		CD8EE7ED2F2BD9C8006E8011 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		CD8EE7EE2F2BD9C8006E8011 /* MatchBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchBridgeViewController.swift; sourceTree = "<group>"; };
+		D02F450C6E11A378C56ADA6D /* PhoneLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
+		DE8EB14FD1B5373B1D79FEB2 /* KeychainSessionStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeychainSessionStore.swift; sourceTree = "<group>"; };
+		F1ADE0E041EFD5A4692881C0 /* Scorecard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Scorecard.swift; sourceTree = "<group>"; };
+		F45A9BC1ADFD845116404464 /* ConnectView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0580ED23BF8F2986786B6189 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B9829FCEDA84586EB1F500A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -56,6 +123,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		20422B5DA29AED7BF6C4FBF3 /* MatchWatch */ = {
+			isa = PBXGroup;
+			children = (
+				AF38C5B0EC01C656B862D5C9 /* App */,
+				6BD16B9DBF936666F6789E92 /* Core */,
+				33C0CEFA6B400831928C0DC4 /* Assets.xcassets */,
+			);
+			name = MatchWatch;
+			path = MatchWatch;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
@@ -63,6 +141,7 @@
 				504EC3051FED79650016851F /* Products */,
 				D1A12A97A9C393D8828FC817 /* Pods */,
 				EF0E846D22B3C7273A36D3B9 /* Frameworks */,
+				20422B5DA29AED7BF6C4FBF3 /* MatchWatch */,
 			);
 			sourceTree = "<group>";
 		};
@@ -70,6 +149,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				815169C065632605867FFF57 /* MatchWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,7 +171,38 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				B6389AB7733942B5F0EC768B /* WatchBridgePlugin.swift */,
 			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6BD16B9DBF936666F6789E92 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				609DACED171DEB8784186F92 /* API.swift */,
+				18FA82756F16A7BC4F995C24 /* DemoData.swift */,
+				CD7D69893D2BB6024F7989E9 /* Models.swift */,
+				491278B3248D5117A259DD80 /* ScoreSync.swift */,
+				F1ADE0E041EFD5A4692881C0 /* Scorecard.swift */,
+			);
+			name = Core;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		AF38C5B0EC01C656B862D5C9 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F45A9BC1ADFD845116404464 /* ConnectView.swift */,
+				DE8EB14FD1B5373B1D79FEB2 /* KeychainSessionStore.swift */,
+				11F6671DAE607B1531840330 /* MatchWatchApp.swift */,
+				1C2919F3BC07DC8D32F49E03 /* MoneyView.swift */,
+				D02F450C6E11A378C56ADA6D /* PhoneLink.swift */,
+				46D22E95CF8E9ABD4FA4E04D /* RoundView.swift */,
+				CCC55673F9A8B7FED768DF26 /* RoundsView.swift */,
+				3909920CB1AEFA72DA10CC59 /* ScoreEntryView.swift */,
+				018997C76411BBDC3CABE4A3 /* WatchStore.swift */,
+			);
+			name = App;
 			path = App;
 			sourceTree = "<group>";
 		};
@@ -108,8 +219,17 @@
 			isa = PBXGroup;
 			children = (
 				7C50720F0A12BAAECEB051AD /* Pods_App.framework */,
+				F62B7A6288BD29A335370417 /* watchOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		F62B7A6288BD29A335370417 /* watchOS */ = {
+			isa = PBXGroup;
+			children = (
+				B49F2A2628A76B435A7B47E6 /* Foundation.framework */,
+			);
+			name = watchOS;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -124,14 +244,33 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				35A772B23DE92E615D61FC1E /* [CP] Embed Pods Frameworks */,
+				7D2621E5B22D81DF296BE8EF /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9B25AB315528CD99EE172BF8 /* PBXTargetDependency */,
+			);
+			name = App;
+			productName = App;
+			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6DF8AF1AD1E37DAAF7352E4A /* MatchWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7C7AC3DB20C914925660E72 /* Build configuration list for PBXNativeTarget "MatchWatch" */;
+			buildPhases = (
+				77A2C8FD1E7BFEEE44E81BA9 /* Sources */,
+				0580ED23BF8F2986786B6189 /* Frameworks */,
+				70B4D1C14EAAA2C8E103BE5C /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = App;
-			productName = App;
-			productReference = 504EC3041FED79650016851F /* App.app */;
+			name = MatchWatch;
+			productName = MatchWatch;
+			productReference = 815169C065632605867FFF57 /* MatchWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -147,6 +286,11 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					6DF8AF1AD1E37DAAF7352E4A = {
+						CreatedOnToolsVersion = 16.0;
+						DevelopmentTeam = YPMSN56J9D;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -165,6 +309,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				6DF8AF1AD1E37DAAF7352E4A /* MatchWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -180,6 +325,14 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		70B4D1C14EAAA2C8E103BE5C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E9BC1E735D9525EACF9ED52F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -236,10 +389,41 @@
 				CD8EE7EA2F2BD9C8006E8011 /* RevenueCatPlugin.swift in Sources */,
 				CD8EE7EB2F2BD9C8006E8011 /* RevenueCatPlugin.m in Sources */,
 				CD8EE7EF2F2BD9C8006E8011 /* MatchBridgeViewController.swift in Sources */,
+				B3D5A70706C55B217CB0C715 /* WatchBridgePlugin.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		77A2C8FD1E7BFEEE44E81BA9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4432989CDE873B004E4B70B8 /* ConnectView.swift in Sources */,
+				9F054CACEA4A0628758761A1 /* KeychainSessionStore.swift in Sources */,
+				27FDC22CD7E866887BC9B7CD /* MatchWatchApp.swift in Sources */,
+				8FE313CA171CA2C55DAB0E77 /* MoneyView.swift in Sources */,
+				A5F742BF819C217033A789E9 /* PhoneLink.swift in Sources */,
+				CD25A6756FB71596900564C4 /* RoundView.swift in Sources */,
+				D048C10D0E94384D5E6A96E2 /* RoundsView.swift in Sources */,
+				7C4FEAA8DEE4176FFC0636C0 /* ScoreEntryView.swift in Sources */,
+				A5CCE7B8516785E9A7CFFD80 /* WatchStore.swift in Sources */,
+				F4E2BFB32844E37BB6BE935E /* API.swift in Sources */,
+				7D7C136A4F395137244CB4D5 /* DemoData.swift in Sources */,
+				CD1F28E2186AAE9178693E57 /* Models.swift in Sources */,
+				FE6047AF339286D5DB817AB8 /* ScoreSync.swift in Sources */,
+				CB3E8DD1583E8732D9944EAC /* Scorecard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9B25AB315528CD99EE172BF8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MatchWatch;
+			target = 6DF8AF1AD1E37DAAF7352E4A /* MatchWatch */;
+			targetProxy = 1388E36535813337BA55C5C9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -434,6 +618,67 @@
 			};
 			name = Release;
 		};
+		739CFB0BD254A06AE5865EC5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = YPMSN56J9D;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = MATCH;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.matchgolf.app;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 3.4;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.matchgolf.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		8BF61A54D6E602293B98F5F7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = YPMSN56J9D;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = MATCH;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.matchgolf.app;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 3.4;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.matchgolf.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -451,6 +696,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F7C7AC3DB20C914925660E72 /* Build configuration list for PBXNativeTarget "MatchWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				739CFB0BD254A06AE5865EC5 /* Release */,
+				8BF61A54D6E602293B98F5F7 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
