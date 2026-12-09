@@ -12,7 +12,7 @@
  *     bun evals/round-plan/run.ts                 # through the plan-round-eval edge function (the app's key)
  *
  * Writes evals/round-plan/results/<timestamp>.json and prints failures as bug reports.
- * A full live run is ~85 requests at effort low: roughly $1–2 on Claude Opus 5.5.
+ * A full live run is ~200 requests at effort medium (production): roughly $1.70 on Claude Opus 5.5.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 const local = args.local === 'true';
 // Default: the production model (keep in step with supabase/functions/plan-round/index.ts).
 const MODEL = args.model ?? 'claude-opus-5-5';
-const EFFORT = args.effort ?? 'low';
+const EFFORT = args.effort ?? 'medium';
 const ENDPOINT = process.env.EVAL_ENDPOINT;
 // $ per 1M tokens: input, output. Cache reads are 5% of input, cache writes 125%.
 const PRICES: Record<string, [number, number]> = {

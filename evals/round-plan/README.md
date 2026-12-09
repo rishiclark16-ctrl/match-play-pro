@@ -36,7 +36,7 @@ ANTHROPIC_API_KEY=... bun evals/round-plan/run.ts --grep=low  # some cases
 ANTHROPIC_API_KEY=... bun evals/round-plan/run.ts --repeat=3  # consistency
 bun evals/round-plan/run.ts --local                           # offline parser, free
 bun evals/round-plan/run.ts --model=claude-haiku-5-5 --effort=low   # another model
-bun evals/round-plan/run.ts --set=classify --repeat=2      # held-out classification set (~$0.70 on Opus)
+bun evals/round-plan/run.ts --set=classify --repeat=2      # held-out classification set (~$1.20 on Opus)
 bun evals/round-plan/classify.ts --matrix evals/round-plan/results/<report>.json   # reason precision/recall
 ```
 
@@ -76,23 +76,30 @@ large" outage was found). Reports land in `evals/round-plan/results/` (gitignore
 
 Which model should sort what it can't set up into reasons? Classification happens in the same
 structured-output call that reads the players, games and money, so a model is picked for both.
-Held-out set (`--set=classify`, 2 runs each, effort low unless noted). **Incomplete:** the
-project's Anthropic balance ran out mid-run, so each model finished part of the set (Sonnet 116,
-Haiku 87, Opus 71 and Opus medium 58 of 154 runs) and none reached the conflict/unclear or the
-"ordinary round" cases except Sonnet (conflict only). On the 36 cases all of them finished:
+Held-out set (`--set=classify`, 77 cases × 2 runs: 124 labelled items, 30 ordinary rounds,
+42 not-a-round checks), via `plan-round-eval`:
 
-| | Reasons right | Macro-F1 | Not-a-round | Notes |
-|---|---|---|---|---|
-| Opus 5.5 | 35/36 | 0.98 | 6/6 | Only miss: "three-jacks" (3-putt slang for the snake) as `in_hole` |
-| Sonnet 5.5 | 35/36 | 0.98 | 6/6 | Same miss. Over its 116 runs: 111 right, every conflict right |
-| Haiku 5.5 | 31/36 | 0.71 | 4/6 | Calls an unknown game and the snake `unclear` (blocks tee-off), sets up rounds for disc golf and pickleball |
-| Offline parser | 4/36 | 0.16 | 3/6 | Fallback only: it misses almost everything it isn't told word for word |
+| | Reasons right | Macro-F1 | Ordinary rounds flagged | Blocking recall / precision | Not-a-round | p50 / p90 | Main set (202) |
+|---|---|---|---|---|---|---|---|
+| **Opus 5.5 medium** | **124/124** | **1.00** | 0/30 | 100% / 100% | 42/42 | 2.3 s / 4.6 s | **202/202** |
+| Opus 5.5 low | 122/124 | 0.99 | 0/30 | 100% / 100% | 42/42 | 2.1 s / 4.1 s | 201/202 |
+| Sonnet 5.5 low | 119/124 | 0.96 | 0/30 | 100% / 100% | 42/42 | 1.4 s / 3.6 s | 197/202 |
+| Haiku 5.5 low | 113/124 | 0.92 | 0/30 | 90% / 82% | 38/42 | 1.2 s | 89/92 (P3.10) |
+| Offline parser | 6/62 | 0.15 | 0/15 | 10% / 100% | 18/21 | — | 137/140 it can set up |
 
-Opus at medium effort made the same calls as low (57/58). Main set: Opus 201/202 (above).
+Main-set latencies are from the 202-case runs; Haiku's main-set score is the older 92-case run.
 
-**Decision: keep Opus 5.5 at effort low for one call.** Sonnet classifies as well on what it
-finished, but it made the silent money mistakes in P3.10 (dropped games, dropped "ties carry"),
-and a separate classifier would add a second call's latency and failure point for no measurable
-gain. Haiku's errors land on the reasons that change the screen (blocking for nothing, or no
-"not a round" screen). Revisit Sonnet once a full run (both sets) shows no money misses.
-To finish this check: top up the balance, then `--set=classify --repeat=2` for each model.
+- **Opus low's only miss** (both runs): "whoever three-jacks last pays the pot" (3-putt slang for
+  the snake, a scorecard side bet) read as `in_hole`. Medium gets it.
+- **Sonnet**: the same miss, a shootout called an unknown game, a "bet after the drives" game
+  called a house rule. On the main set it **dropped five games or settings silently** (a low-total
+  team match set up as best ball, the match in "a beer and $5", skins in a net/gross conflict,
+  Sixes in a fivesome, a threesome match), which is wrong money that nothing after the model catches.
+- **Haiku**: calls an unknown game and the snake `unclear` (blocks tee-off for nothing), sets up
+  rounds for disc golf and pickleball, and silently plays "reverse skins" (worst score wins).
+
+Cost per setup is about the same for Opus low and medium (~$0.008: the cached prompt dominates).
+
+**Decision: Opus 5.5 at effort medium, one call.** It was the only configuration with nothing
+wrong on either set, for ~0.2 s at p50 and ~0.5 s at p90. `plan-round/index.ts` and `run.ts`
+default to medium; it reaches golfers when `plan-round` is deployed with 3.3.
