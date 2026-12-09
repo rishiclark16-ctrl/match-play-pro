@@ -83,6 +83,9 @@ export const EDGE_CASES: EvalCase[] = [
     expect: { players: ['Jack', 'Tim'], nothingUnsupported: true, games: [{ oneOf: [
       { type: 'skins', stake: 1, carryover: false },
       { type: 'custom', stake: 1, custom: planFromSpec({ ...PRESETS.skins(false), name: 'Flamingo' }) },
+      // Points by finish, 1-0-0, tied places score nothing: pays the same as the line above.
+      { type: 'custom', stake: 1, custom: planFromSpec({ ...PRESETS.skins(false), name: 'Flamingo',
+        contests: [{ kind: 'rank', metric: 'score', table: [1, 0, 0], ties: 'void' }] }) },
     ] }] },
   },
   {
@@ -193,7 +196,11 @@ export const EDGE_CASES: EvalCase[] = [
   {
     id: 'edge-gross-and-net', catalog: ['gross_and_net'], aiOnly: true,
     text: 'gross skins and net skins, $2 each, the four of us, Jack Jim and Tim',
-    expect: { players: FOUR, why: [{ said: 'gross|net', why: ['limit', 'conflict'] }], extraGames: true },
+    // Two custom skins games (the engine scores each on its own net setting).
+    expect: { players: FOUR, games: [
+      { type: 'custom', stake: 2, custom: planFromSpec({ ...PRESETS.skins(false), name: 'Gross skins', net: false }) },
+      { type: 'custom', stake: 2, custom: planFromSpec({ ...PRESETS.skins(false), name: 'Net skins', net: true }) },
+    ], nothingUnsupported: true },
   },
   {
     id: 'edge-uneven-stakes', catalog: ['nassau'], aiOnly: true,

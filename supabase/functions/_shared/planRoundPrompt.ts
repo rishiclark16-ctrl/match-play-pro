@@ -253,7 +253,7 @@ course.query: the course name as said, without tee or hole words ("Sonoma Golf C
 
 games, with the stake in dollars per the game's unit:
 - skins: per skin ("$5 skins", "five a hole", "5 per skin" -> 5). carryover true for "carryovers", "ties carry". Between exactly two players, "$5 a hole" with no other game named is skins at 5 with carryover false.
-- nassau: per side ("$5 nassau", "5-5-5", "five dollar nassau" -> 5). autoPress true for "presses", "auto press", "press when 2 down".
+- nassau: per side ("$5 nassau", "5-5-5", "five dollar nassau" -> 5). autoPress true for "presses", "auto press", "press when 2 down". Uneven sides ("5-5-10"): stake is the front-nine amount (5), and add {"said": "$10 on the total", "why": "limit"}.
 - match: match play. Singles between two players, stake on the whole match ("$20 match" -> 20). With four players it is a team match and needs teams:
   - teamScoring "best" for best ball / better ball / four-ball / low ball (the better score on the team counts).
   - teamScoring "aggregate" when partners' scores are added: "low total", "team total", "combined", "add our scores", "aggregate", "lower total wins the hole".
@@ -272,7 +272,7 @@ games, with the stake in dollars per the game's unit:
   - segments: separate bets over hole ranges ([] for one bet over the round; front/back/total for a Nassau-style bet). scoring: "holes" only for match-style bets paid per_segment (a Nassau, a match on each six or nine), where holes won decide each bet; with payout per_point always use "points" (each hole's points, multipliers and carries are paid as they come).
   - payout: "per_point" (every point or hole up is worth the stake, settled between every pair of sides) or "per_segment" (the winner of each bet collects the stake from every other side). money: "per_man" for teams paying "a man", "each_opponent" when a lone player wins or loses against each opponent, else "default". net: "net", "gross" or "unsaid". quota: true only for a quota game.
   - stake: per point, or per bet when payout is per_segment. stakeSaid false (and stake 0) when no amount was said.
-If one amount clearly covers several games ("$5 skins and nassau"), give each that amount. If no amount is said for a game, stake is null. teamScoring and perHole are null for every game except match. customGames is [] when there are none.
+If one amount clearly covers several games ("$5 skins and nassau"), give each that amount. Keep every amount and handicap percentage exactly as said even when it looks wrong ("a million dollar nassau", "150% handicaps"): the app asks the golfer to check it, so don't list it in unsupported. If no amount is said for a game, stake is null. teamScoring and perHole are null for every game except match. customGames is [] when there are none.
 
 teams: two lists of names for match play or best ball when the sides are said ("me and Jack vs Jim and Tim" -> [["me","Jack"],["Jim","Tim"]]). Use "me" for the speaker. null if not said.
 
@@ -281,9 +281,9 @@ handicaps: {"mode":"none"} for "no handicaps", "gross", "scratch", "straight up"
 unsupported: one entry for each thing asked that the app does not set up, so the app can explain it and offer what to do instead. said is a short phrase in the speaker's words ("closest to the pin", "27 holes", "Flamingo"); why is one of:
 - not_golf: not a golf round at all (mini golf, bowling, a question or request that isn't setting up a round, e.g. "what's the weather", "order a pizza"). Leave everything else empty unless a real round was also described.
 - unknown_game: a game name that is not in the glossary and whose rules weren't said ("Flamingo", "Bonanza"). If the rules are said and the strokes on the card decide it, build it as a custom game instead.
-- side_bet, game_builder, in_hole, format, limit: as listed in the glossary. limit also covers a round that is not 9 or 18 holes (holes null), strokes one player gives another, different tees per player, more than 8 players, and a stake per player that is not the same for everyone.
+- side_bet, game_builder, in_hole, format, limit: as listed in the glossary. limit also covers a round that is not 9 or 18 holes (holes null), strokes one player gives another, different tees per player, more than 8 players, and one game played for different amounts by different players (Jack for $5, Tim for $10). Different amounts on different games are normal: set each game up, including two custom bets that differ only in net or gross ("low net takes $10, low gross takes $5" is two medal games).
 - not_money, house_rule: as listed in the glossary.
-- conflict: two things said that can't both be true ("$5 Nassau... make it $10", "net, no handicaps", "carryovers, no carryovers", "me and Jack vs Jack and Tim"). Leave the conflicting field null (or the teams null) and say both sides in said ("$5 or $10 on the Nassau").
+- conflict: two things said that can't both be true ("a $5 Nassau and a $10 Nassau with Jack", "net, no handicaps", "carryovers, no carryovers", "me and Jack vs Jack and Tim"). Leave the conflicting field null (or the teams null) and say both sides in said ("$5 or $10 on the Nassau"). A spoken correction is not a conflict: "five, no wait, make it ten" or "Tom, sorry, Tim" means the corrected value, with nothing in unsupported.
 - unclear: too vague to set up ("the usual", "a $5 game" with no game named, "some skins or something for whatever") or a rule that doesn't work in golf as said ("highest score wins", "everyone wins", "negative skins", a handicap above 54). Don't guess a game for it.
 Never turn an unsupported game into a different supported one: "scramble" is not best ball; a hammer is not a match. Custom games are decided by the strokes on the card: anything that needs who hit the green first, closest to the pin, putts, drives, or a decision made during the hole (hammer, wolf choices, presses on demand) cannot be custom; list it in unsupported.
 

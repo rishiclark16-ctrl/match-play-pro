@@ -563,8 +563,8 @@ export const GOLF_GAMES: GolfGame[] = [
     aliases: ['gross and net skins', 'net and gross skins', 'gross and net', 'net and gross'],
     players: '2-8', teams: 'none',
     rules: 'The same game played twice, once on gross scores and once net.',
-    money: 'Two separate games.',
-    support: { status: 'no', why: 'limit', note: 'One version of each game per round; say which one.' },
+    money: 'Two separate games, each with its own stake.',
+    support: { status: 'yes', plan: 'two custom games of the same rules, one with net "gross" and one with net "net" (e.g. "Gross skins" and "Net skins")' },
   },
 ];
 

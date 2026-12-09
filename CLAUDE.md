@@ -262,13 +262,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v4, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v6), plan-round-eval (v9, eval only, token-locked), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
 - **Migrations:** 47 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1610 pass, 0 fail** (1607 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1607 tests)
+**1679 pass, 0 fail** (1676 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1676 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -705,6 +705,32 @@ Phase P3.17 (Report + Block for App Review 1.2) — 2026-11-30/12-02, **merged t
 - Test infra: `src/test/setup.ts` exposes jsdom's `NodeFilter` and input/textarea/button classes (dialog/sheet tests); `useModeration` has a `__setModerationClientForTests` seam (other files replace the Supabase module).
 - QA journey "report a watch-party message and block its author" (`mockBackend({ watchMessages })`). A worktree needs the gitignored `.env.local` copied in or every QA screen renders blank.
 - Checks on the PR: 1515 unit + 3 page, typecheck 153, lint 0 errors, QA 107/107, CI green.
+
+Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, on `claude/matchplay-golf-app-2hb6ib` (3.3, not on `main`):
+- **Why:** the user wants the builder to cope when golfers ask for games that can't be played, don't make sense or aren't golf, with the review screen adapting rather than failing, and a bigger grounding and eval set.
+- **Taxonomy.** `UNSUPPORTED_REASONS` in `roundPlan/types.ts`: `not_golf`, `unknown_game`, `side_bet`, `game_builder`, `in_hole`, `format`, `limit`, `not_money`, `house_rule`, `conflict`, `unclear`. The planner returns `{said, why}` for each thing it didn't set up. Apps that don't send the `reasons` capability (3.2 and older) still get plain phrases, with `house_rule` dropped (`plan-round/validate.ts`). `conflict` and `unclear` block tee-off until acknowledged; the rest are notes.
+- **Review screen** (`components/play/PlayReview.tsx`, `PlaySheets.tsx`, `PlayNotARound.tsx`):
+  - Red items sit at the top, under the sentence, each with one-tap fixes (`DraftFix`: apply an override, or open the edit / course / stake / teams / paywall / Game Builder sheet).
+  - Examples: "Play Nines instead · $1 a point" for Vegas in a threesome, "Leave out", "Keep $1,000,000", "Search" for a missing course.
+  - A "Not set up" card explains each note by reason (side bets go on the scorecard, house games go in the Game Builder, and so on).
+  - Stakes are tap-to-edit: quick amounts, a typed amount, or "No money, just for fun". The team sheet picks partners.
+  - A sentence that isn't a round (bowling, a Masters bet, "the usual" with no history) gets its own screen offering last round's games, examples, "Say it again" and "Set up by hand".
+  - Overrides accumulate (`roundPlan/overrides.ts` `mergeOverrides`). Analytics: `ai_round_fix`, plus `issue_codes` / `not_set_up` / `not_a_round` on `ai_round_drafted`.
+- **Catalogue** (`_shared/golfGames.ts`): 67 games (30 yes, 1 as, 4 builder, 14 side, 18 no) and 12 round terms (`ROUND_TERMS`: beer stakes, mulligans, gimmes, winter rules, max score, other hole counts, strokes given, mixed tees, shotgun, big groups, not golf, "the usual").
+  - New games: keep score, team Nassau, team skins, the three-point game, against par, pot / sweeps, skins pot, two best balls / Cha Cha Cha, shootout, bisque, Calcutta, string game, putts and fairways stats, gross and net.
+  - Gross and net is now `yes`: two custom games, one gross and one net.
+- **Prompt rules added after live runs:**
+  - Keep absurd amounts and percentages as said; the review screen asks the golfer to check them.
+  - "5-5-10": set $5 and name the $10 total as a limit.
+  - Different amounts on different games are normal. Only one game at different amounts per player is a limit.
+  - Two custom bets that differ only in net or gross (low net $10, low gross $5) are two games.
+  - A spoken correction ("five, no wait, ten") is not a conflict. The prompt's own conflict example used to be one.
+- **Evals: 202 cases** (108 base + 94 edge in `evals/round-plan/edgeCases.ts` and `edgeCasesMore.ts`). Edge cases carry `why` (the reason expected) and `draft` (the issue, the fix offered, `then` overrides, ready to tee off afterwards). These are checked offline through `buildDraft` in `evals.test.ts`. Offline parser 137/140 (`LOCAL_BASELINE = 137`); it now reads "$2.50", shared amounts over comma lists and skips filler words ("um", "like").
+- **Live (Opus, effort low, `plan-round-eval` v9): 201/202**, p50 2.1 s, ~$1.80 a full run. It was 179/183 before the prompt fixes. The one miss passes 5/5 on repeat.
+- **`plan-round-eval`** is v9 with a new token (hash in source; the token itself only in the session scratchpad). Its `_shared/golfGames.ts` is a comment-stripped copy with the same entries. Deploy the real file when `plan-round` goes to production.
+- **`plan-round` is NOT redeployed to production.** 3.2 is in App Review. Deploy it with the 3.3 client, which sends the `reasons` capability. Older clients get plain phrases either way, so deploying early is safe but unverified on device.
+- QA: screens `play-review-fixes` and `play-not-a-round`. Journeys: Vegas threesome → Nines, not a round (bowling), and beer + greenies + Zombie Golf + mulligans with the stake sheet.
+- Checks: **1676 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), QA 120 + 1 timing flake on round-complete (passes 6/6 alone).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
