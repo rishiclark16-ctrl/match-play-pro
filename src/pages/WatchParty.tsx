@@ -102,7 +102,7 @@ export default function WatchParty() {
       className="h-dvh flex flex-col bg-white relative"
     >
       {/* Navigation bar */}
-      <div className="flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-2 border-b border-gray-100">
+      <div className="flex items-center justify-between px-4 pt-[calc(var(--safe-top)+8px)] pb-2 border-b border-gray-100">
         <button onClick={handleBack} className="p-1.5 -ml-1.5" aria-label="Go back">
           <ArrowLeft className="w-5 h-5 text-gray-700" />
         </button>
