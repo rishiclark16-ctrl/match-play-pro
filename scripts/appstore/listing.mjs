@@ -93,8 +93,12 @@ async function nominate(asc, appId, doSubmit) {
     hasInAppEvents: false, preOrderEnabled: false,
   };
   if (nom) {
-    nom = (await asc.patch(`/v1/nominations/${nom.id}`, { data: { type: 'nominations', id: nom.id, attributes } })).data;
-    console.log(`Updated draft nomination "${n.name}".`);
+    // Apple requires `submitted` (or `archived`) on every update.
+    await asc.patch(`/v1/nominations/${nom.id}`, {
+      data: { type: 'nominations', id: nom.id, attributes: { ...attributes, submitted: doSubmit } },
+    });
+    console.log(doSubmit ? `Submitted the nomination "${n.name}" to Apple.` : `Updated draft nomination "${n.name}".`);
+    return;
   } else {
     nom = (await asc.post('/v1/nominations', {
       data: {
