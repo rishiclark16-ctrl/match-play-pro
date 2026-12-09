@@ -1,21 +1,54 @@
 {
   "_doc": "Every route in src/App.tsx must be listed: either the native flows that reach it, or 'todo' with why. src/lib/maestroCoverage.test.ts enforces it. Review agents update this when screens change.",
   "routes": {
-    "/": ["03-sign-in-sign-out.yaml", "20-score-entry.yaml"],
-    "/auth": ["01-landing.yaml", "02-sign-in-wrong-password.yaml", "04-backend-down.yaml"],
-    "/onboarding": ["05-onboarding-keyboard.yaml"],
-    "/play": ["10-say-it-and-play.yaml", "11-ai-down-offline.yaml", "12-free-tier-gating.yaml"],
-    "/new-round": ["13-set-up-by-hand.yaml"],
-    "/round/:id": ["10-say-it-and-play.yaml", "20-score-entry.yaml"],
-    "/social": ["30-social-friends.yaml"],
-    "/friends": ["30-social-friends.yaml"],
-    "/stats": ["40-profile-stats.yaml"],
-    "/profile": ["03-sign-in-sign-out.yaml", "40-profile-stats.yaml", "41-paywall.yaml"],
-    "/round/:id/leaderboard": "todo: next wave (browser QA covers layout)",
-    "/round/:id/complete": "todo: next wave, finish a round and settle up",
+    "/": [
+      "03-sign-in-sign-out.yaml",
+      "20-score-entry.yaml"
+    ],
+    "/auth": [
+      "01-landing.yaml",
+      "02-sign-in-wrong-password.yaml",
+      "04-backend-down.yaml"
+    ],
+    "/onboarding": [
+      "05-onboarding-keyboard.yaml"
+    ],
+    "/play": [
+      "10-say-it-and-play.yaml",
+      "11-ai-down-offline.yaml",
+      "12-free-tier-gating.yaml"
+    ],
+    "/new-round": [
+      "13-set-up-by-hand.yaml"
+    ],
+    "/round/:id": [
+      "10-say-it-and-play.yaml",
+      "20-score-entry.yaml",
+      "23-watch-by-code.yaml"
+    ],
+    "/social": [
+      "30-social-friends.yaml"
+    ],
+    "/friends": [
+      "30-social-friends.yaml"
+    ],
+    "/stats": [
+      "40-profile-stats.yaml"
+    ],
+    "/profile": [
+      "03-sign-in-sign-out.yaml",
+      "40-profile-stats.yaml",
+      "41-paywall.yaml"
+    ],
+    "/round/:id/leaderboard": [
+      "21-leaderboard.yaml"
+    ],
+    "/round/:id/complete": [
+      "22-settle-up.yaml"
+    ],
     "/round/:id/dashboard": "todo: next wave",
     "/rounds": "todo: next wave",
-    "/join": "todo: next wave, join by code",
+    "/join": "todo: deep-link join (Home's code entry is covered by 23-watch-by-code.yaml)",
     "/watch/:roundId": "todo: next wave, report and block",
     "/profile/:profileId": "todo: next wave",
     "/groups": "todo: next wave",

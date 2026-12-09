@@ -1,0 +1,21 @@
+appId: dev.matchgolf.app
+name: "Scoring: leaderboard from the scorecard"
+tags: [scoring]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Open live round at.*"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Hole 13"
+    timeout: 20000
+- tapOn: "View leaderboard"
+- extendedWaitUntil:
+    visible: ".*Sam.*"
+    timeout: 15000
+- assertVisible: ".*Tim.*"
+- takeScreenshot: 21-leaderboard

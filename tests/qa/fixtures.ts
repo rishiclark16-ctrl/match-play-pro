@@ -177,6 +177,11 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
   }
   if (u.includes('/functions/v1/')) return ok({});
   if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return ok(opts.watchMessages ?? []);
+  if (u.includes('/rest/v1/rpc/lookup_round_by_join_code')) {
+    const code = String((req.body as { code?: string } | null)?.code ?? '').toUpperCase();
+    const r = tables.rounds.find(x => x.id === R_LIVE);
+    return ok(code === 'FORE42' && r ? [{ id: r.id, course_name: r.course_name, status: r.status }] : []);
+  }
   if (u.includes('/rest/v1/rpc/') && method === 'POST') {
     state.writes.push({ table: `rpc/${u.split('/rpc/')[1].split('?')[0]}`, method, body: req.body });
   }

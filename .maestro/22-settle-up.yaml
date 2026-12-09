@@ -1,0 +1,20 @@
+appId: dev.matchgolf.app
+name: "Money: finished round settles up (Sam +$22, matches the live tracker)"
+tags: [money, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+# The finished round is the last Sonoma card on Home (the live one is the hero).
+- scrollUntilVisible:
+    element:
+      text: "Sonoma GC.*"
+      index: -1
+- tapOn:
+    text: "Sonoma GC.*"
+    index: -1
+- extendedWaitUntil:
+    visible: ".*\\+\\$22.*"
+    timeout: 20000
+- takeScreenshot: 22-settle-up

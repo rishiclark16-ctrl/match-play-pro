@@ -1,0 +1,26 @@
+appId: dev.matchgolf.app
+name: "Social: watch a round by code (wrong code explains, right code opens it)"
+tags: [social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Watch a live round"
+- tapOn: "Round code"
+- inputText: "ZZZZZZ"
+- tapOn: "Join round"
+- extendedWaitUntil:
+    visible: "Round not found.*"
+    timeout: 10000
+- takeScreenshot: 23-wrong-code
+- tapOn: "Round code"
+- eraseText: 10
+- inputText: "FORE42"
+- tapOn: "Join round"
+- extendedWaitUntil:
+    visible: "Hole.*"
+    timeout: 20000
+- takeScreenshot: 23-watching
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('round_spectators') >= 0}
