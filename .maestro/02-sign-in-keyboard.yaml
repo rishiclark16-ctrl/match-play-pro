@@ -1,0 +1,18 @@
+appId: dev.matchgolf.app
+name: Sign-in button stays reachable with the keyboard open
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Already have an account?.*"
+    timeout: 20000
+- tapOn: "Sign in"
+- assertVisible: "Welcome back"
+- tapOn: "you@example.com"
+- inputText: "someone@example.com"
+- takeScreenshot: sign-in-keyboard
+# The submit button must be tappable without dismissing the keyboard.
+- assertVisible:
+    text: "Sign in"
+    index: -1

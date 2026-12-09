@@ -1,0 +1,6 @@
+# Maestro runs every flow in this folder (except subflows/) on the iOS simulator.
+# CI: .github/workflows/ios-e2e.yml. Guide: .maestro/README.md
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true

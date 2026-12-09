@@ -33,7 +33,7 @@ MATCH Golf is a mobile-first React + Capacitor iOS app for real-time golf scorin
 - **Payments:** RevenueCat (native iOS in-app purchases)
 - **Error tracking:** Sentry
 - **Package manager:** Bun
-- **Testing:** Vitest (unit), Playwright (e2e)
+- **Testing:** Vitest (unit), Playwright (e2e + QA), Maestro (native iOS, `.maestro/`)
 
 ---
 
@@ -786,6 +786,11 @@ Phase P3.24 (free App Store marketing; numbered P3.22 on `main`) — 2026-12-09:
 - **Featuring nomination** (`appstore/nomination.json`, type APP_ENHANCEMENTS, publish from 2026-12-15) via `POST /v1/nominations` (Apple rejects `launchInSelectedMarketsFirst`; every PATCH must include `submitted` or `archived`). **Submitted to Apple 2026-12-09** with the owner's OK.
 - **In-App Event artwork ready** in `appstore/event/`: `event-card-1920x1080.png` (text top-left, bottom third clear for Apple's overlay) and `event-details-1080x1920.png`, built from `card.html`/`details.html` (Sora, Fairway Day forest/lime, phones cropped from the 3.1 App Store screenshots) with Playwright. Text in `event.json` (badge MAJOR_UPDATE, "Make up your own game", custom games + Wolf). Not created in App Store Connect yet: it needs 3.3 live (the event describes 3.3) and the review slot free.
 - Not done yet: a Product Page Optimization test.
+
+Phase P3.25 (Maestro native iOS tests) — 2026-12-09, on `claude/confident-mayer-r3p94q`:
+- **`.maestro/`** flows drive the real Capacitor app on an iOS simulator: opening screen (Continue with Apple / Sign up with email / Sign in), sign-in button reachable with the keyboard open, email sign-in to Home with the shared e2e account (production; `E2E_EMAIL`/`E2E_PASSWORD` override). Subflow `subflows/sign-in.yaml`. Guide: `.maestro/README.md`.
+- **CI `.github/workflows/ios-e2e.yml`** (macos-15, ~30 min): build web → cap sync → pod install → unsigned Debug simulator build → boot iPhone sim → `maestro test .maestro`. Runs on PRs to `main` and by hand; screenshots + JUnit in artifact `maestro-results`. **Not run yet**: workflow_dispatch only works once the file is on `main`, so the first run is the next PR to `main`. Expect selector fixes on that first run.
+- Don't add flows that create rounds while e2e points at production.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

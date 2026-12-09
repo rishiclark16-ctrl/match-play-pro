@@ -1,0 +1,15 @@
+# Signs in with the shared e2e account (same one tests/e2e uses).
+appId: dev.matchgolf.app
+---
+- extendedWaitUntil:
+    visible: "Already have an account?.*"
+    timeout: 20000
+- tapOn: "Sign in"
+- tapOn: "you@example.com"
+- inputText: ${E2E_EMAIL || "e2e-test@matchgolf.dev"}
+- tapOn: "••••••••"
+- inputText: ${E2E_PASSWORD || "TestMatch2026!"}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    index: -1

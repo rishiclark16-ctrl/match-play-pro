@@ -1,0 +1,12 @@
+appId: dev.matchgolf.app
+name: Opening screen
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Continue with Apple"
+    timeout: 20000
+- assertVisible: "Sign up with email"
+- assertVisible: "Already have an account?.*"
+- takeScreenshot: landing

@@ -1,0 +1,12 @@
+appId: dev.matchgolf.app
+name: Sign in and reach Home
+tags: [account]
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/sign-in.yaml
+# Home loads (onboarding is done for the e2e account).
+- extendedWaitUntil:
+    notVisible: "Welcome back"
+    timeout: 30000
+- takeScreenshot: home
