@@ -75,6 +75,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 16 Pro') or x['name'].startswith('iPhone 1')))")
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"
+          # Reduce Motion: looping animations (the landing demo card) keep the
+          # accessibility tree changing, so Maestro could miss visible text.
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
 

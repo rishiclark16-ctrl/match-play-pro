@@ -11,7 +11,18 @@ keyboard covering buttons, safe areas and the Dynamic Island.
   simulator in Xcode, then `maestro test .maestro` (install:
   `curl -fsSL https://get.maestro.mobile.dev | bash`). `maestro studio` helps
   write new steps.
-- The account flow signs in to **production** with the shared e2e account
-  (`E2E_EMAIL` / `E2E_PASSWORD` override it). Don't add flows that create
-  rounds until e2e points at a Supabase branch.
+- The app talks to a **fake backend** (`tests/native/server.ts`, same data as the
+  browser QA suite), never production. Each flow starts with
+  `subflows/start.yaml` and a `SCENARIO` (JSON `BackendOptions`: `tier`, `ai`,
+  `auth`, `onboarded`...). Sign-in password is `golf1234`. `scripts/writes.js`
+  sets `output.tables` to what the app saved, for `assertTrue` checks.
+- Run the backend locally: `bun tests/native/server.ts`; build the app with
+  `E2E_MOCK_BACKEND=1 VITE_SUPABASE_URL=http://127.0.0.1:54321 bun run build`.
+- Every route must be in `coverage.json` (`src/lib/maestroCoverage.test.ts`).
+- Writing selectors: match visible text or the `aria-label`. iOS merges a
+  tappable row's text, so use regex (`".*Jack Turner.*"`). Flow `name:` must not
+  contain ":" (breaks the artifact upload).
+- Reviewing a CI run from a session that can't download artifacts: the job log
+  carries the fake backend's requests and every screenshot;
+  `scripts/maestro-screens-from-log.sh job.log out/` turns them back into JPEGs.
 - Apple sign-in can't be automated on a simulator; flows use email sign-in.
