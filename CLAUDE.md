@@ -263,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 47 files in `supabase/migrations/`
+- **Migrations:** 48 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1679 pass, 0 fail** (1676 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1676 tests)
+**1688 pass, 0 fail** (1685 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1685 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -758,11 +758,25 @@ Phase P3.21 (3.3 release) — 2026-12-09:
 - **3.3 (9) uploaded to TestFlight** (11:27 UTC, ~10 min) and **submitted for review 2026-12-09 11:28 UTC** after 3.2.1 was approved (READY_FOR_SALE): App Store task `submit-release` (`build_number` 9, `app_version` 3.3, release notes below), submission `26af3489`, WAITING_FOR_REVIEW, automatic release. It created the 3.3 version, attached build 9, and set "What's New" and the new description on en-CA.
 - What's New: Wolf is back (scorekeeper picks the partner or lone wolf on the scorecard); more games (Daytona, Acey Deucey, split sixes, low ball and low total); say it and play tells you about anything it can't set up with a one-tap fix; the money adds up the same on every screen; any scorekeeper can finish the round; faster launch and a smaller download.
 
+Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
+- **Why (user report):** pop-down banners were hidden by the Dynamic Island; onboarding had no visible next step; onboarding should only ever show once.
+- **Toasts under the island:** Sonner 1.7 ignores `offset` on screens ≤600px and used its 16px `--mobile-offset`. `ui/sonner.tsx` now sets `offset` and `mobileOffset` to `{ top: calc(var(--safe-top) + 8px), left/right/bottom 16px }`. New CSS var `--safe-top: max(env(safe-area-inset-top), 59px)` in `index.css`; `.pt-safe-content` uses it. `OfflineBanner` is auto-height: colour behind the island, text row (36px) below it. Watch Party header and the scorecard tour's close button use `--safe-top`.
+- **Onboarding's Next was under the keyboard:** no `@capacitor/keyboard`, so the iOS keyboard slides over the web view and covered the bottom CTA on the autofocused name/phone/handicap steps. New `hooks/useVisualViewport.ts`; `Onboarding` sizes itself to the visible area (`fixed`, height = `visualViewport.height`), so Next sits just above the keyboard. Return advances (`enterKeyHint`). Bottom CTA respects the home-indicator inset.
+- **Once ever:** `lib/tutorialsSeen.ts` records onboarding and the three tours (`app`, `scorecard`, `ai_builder`) on the phone (localStorage) and the profile. The name step saves `has_onboarded: true`, so quitting mid-flow never brings it back; a finished user on `/onboarding` goes home; `OnboardingRedirect` redirects only if the profile says not onboarded *and* this phone never saw them finish. Scorecard tour was shown up to 3 rounds; now once, any Skip/close counts, checkbox removed, Back/Skip/close 44pt. App tour copy updated (say it and play, not the old + button).
+- **Migration `20261209000000_onboarding_once` (applied to prod):** 14 April profiles stuck at `has_onboarded = false` (sent to onboarding on every launch) marked done; `profiles.tutorials_seen text[]` (38 players who have played get `app`, `scorecard`); `mark_tutorial_seen(key)` (SECURITY DEFINER, caller's row only, keys whitelisted, authenticated only). Old clients are unaffected.
+- **UI audit:** screen audit gained a Dynamic Island check (phones: no button, field or toast in the top 54pt; all 25 screens clean). New opt-in button sweep `tests/qa/sweep.spec.ts` (`QA_SWEEP=1`) tapped every control on 18 screens at iPhone SE and Pro Max. Fixed what it found:
+  - Back on a screen opened from a push or link left a **blank page** (`navigate(-1)` with no history): `hooks/useGoBack.ts` falls back to Home; 13 screens.
+  - 11 sheet close buttons 32-36pt and mostly unlabelled → 44pt + "Close"; side-bet winner chips, breakdown-sheet player tabs, friend-search tabs, composer Clear, group sheet Add/remove → 44pt.
+  - Stroke allocation and Create group sheets had no `SheetTitle` (VoiceOver had no name; React warned).
+  - QA mock: PATCH returns the updated row like PostgREST (the empty reply made Profile's autosave loop in tests only).
+- **Version 3.4** (`MARKETING_VERSION`). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted once 3.3's review closes.
+- Checks: **1685 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), build OK, QA 127/127 (3 new journeys), sweep 18/18 on both phones.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Onboarding flow (name/photo/handicap/tees/course) | ✅ Done | `has_onboarded` col, `/onboarding` route, `OnboardingRedirect` in App.tsx; name step is required (P2.13) |
-| App tutorial overlay | ✅ Done | `AppTutorial` component, triggered via `location.state.showTutorial` |
+| App tutorial overlay | ✅ Done | `AppTutorial` component, triggered via `location.state.showTutorial`; once ever (`lib/tutorialsSeen.ts`, P3.22) |
 | Personal game formats | ✅ Done | `personal_game_formats` table, `usePersonalGameFormats`, `/my-formats/*` routes |
 | Push notifications — round invites | ✅ Done | `useCreateSupabaseRound` → `sendPushToProfiles` → `send-push` edge fn |
 | Share round results | ✅ Done | Canvas image + native share + SMS/email in `RoundComplete.tsx` |
