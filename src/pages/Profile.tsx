@@ -140,7 +140,7 @@ export default function Profile() {
     hapticLight();
     const { error } = await signOut();
     if (error) { toast.error('Failed to sign out'); hapticError(); setIsSigningOut(false); }
-    else { hapticSuccess(); toast.success('Signed out'); }
+    else { hapticSuccess(); }
   };
 
   const handleAvatarUpload = async (file: File) => {

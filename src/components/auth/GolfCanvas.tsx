@@ -133,7 +133,7 @@ export function GolfCanvas() {
 
       {/* Dark overlay for text readability */}
       <div className="absolute inset-0 pointer-events-none" style={{
-        background: 'linear-gradient(180deg, rgba(15,31,23,0.45) 0%, rgba(15,31,23,0.05) 35%, rgba(15,31,23,0.2) 62%, rgba(15,31,23,0.92) 100%)',
+        background: 'linear-gradient(180deg, rgba(15,31,23,0.55) 0%, rgba(15,31,23,0.12) 16%, rgba(15,31,23,0.5) 34%, rgba(15,31,23,0.88) 56%, rgba(15,31,23,0.97) 100%)',
       }} />
 
       {/* Subtle vignette */}
