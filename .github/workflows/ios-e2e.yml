@@ -89,7 +89,15 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:54321/__health && break; sleep 1; done
 
       - name: Run flows
+        env:
+          # A cold simulator can take minutes to start Maestro's driver.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
         run: |
+          # Warm up: open the app once so the first flow doesn't pay for it.
+          xcrun simctl launch "$UDID" dev.matchgolf.app || true
+          sleep 20
+          xcrun simctl terminate "$UDID" dev.matchgolf.app || true
           maestro --device "$UDID" test .maestro \
             --format junit --output maestro-report.xml \
             --test-output-dir maestro-output
