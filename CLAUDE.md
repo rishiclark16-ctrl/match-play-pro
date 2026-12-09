@@ -692,3 +692,7 @@ Phase P3.14 (App Store screenshots by CI; numbered P3.12 on its own branch) — 
 | Offline indicator UX | ✅ Done | `OfflineBanner` in `App.tsx`; shows pending count, syncing state |
 | Stats — all-time records | ✅ Done | Best round, best payout, most skins cards in Stats page |
 | Stats — scoring trend | ✅ Done | ▲/▼ trend badge on avg score (requires 10+ rounds) |
+
+Phase P3.15 (business setup + launch kit) — 2026-12-09:
+- Business: user stays an **Individual** Apple developer (US–Canada dual citizen; a company adds cross-border accounting). Recommended: Small Business Program (15%), W-9 in App Store Connect, Supabase Pro.
+- Launch kit artifact "MATCH Launch Kit" (https://claude.ai/artifact/Ems9RZ5e6Rq4f3QdTcP7cu): 15 logo sketches (top picks: "vs" badge icon, flagstick-A wordmark, tee-and-ball M), a 12-week plan peaking in Masters week, and ready-to-paste posts (r/golf, forums, Product Hunt, video scripts, featuring nomination, league email). Copy uses only team-match and Sixes dollar amounts (money embargo). No logo chosen yet.
