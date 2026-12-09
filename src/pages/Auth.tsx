@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { FieldInput, PasswordStrength } from '@/components/auth/AuthFields';
 import { GolfCanvas } from '@/components/auth/GolfCanvas';
+import { AuthLanding } from '@/components/auth/AuthLanding';
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 const signUpSchema = z.object({
@@ -102,7 +103,6 @@ function FormSheet({
           hapticError();
         } else {
           hapticSuccess();
-          toast.success('Account created', { description: 'Welcome to MATCH.' });
           navigate('/', { replace: true });
         }
       } else {
@@ -357,71 +357,7 @@ export default function Auth() {
             transition={{ duration: 0.25 }}
             className="absolute inset-0 z-10 flex flex-col"
           >
-            {/* Brand — vertically centered in top ~60% */}
-            <div className="flex-1 flex flex-col items-center justify-center px-8 pb-12">
-
-              {/* Wordmark */}
-              <motion.h1
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring, delay: 0.15 }}
-                className="text-[64px] font-extrabold tracking-[-0.05em] text-white leading-none"
-                style={{ textShadow: '0 4px 40px rgba(15,31,23,0.45)' }}
-              >
-                M<span className="text-gold">A</span>TCH
-              </motion.h1>
-
-              {/* Tagline */}
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring, delay: 0.2 }}
-                className="text-[16px] font-semibold mt-3 text-white/80"
-              >
-                Play. Compete. Win.
-              </motion.p>
-            </div>
-
-            {/* Bottom actions — SENA-style */}
-            <div className="px-5 pb-safe flex flex-col items-center gap-2">
-
-              {/* Create account — outlined */}
-              <motion.button
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring, delay: 0.28 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => { hapticLight(); setSheet('signup'); }}
-                className="w-full h-[60px] rounded-[20px] font-bold text-[17px] bg-white text-ink flex items-center justify-center shadow-[0_8px_32px_rgba(0,0,0,0.25)]"
-              >
-                Create account
-              </motion.button>
-
-              {/* Sign in — text */}
-              <motion.button
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring, delay: 0.34 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => { hapticLight(); setSheet('signin'); }}
-                className="w-full h-14 rounded-[20px] font-semibold text-[16px] text-white bg-white/10 border border-white/20 backdrop-blur-md"
-              >
-                Sign in
-              </motion.button>
-
-              {/* Legal */}
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.45 }}
-                className="text-center text-[12px] leading-relaxed pt-2 pb-4 text-white/60"
-              >
-                By continuing you agree to our{' '}
-                <a href="/terms-of-service" className="inline-block min-w-11 py-[13px] -my-[13px] px-1 text-center underline underline-offset-2 text-white/85">Terms</a>
-                {' '}and{' '}
-                <a href="/privacy-policy" className="inline-block min-w-11 py-[13px] -my-[13px] px-1 text-center underline underline-offset-2 text-white/85">Privacy Policy</a>
-              </motion.p>
-            </div>
+            <AuthLanding onOpen={setSheet} />
           </motion.div>
         )}
       </AnimatePresence>
