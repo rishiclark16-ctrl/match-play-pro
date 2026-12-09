@@ -67,6 +67,7 @@ export interface Profile {
   notification_preferences: NotificationPreferences | null;
   push_permission_denied_at: string | null;
   has_onboarded: boolean | null;
+  tutorials_seen?: string[] | null;
 }
 
 export interface ProfileUpdate {

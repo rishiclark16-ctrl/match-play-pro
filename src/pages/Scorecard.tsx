@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { Mic } from 'lucide-react';
@@ -124,24 +125,22 @@ export default function Scorecard() {
   const localRound = getRoundById(id || '');
   const round = supabaseRound || localRound;
 
-  // Show tutorial for first 3 rounds (must be after round is defined)
+  // Show the scorecard tour once ever (must be after round is defined)
+  const hasRound = !!round;
   useEffect(() => {
-    if (!settingsLoaded || !round || isSpectator) return;
-    if (settings.tutorialDismissed) return;
-    if (settings.tutorialViewCount >= 3) return;
+    if (!settingsLoaded || !hasRound || isSpectator) return;
+    if (hasSeenTutorial('scorecard')) return;
 
     // Delay to let scorecard render first
     const timer = setTimeout(() => setShowTutorial(true), 800);
     return () => clearTimeout(timer);
-  }, [settingsLoaded, round, isSpectator, settings.tutorialDismissed, settings.tutorialViewCount]);
+  }, [settingsLoaded, hasRound, isSpectator]);
 
-  // Handle tutorial completion
-  const handleTutorialComplete = useCallback((dontShowAgain: boolean) => {
+  // Finished, skipped or closed: it never shows again
+  const handleTutorialComplete = useCallback(() => {
     setShowTutorial(false);
-    updateSettings({
-      tutorialViewCount: settings.tutorialViewCount + 1,
-      ...(dontShowAgain && { tutorialDismissed: true }),
-    });
+    markTutorialSeen('scorecard');
+    updateSettings({ tutorialViewCount: settings.tutorialViewCount + 1, tutorialDismissed: true });
   }, [settings.tutorialViewCount, updateSettings]);
 
   // Get scores - prefer Supabase data

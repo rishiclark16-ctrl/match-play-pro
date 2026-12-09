@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
+import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Type, BookMarked } from 'lucide-react';
 
-const STORAGE_KEY = 'ai_builder_tutorial_seen_v1';
 
 const STEPS = [
   {
@@ -140,7 +140,7 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
 
   const handleNext = () => {
     if (isLast) {
-      localStorage.setItem(STORAGE_KEY, '1');
+      markTutorialSeen('ai_builder');
       onDismiss();
     } else {
       setStep(s => s + 1);
@@ -156,7 +156,7 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
       style={{ background: 'rgba(15,31,23,0.6)' }}
     >
       {/* Tap backdrop to skip */}
-      <div className="absolute inset-0" onClick={() => { localStorage.setItem(STORAGE_KEY, '1'); onDismiss(); }} />
+      <div className="absolute inset-0" onClick={() => { markTutorialSeen('ai_builder'); onDismiss(); }} />
 
       <motion.div
         initial={{ y: '100%' }}
@@ -225,7 +225,7 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
 
         {/* Skip */}
         <button
-          onClick={() => { localStorage.setItem(STORAGE_KEY, '1'); onDismiss(); }}
+          onClick={() => { markTutorialSeen('ai_builder'); onDismiss(); }}
           className="w-full h-11 text-center text-[14px] font-semibold text-muted-foreground"
         >
           Skip tutorial
@@ -236,5 +236,5 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
 }
 
 export function shouldShowAIBuilderTutorial(): boolean {
-  return !localStorage.getItem(STORAGE_KEY);
+  return !hasSeenTutorial('ai_builder');
 }

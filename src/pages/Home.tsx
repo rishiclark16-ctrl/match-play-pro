@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AppTutorial } from '@/components/onboarding/AppTutorial';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -33,7 +34,7 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showTutorial, setShowTutorial] = useState(
-    (location.state as Record<string, unknown> | null)?.showTutorial === true
+    (location.state as Record<string, unknown> | null)?.showTutorial === true && !hasSeenTutorial('app')
   );
   const { deleteRound: deleteLocalRound } = useRounds();
   const { user } = useAuth();
@@ -169,7 +170,7 @@ export default function Home() {
   return (
     <>
     <AnimatePresence>
-      {showTutorial && <AppTutorial onDone={() => setShowTutorial(false)} />}
+      {showTutorial && <AppTutorial onDone={() => { markTutorialSeen('app'); setShowTutorial(false); }} />}
     </AnimatePresence>
     {/* disableScroll: PullToRefresh is the scroller, and it ends above the
         bottom nav (AppLayout's pb-nav), so nothing can sit under the nav. */}
