@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { CASES } from './cases';
+import { CLASSIFY_CASES } from './classifyCases';
 import { scoreCase } from './score';
 import type { RoundPlan } from '../../src/lib/roundPlan/types';
 
@@ -13,7 +14,7 @@ for (const file of process.argv.slice(2)) {
   let passed = 0;
   const lines: string[] = [];
   for (const r of report.results) {
-    const c = CASES.find(x => x.id === r.id);
+    const c = [...CASES, ...CLASSIFY_CASES].find(x => x.id === r.id);
     if (!c) continue;
     const s = r.plan ? scoreCase(c, r.plan) : { pass: false, failures: r.failures };
     if (s.pass) passed++;

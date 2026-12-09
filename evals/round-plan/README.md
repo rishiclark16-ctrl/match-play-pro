@@ -11,6 +11,8 @@ Checks that "say it and play" understands golf the way golfers say it.
 | `cases.ts` | 108 sentences golfers say (plus the edge cases below), each with what must be understood (`expect`), what the app must set up (`engine`, including money on a short card) and whether only the AI can do it (`aiOnly`). |
 | `edgeCases.ts`, `edgeCasesMore.ts` | 94 edge cases: not golf, games MATCH doesn't know, side bets, house games, formats and limits, playing for a beer, house rules, conflicts and corrections, vague asks, wrong player counts, odd amounts and handicaps, rambling or shorthand speech. Each says why it isn't set up (`why`, one of `UNSUPPORTED_REASONS`) and, with `draft`, what the review screen offers: the blocking issue, the one-tap fix and whether the round can start after it. |
 | `supabase/functions/_shared/customExamples.ts` | Worked custom-game examples shown to the AI; each must resolve and validate (`customExamples.test.ts`). |
+| `classifyCases.ts` | Held-out classification set: 62 things to sort into the eleven reasons, all worded differently from the catalogue and the prompt ("three-jacks", "a do-over per nine", "disc golf"), plus 15 ordinary rounds that must flag nothing. Not in `CASES`: **don't tune the prompt against it**. |
+| `classify.ts` | Classification report from saved runs: per-reason precision and recall, macro-F1, false alarms on ordinary rounds, blocking (conflict/unclear) recall and precision, not-a-round accuracy and, with `--matrix`, the confusion matrix. |
 | `score.ts` | Compares a plan with a case and lists every mismatch in plain words. |
 | `run.ts` | Runs the cases through the real model (or the offline parser) and writes a report. |
 | `src/lib/roundPlan/evals.test.ts` | The part that runs on every PR (below). |
@@ -34,7 +36,13 @@ ANTHROPIC_API_KEY=... bun evals/round-plan/run.ts --grep=low  # some cases
 ANTHROPIC_API_KEY=... bun evals/round-plan/run.ts --repeat=3  # consistency
 bun evals/round-plan/run.ts --local                           # offline parser, free
 bun evals/round-plan/run.ts --model=claude-haiku-5-5 --effort=low   # another model
+bun evals/round-plan/run.ts --set=classify --repeat=2      # held-out classification set (~$0.70 on Opus)
+bun evals/round-plan/classify.ts --matrix evals/round-plan/results/<report>.json   # reason precision/recall
 ```
+
+The eval shares the app's Anthropic key when it runs through `plan-round-eval`, so a long run
+spends the same balance golfers use. Check the balance first (2026-12-09: four parallel runs
+emptied it and took the app's AI down). Better: give evals their own key or workspace.
 
 **Without a key here, through the app's key:** the `plan-round-eval` edge function runs the
 same request as `plan-round` (same prompt, schema and `plan-round/validate.ts` checks) with
@@ -63,3 +71,28 @@ large" outage was found). Reports land in `evals/round-plan/results/` (gitignore
 - Full suite: **201/202**, p50 2.1 s, ~$1.80 a run. The one miss (`low-total-threesome`, flagged as unclear instead of as the game) passed 5/5 on repeat.
 - The 11 cases the last prompt changes touch (conflicts vs spoken corrections, gross and net, two medals, 5-5-10, absurd amounts) pass 3 runs out of 3.
 - What the runs changed: amounts and percentages that look wrong are kept and checked on the review screen, not refused; "5-5-10" sets $5 and names the $10 total as a limit; a spoken correction ("five, no wait, ten") is not a conflict; gross and net versions of a game are two custom games.
+
+## Classification check (2026-12-09)
+
+Which model should sort what it can't set up into reasons? Classification happens in the same
+structured-output call that reads the players, games and money, so a model is picked for both.
+Held-out set (`--set=classify`, 2 runs each, effort low unless noted). **Incomplete:** the
+project's Anthropic balance ran out mid-run, so each model finished part of the set (Sonnet 116,
+Haiku 87, Opus 71 and Opus medium 58 of 154 runs) and none reached the conflict/unclear or the
+"ordinary round" cases except Sonnet (conflict only). On the 36 cases all of them finished:
+
+| | Reasons right | Macro-F1 | Not-a-round | Notes |
+|---|---|---|---|---|
+| Opus 5.5 | 35/36 | 0.98 | 6/6 | Only miss: "three-jacks" (3-putt slang for the snake) as `in_hole` |
+| Sonnet 5.5 | 35/36 | 0.98 | 6/6 | Same miss. Over its 116 runs: 111 right, every conflict right |
+| Haiku 5.5 | 31/36 | 0.71 | 4/6 | Calls an unknown game and the snake `unclear` (blocks tee-off), sets up rounds for disc golf and pickleball |
+| Offline parser | 4/36 | 0.16 | 3/6 | Fallback only: it misses almost everything it isn't told word for word |
+
+Opus at medium effort made the same calls as low (57/58). Main set: Opus 201/202 (above).
+
+**Decision: keep Opus 5.5 at effort low for one call.** Sonnet classifies as well on what it
+finished, but it made the silent money mistakes in P3.10 (dropped games, dropped "ties carry"),
+and a separate classifier would add a second call's latency and failure point for no measurable
+gain. Haiku's errors land on the reasons that change the screen (blocking for nothing, or no
+"not a round" screen). Revisit Sonnet once a full run (both sets) shows no money misses.
+To finish this check: top up the balance, then `--set=classify --repeat=2` for each model.

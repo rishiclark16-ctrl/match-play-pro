@@ -732,6 +732,14 @@ Phase P3.18 (AI builder: requests that don't make sense) — 2026-12-02/09, on `
 - QA: screens `play-review-fixes` and `play-not-a-round`. Journeys: Vegas threesome → Nines, not a round (bowling), and beer + greenies + Zombie Golf + mulligans with the stake sheet.
 - Checks: **1676 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), QA 120 + 1 timing flake on round-complete (passes 6/6 alone).
 
+Phase P3.19 (classification check across models) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib`:
+- **Why:** the user asked to make sure good models do the classification (sorting what can't be set up into the 11 reasons, spotting "not a round").
+- **New held-out set `evals/round-plan/classifyCases.ts`** (77 cases: 62 labelled items worded unlike the catalogue and prompt, plus 15 ordinary rounds that must flag nothing). Not in `CASES` and not in CI; don't tune the prompt against it. Run with `run.ts --set=classify` (`--set=all` for both). The offline parser can run it too (no `aiOnly`).
+- **New report `evals/round-plan/classify.ts`**: per-reason precision/recall, macro-F1, false alarms on ordinary rounds, blocking (conflict/unclear) recall/precision, not-a-round accuracy, `--matrix` confusion matrix. `rescore.ts` also finds classify cases.
+- **Results (incomplete, see below)** on the 36 cases every model finished: Opus 5.5 low 35/36 (macro-F1 0.98), Sonnet 5.5 low 35/36 (0.98), Haiku 5.5 low 31/36 (0.71: unknown game and snake called `unclear`, which blocks tee-off; disc golf and pickleball set up as rounds), offline parser 4/36. Opus medium = low. **Decision: stay on Opus 5.5, effort low, one call.** Details in `evals/round-plan/README.md`.
+- **Outage found: the project's Anthropic balance ran out at ~10:28 UTC during four parallel classify runs.** Every call now returns 400 "credit balance is too low", so production `plan-round` (golfers fall back to the offline parser), `parse-house-game` (AI Game Builder) and `site-game-builder` (website demo) are all down until the owner tops up in the Anthropic Console (Plans & Billing; turn on auto-reload). 3.2 is in App Review, so reviewers see the fallback. Follow-ups: give evals their own key/workspace so they can't spend the app's balance; alert on plan-round model errors.
+- Not finished (needs credit): the conflict/unclear/ordinary-round part of the classify set for every model except Sonnet's conflict cases; a full main-set rerun on Sonnet/Haiku.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
