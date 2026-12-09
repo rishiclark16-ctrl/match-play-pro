@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 // Syncs appstore/product-pages.json to App Store Connect Custom Product Pages.
 //
 //   node scripts/appstore/product-pages.mjs status          list pages, state and links
@@ -201,8 +202,7 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
     // Description from appstore/description.txt (Apple only accepts it on a
     // version that is open for editing, so it ships with the next release).
     const descPath = new URL('../../appstore/description.txt', import.meta.url);
-    const fs = await import('node:fs');
-    if (fs.existsSync(descPath)) {
+        if (fs.existsSync(descPath)) {
       const description = fs.readFileSync(descPath, 'utf8').trim();
       const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
       for (const l of locs) {
@@ -211,6 +211,32 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
         });
       }
       console.log(`Set the description on ${locs.map((l) => l.attributes.locale).join(', ')}.`);
+    }
+    // Subtitle (app info) and keywords (version) from appstore/listing.json.
+    const listingPath = new URL('../../appstore/listing.json', import.meta.url);
+    if (fs.existsSync(listingPath)) {
+      const { subtitle, keywords } = JSON.parse(fs.readFileSync(listingPath, 'utf8'));
+      if (keywords) {
+        const locs = await asc.all(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`);
+        for (const l of locs) {
+          await asc.patch(`/v1/appStoreVersionLocalizations/${l.id}`, {
+            data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { keywords } },
+          });
+        }
+        console.log('Set keywords.');
+      }
+      if (subtitle) {
+        const infos = await asc.all(`/v1/apps/${appId}/appInfos`);
+        const editing = infos.filter((i) => !/READY_FOR_(SALE|DISTRIBUTION)/.test(i.attributes.appStoreState || i.attributes.state || ''));
+        for (const info of editing) {
+          for (const l of await asc.all(`/v1/appInfos/${info.id}/appInfoLocalizations`)) {
+            await asc.patch(`/v1/appInfoLocalizations/${l.id}`, {
+              data: { type: 'appInfoLocalizations', id: l.id, attributes: { subtitle } },
+            });
+          }
+        }
+        console.log(editing.length ? 'Set subtitle.' : 'Subtitle not set: no app info open for editing.');
+      }
     }
     // Age rating answers Apple adds over time (e.g. socialMedia). Only the
     // owner decides these; they are passed in as JSON, never guessed.
