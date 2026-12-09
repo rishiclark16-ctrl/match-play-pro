@@ -779,6 +779,14 @@ Phase P3.23 (opening screen redesign) — 2026-12-09, on `claude/matchplay-golf-
 - Dropped the redundant "Account created" (onboarding is the welcome) and "Signed out" (the landing shows it) toasts.
 - Checks: 1685 unit + 3 page, lint 0 errors, build OK, QA 127/127.
 
+Phase P3.24 (free App Store marketing; numbered P3.22 on `main`) — 2026-12-09:
+- **`appstore/listing.json`** (promo text ≤170, subtitle ≤30, keywords ≤100, checked by `listing.mjs check` in the App Store PR check) and **`scripts/appstore/listing.mjs`** (`show`, `promo`, `nominate [--submit]`). App Store workflow tasks: `listing`, `listing-promo`, `nominate`, `nominate-submit`.
+- **Promotional text set** on 3.2.1 (live) and 3.3 (in review): "Golf trip coming up? Tell MATCH the course, your group and the bet in one sentence…". It is per version, so `promo` writes the live version and every newer one. Change it any time, no review.
+- **Subtitle was blank** on the live listing. New subtitle "Golf scorecard & side bets" and keywords (`betting,skins,nassau,wager,score,tracker,handicap,stableford,vegas,press,foursome,money,settle,group`: no words already in the name/subtitle) are applied by `submit --with-app` on the **release after 3.3** (Apple locks both while 3.3 is in review). Old keywords: `golf,scorecard,match play,nassau,skins,golf betting,handicap,voice scoring,golf score,leaderboard`.
+- **Featuring nomination** (`appstore/nomination.json`, type APP_ENHANCEMENTS, publish from 2026-12-15) via `POST /v1/nominations` (Apple rejects `launchInSelectedMarketsFirst`; every PATCH must include `submitted` or `archived`). **Submitted to Apple 2026-12-09** with the owner's OK.
+- **In-App Event artwork ready** in `appstore/event/`: `event-card-1920x1080.png` (text top-left, bottom third clear for Apple's overlay) and `event-details-1080x1920.png`, built from `card.html`/`details.html` (Sora, Fairway Day forest/lime, phones cropped from the 3.1 App Store screenshots) with Playwright. Text in `event.json` (badge MAJOR_UPDATE, "Make up your own game", custom games + Wolf). Not created in App Store Connect yet: it needs 3.3 live (the event describes 3.3) and the review slot free.
+- Not done yet: a Product Page Optimization test.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
