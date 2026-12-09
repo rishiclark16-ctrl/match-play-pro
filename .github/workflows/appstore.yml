@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -152,10 +152,10 @@ jobs:
   listing:
     # listing: show subtitle/keywords/promo text, events, nominations, tests.
     # listing-promo: set appstore/listing.json promotionalText on the live version (no review).
-    if: inputs.task == 'listing' || inputs.task == 'listing-promo'
+    if: inputs.task == 'listing' || inputs.task == 'listing-promo' || startsWith(inputs.task, 'nominate')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node scripts/appstore/listing.mjs ${{ inputs.task == 'listing-promo' && 'promo' || 'show' }}
+      - run: node scripts/appstore/listing.mjs ${{ inputs.task == 'listing-promo' && 'promo' || (inputs.task == 'nominate' && 'nominate') || (inputs.task == 'nominate-submit' && 'nominate --submit') || 'show' }}
