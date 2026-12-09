@@ -769,10 +769,10 @@ Phase P3.22 (3.4: Dynamic Island, onboarding once, UI audit) — 2026-12-09, mer
   - 11 sheet close buttons 32-36pt and mostly unlabelled → 44pt + "Close"; side-bet winner chips, breakdown-sheet player tabs, friend-search tabs, composer Clear, group sheet Add/remove → 44pt.
   - Stroke allocation and Create group sheets had no `SheetTitle` (VoiceOver had no name; React warned).
   - QA mock: PATCH returns the updated row like PostgREST (the empty reply made Profile's autosave loop in tests only).
-- **Version 3.4** (`MARKETING_VERSION`). **Merged to `main` in PR #45 (`5fa9b62`); 3.4 (9) uploaded to TestFlight** (run 48345080655, started by the merge). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted (App Store task `submit-release`, `build_number` 9, `app_version` 3.4) once 3.3's review closes.
+- **Version 3.4** (`MARKETING_VERSION`). **Merged to `main` in PR #45 (`5fa9b62`); 3.4 (9) uploaded to TestFlight** (run 48345080655, started by the merge). 3.3 (9) is still Waiting for Review; Apple allows one open submission, so 3.4 can be submitted once 3.3's review closes. **Submit build 10** (App Store task `submit-release`, `build_number` 10, `app_version` 3.4): it has the new opening screen (P3.23); build 9 does not. That submission also applies the new subtitle and keywords (P3.24).
 - Checks: **1685 unit + 3 page**, typecheck 133, lint 0 errors (10 warnings), build OK, QA 127/127 (3 new journeys), sweep 18/18 on both phones.
 
-Phase P3.23 (opening screen redesign) — 2026-12-09, on `claude/matchplay-golf-app-2hb6ib` (not on `main` yet):
+Phase P3.23 (opening screen redesign) — 2026-12-09, **merged to `main` in PR #46 (`f4e92a5`); 3.4 (10) uploaded to TestFlight** (run 48354632229, started by the merge):
 - **Why:** user: "Gotta make the opening page better" (screenshots were from a pre-3.4 build: the toast under the clock and the hidden Next are what 3.4 fixes).
 - **New `components/auth/AuthLanding.tsx`** (Auth.tsx 457 → 393): wordmark top-left; headline "Say the game. / We keep score." (lime second line); one line on what it does; a demo card that types a spoken round and shows the chips MATCH sets up from it (3 real examples, loops; static with reduced motion). On iPhone, **Continue with Apple** is on the first screen (was behind Create account), then "Sign up with email" and "Already have an account? Sign in". Web keeps Create account. Apple sign-in logic in `hooks/useAppleSignIn.ts`.
 - Video overlay darker through the middle so text reads on short screens (SE checked).
