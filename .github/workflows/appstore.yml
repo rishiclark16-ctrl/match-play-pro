@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -33,6 +33,10 @@ on:
         default: ''
       release_notes:
         description: "submit-release: What's New text"
+        required: false
+        default: ''
+      age_rating:
+        description: 'submit-release: age rating answers as JSON, e.g. {"socialMedia": true}'
         required: false
         default: ''
       app_version:
@@ -59,6 +63,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node scripts/appstore/product-pages.mjs sync --dry-run
+      - run: node scripts/appstore/listing.mjs check
 
   screenshots:
     if: github.event_name == 'push' || inputs.task == 'screenshots'
@@ -125,9 +130,32 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       APP_BUILD_NUMBER: ${{ inputs.build_number }}
+      APP_VERSION: ${{ inputs.app_version }}
       RELEASE_NOTES: ${{ inputs.release_notes }}
+      AGE_RATING_JSON: ${{ inputs.age_rating }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node scripts/appstore/product-pages.mjs submit --with-app
+
+  submit-pages:
+    # Submits every draft product page as it is now (no screenshot upload, no app version).
+    if: inputs.task == 'submit-pages' || inputs.task == 'unsubmit-pages'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/appstore/product-pages.mjs ${{ inputs.task == 'unsubmit-pages' && 'unsubmit' || 'submit' }}
+
+  listing:
+    # listing: show subtitle/keywords/promo text, events, nominations, tests.
+    # listing-promo: set appstore/listing.json promotionalText on the live version (no review).
+    if: inputs.task == 'listing' || inputs.task == 'listing-promo' || startsWith(inputs.task, 'nominate')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/appstore/listing.mjs ${{ inputs.task == 'listing-promo' && 'promo' || (inputs.task == 'nominate' && 'nominate') || (inputs.task == 'nominate-submit' && 'nominate --submit') || 'show' }}

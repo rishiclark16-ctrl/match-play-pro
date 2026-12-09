@@ -9,6 +9,7 @@ import type { GameConfig } from '@/types/golf';
 import { PlayComposer } from '@/components/play/PlayComposer';
 import { PlayThinking } from '@/components/play/PlayThinking';
 import { PlayReview } from '@/components/play/PlayReview';
+import { PlayNotARound } from '@/components/play/PlayNotARound';
 
 /** The user's most recent round as a "same as last time" sentence. */
 function useLastRoundText(userId: string | undefined): string | null {
@@ -104,6 +105,14 @@ export default function QuickRound() {
         <PlayComposer initialText={text} lastRoundText={lastRoundText} busy={false} autoListen={autoListen} onSubmit={submit} />
       ) : thinking ? (
         <PlayThinking text={text} />
+      ) : builder.draft?.notARound ? (
+        <PlayNotARound
+          draft={builder.draft}
+          lastRoundText={lastRoundText}
+          onEdit={() => setEditing(true)}
+          onSubmitText={submit}
+          onByHand={() => navigate('/new-round')}
+        />
       ) : builder.draft ? (
         <PlayReview
           draft={builder.draft}

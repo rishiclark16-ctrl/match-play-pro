@@ -36,6 +36,8 @@ export function calculateSkins(
   carryoverCap?: number | null,
   jackpot18?: boolean,
   carryoverHalved?: boolean,
+  /** First hole the skins are played on (10 for back-nine skins). `holesPlayed` is the last. */
+  firstHole: number = 1,
 ): SkinsResult {
   const results: SkinResult[] = [];
   let currentCarryover = 0;
@@ -46,7 +48,7 @@ export function calculateSkins(
   // When carryoverHalved is true, each tied skin carries over at half value
   const carryIncrement = carryoverHalved ? 0.5 : 1;
 
-  for (let hole = 1; hole <= holesPlayed; hole++) {
+  for (let hole = firstHole; hole <= holesPlayed; hole++) {
     const holeScores = scores.filter(s => s.holeNumber === hole);
 
     // Skip if not all players have scored this hole
@@ -108,7 +110,7 @@ export function calculateSkins(
   // Calculate pot value - each player contributes stakes per hole
   const potPerSkin = stakesPerSkin * players.length;
   // Only count holes where all players have scores
-  const fullyPlayedHoles = Array.from({ length: holesPlayed }, (_, i) => i + 1)
+  const fullyPlayedHoles = Array.from({ length: Math.max(0, holesPlayed - firstHole + 1) }, (_, i) => firstHole + i)
     .filter(hole => scores.filter(s => s.holeNumber === hole).length >= players.length).length;
   const totalPot = fullyPlayedHoles * potPerSkin;
 

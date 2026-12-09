@@ -80,6 +80,8 @@ export interface BackendOptions {
   /** 'down': auth requests fail with 503 (backend paused). 'hang': they never answer,
    *  and the saved session is expired so launch has to refresh it. */
   auth?: 'down' | 'hang';
+  /** Rows returned by the get_watch_party_messages RPC (watch-party chat). */
+  watchMessages?: Record<string, unknown>[];
 }
 
 export interface Backend {
@@ -161,6 +163,7 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
       return r.fulfill({ json: { courses: (q.get('query') || '').toLowerCase() === 'sonoma' ? [SONOMA] : [] } });
     }
     if (u.includes('/functions/v1/')) return r.fulfill({ json: {} });
+    if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return r.fulfill({ json: opts.watchMessages ?? [] });
     if (u.includes('/rest/v1/rpc/')) return r.fulfill({ json: /subscription|is_pro/.test(u) ? { is_pro: tier === 'pro', tier } : [] });
     const m = u.match(/\/rest\/v1\/([a-z_]+)/);
     if (m) {

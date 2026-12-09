@@ -1,4 +1,6 @@
-import { Player, Score, HoleInfo, GameConfig } from '@/types/golf';
+import { Player, Score, HoleInfo, GameConfig, WolfPick } from '@/types/golf';
+
+export type { WolfPick } from '@/types/golf';
 
 // Wolf hole result tracking
 export interface WolfHoleResult {
@@ -57,10 +59,15 @@ export function getWolfForHole(
   // Sort by orderIndex to ensure consistent rotation
   const sortedPlayers = [...players].sort((a, b) => a.orderIndex - b.orderIndex);
 
-  // Catch-up mechanic: on holes 17-18 (for 18-hole rounds), lowest-point player is wolf
+  // Catch-up mechanic: on holes 17-18 (for 18-hole rounds), lowest-point player is wolf.
+  // Players tied for last: the earliest in the batting order (seat) among them.
   if (standings && standings.length > 0 && holeNumber >= 17) {
-    const lowestStanding = [...standings].sort((a, b) => a.totalPoints - b.totalPoints)[0];
-    const lowestPlayer = sortedPlayers.find(p => p.id === lowestStanding.playerId);
+    const seat = (id: string) => sortedPlayers.findIndex(p => p.id === id);
+    const inRound = standings.filter(s => seat(s.playerId) >= 0);
+    const lowestStanding = [...inRound].sort(
+      (a, b) => a.totalPoints - b.totalPoints || seat(a.playerId) - seat(b.playerId)
+    )[0];
+    const lowestPlayer = lowestStanding && sortedPlayers.find(p => p.id === lowestStanding.playerId);
     if (lowestPlayer) return lowestPlayer;
   }
 
@@ -96,7 +103,8 @@ export function calculateWolfHoleResult(
   par: number,
   useNet: boolean = false,
   strokesPerHole?: Map<string, Map<number, number>>,
-  carryover: number = 0
+  carryover: number = 0,
+  blindMultiplier: number = 2
 ): WolfHoleResult | null {
   const n = players.length;
   if (n !== 3 && n !== 4) return null;
@@ -141,7 +149,7 @@ export function calculateWolfHoleResult(
     
     // Points scale by hunter count: 4 per hunter (3-player: 2 hunters, 4-player: 3 hunters)
     const hunterCount = n - 1;
-    const basePoints = isBlindWolf ? 8 : 4;
+    const basePoints = isBlindWolf ? 4 * (blindMultiplier > 0 ? blindMultiplier : 2) : 4;
     const totalPoints = basePoints * hunterCount + carryover;
     
     return {
@@ -331,13 +339,12 @@ export function calculateWolf(
   carryover: boolean,
   totalHoles: number
 ): WolfResult {
-  // Calculate current carryover (pushes)
+  // Points riding on the next hole: pushes since the last decided hole (a decided hole
+  // already won the earlier carry, see resolveWolfResults).
   let currentCarryover = 0;
   if (carryover) {
-    results.forEach(r => {
-      if (r.winningTeam === 'push') {
-        currentCarryover += 4; // Base points carry
-      }
+    [...results].sort((a, b) => a.holeNumber - b.holeNumber).forEach(r => {
+      currentCarryover = r.winningTeam === 'push' ? currentCarryover + WOLF_CARRY_POINTS : 0;
     });
   }
   
@@ -349,62 +356,58 @@ export function calculateWolf(
   };
 }
 
-// Get hole context for HoleSummary
+// Get hole context for HoleSummary.
+// With `picks` (rounds that record the wolf's pick on the scorecard) the decision comes
+// from the pick and the wolf from the pick or the rotation incl. the 17-18 catch-up;
+// without them it falls back to the results list (older callers and tests).
 export function getWolfHoleContext(
   players: Player[],
   currentHole: number,
   results: WolfHoleResult[],
   stakes: number,
-  carryoverEnabled: boolean
+  carryoverEnabled: boolean,
+  opts: { picks?: WolfPick[]; totalHoles?: number } = {}
 ): WolfHoleContext | null {
   if (players.length !== 3 && players.length !== 4) return null;
 
-  const wolf = getWolfForHole(players, currentHole);
+  const pick = opts.picks?.find(p => p.holeNumber === currentHole);
+  const wolf = (pick && players.find(p => p.id === pick.wolfId))
+    || wolfForHole(players, currentHole, results, opts.totalHoles ?? 18);
   if (!wolf) return null;
-  
-  const currentResult = results.find(r => r.holeNumber === currentHole);
-  
-  // Calculate carryover from pushes
-  let carryovers = 0;
-  if (carryoverEnabled) {
-    for (let i = 1; i < currentHole; i++) {
-      const holeResult = results.find(r => r.holeNumber === i);
-      if (holeResult?.winningTeam === 'push') {
-        carryovers++;
-      }
-    }
-  }
-  
-  const baseValue = stakes * 4; // Base pot value
+
+  const decision: { partnerId: string | null; isBlindWolf: boolean } | undefined = opts.picks
+    ? pick
+    : results.find(r => r.holeNumber === currentHole);
+
+  const carryovers = carryoverEnabled ? carriedPushesBefore(results, currentHole) : 0;
+
+  const baseValue = stakes * WOLF_CARRY_POINTS; // Base pot value
   const potValue = baseValue + (carryovers * baseValue);
-  
-  if (currentResult) {
-    // Decision already made
-    const partner = currentResult.partnerId 
-      ? players.find(p => p.id === currentResult.partnerId) 
-      : null;
-    
+  const first = (p?: Player | null) => p?.name.split(' ')[0] ?? null;
+
+  if (decision) {
+    const partner = decision.partnerId ? players.find(p => p.id === decision.partnerId) : null;
     return {
       wolfId: wolf.id,
-      wolfName: wolf.name.split(' ')[0],
-      partnerId: currentResult.partnerId,
-      partnerName: partner?.name.split(' ')[0] || null,
-      isBlindWolf: currentResult.isBlindWolf,
-      isLoneWolf: currentResult.partnerId === null,
+      wolfName: first(wolf) ?? '',
+      partnerId: decision.partnerId,
+      partnerName: first(partner),
+      isBlindWolf: decision.isBlindWolf,
+      isLoneWolf: decision.partnerId === null,
       decisionMade: true,
       potValue,
       carryovers,
-      message: currentResult.isBlindWolf 
-        ? '🐺 Blind Wolf!' 
-        : currentResult.partnerId 
-          ? `Partnered with ${partner?.name.split(' ')[0]}` 
+      message: decision.isBlindWolf
+        ? '🐺 Blind Wolf!'
+        : decision.partnerId
+          ? `Partnered with ${first(partner)}`
           : '🐺 Lone Wolf!',
     };
   }
-  
+
   return {
     wolfId: wolf.id,
-    wolfName: wolf.name.split(' ')[0],
+    wolfName: first(wolf) ?? '',
     partnerId: null,
     partnerName: null,
     isBlindWolf: false,
@@ -412,8 +415,153 @@ export function getWolfHoleContext(
     decisionMade: false,
     potValue,
     carryovers,
-    message: `${wolf.name.split(' ')[0]} is Wolf`,
+    message: `${first(wolf)} is Wolf`,
   };
+}
+
+// ── Recorded picks ───────────────────────────────────────────────────────────
+//
+// The scorekeeper records the wolf's pick on each hole (`GameConfig.wolfPicks`). The
+// hole results (`wolfResults`, which the money code reads) are derived from the picks
+// and the scores by `resolveWolfResults`, so a corrected score re-scores the hole.
+
+/** Points a pushed hole carries to the next decided hole (when carryovers are on). */
+export const WOLF_CARRY_POINTS = 4;
+
+/** Pushes since the last decided hole before `holeNumber`. */
+function carriedPushesBefore(results: WolfHoleResult[], holeNumber: number): number {
+  let carried = 0;
+  [...results]
+    .filter(r => r.holeNumber < holeNumber)
+    .sort((a, b) => a.holeNumber - b.holeNumber)
+    .forEach(r => { carried = r.winningTeam === 'push' ? carried + 1 : 0; });
+  return carried;
+}
+
+/** True on a catch-up hole: 17 or 18 of an 18-hole round. */
+export function isWolfCatchUpHole(holeNumber: number, totalHoles: number): boolean {
+  return totalHoles >= 18 && holeNumber >= 17;
+}
+
+/**
+ * Who is the wolf on a hole: the batting-order rotation, except on 17 and 18 of an
+ * 18-hole round, where the player in last place on points (from the holes counted
+ * before this one) is the wolf. Tied for last: the earliest seat among them.
+ */
+export function wolfForHole(
+  players: Player[],
+  holeNumber: number,
+  results: WolfHoleResult[],
+  totalHoles: number,
+): Player | null {
+  if (isWolfCatchUpHole(holeNumber, totalHoles)) {
+    const before = results.filter(r => r.holeNumber < holeNumber);
+    return getWolfForHole(players, holeNumber, calculateWolfStandings(before, players, 1));
+  }
+  return getWolfForHole(players, holeNumber);
+}
+
+/** A pick is usable when the wolf and partner are in the round and blind means alone. */
+export function isValidWolfPick(pick: WolfPick, players: Player[]): boolean {
+  const ids = new Set(players.map(p => p.id));
+  if (!ids.has(pick.wolfId)) return false;
+  if (pick.partnerId === null) return true;
+  return !pick.isBlindWolf && pick.partnerId !== pick.wolfId && ids.has(pick.partnerId);
+}
+
+export interface WolfResolution {
+  /** Scored holes with a pick, in hole order (the money reads these). */
+  results: WolfHoleResult[];
+  /** Holes where every player has a score but no pick is recorded: left out of the money. */
+  pickNeeded: number[];
+}
+
+/**
+ * Hole results from the recorded picks and the scores.
+ *
+ * - A hole counts once every player has a score AND a valid pick is recorded.
+ * - A fully scored hole with no (valid) pick is "pick needed": it is left out of the
+ *   money, and a carry from an earlier push waits for the next counted hole.
+ * - With carryovers on, each push adds WOLF_CARRY_POINTS to the next counted hole.
+ */
+export function resolveWolfResults({
+  picks,
+  players,
+  scores,
+  holeInfo,
+  carryover,
+  strokesPerHole,
+  blindMultiplier = 2,
+}: {
+  picks: WolfPick[];
+  players: Player[];
+  scores: Score[];
+  holeInfo: HoleInfo[];
+  carryover: boolean;
+  strokesPerHole?: Map<string, Map<number, number>>;
+  blindMultiplier?: number;
+}): WolfResolution {
+  const results: WolfHoleResult[] = [];
+  const pickNeeded: number[] = [];
+  if (players.length !== 3 && players.length !== 4) return { results, pickNeeded };
+
+  const playerIds = new Set(players.map(p => p.id));
+  const roundScores = scores.filter(s => playerIds.has(s.playerId));
+  let carry = 0;
+
+  for (const hole of [...holeInfo].sort((a, b) => a.number - b.number)) {
+    const holeScores = roundScores.filter(s => s.holeNumber === hole.number);
+    const allScored = players.every(p => holeScores.some(s => s.playerId === p.id));
+    if (!allScored) continue;
+
+    const pick = picks.find(p => p.holeNumber === hole.number);
+    const result = pick && isValidWolfPick(pick, players)
+      ? calculateWolfHoleResult(
+          hole.number, pick.wolfId, pick.partnerId, pick.isBlindWolf,
+          holeScores, players, hole.par, !!strokesPerHole, strokesPerHole,
+          carryover ? carry : 0, blindMultiplier,
+        )
+      : null;
+    if (!result) {
+      pickNeeded.push(hole.number);
+      continue;
+    }
+    results.push(result);
+    carry = result.winningTeam === 'push' ? carry + WOLF_CARRY_POINTS : 0;
+  }
+
+  return { results, pickNeeded };
+}
+
+/** Holes that are fully scored but have no recorded pick. Needs no handicap strokes. */
+export function wolfPickNeededHoles(
+  game: Pick<GameConfig, 'wolfPicks'>,
+  players: Player[],
+  scores: Score[],
+  holeInfo: HoleInfo[],
+): number[] {
+  return resolveWolfResults({
+    picks: game.wolfPicks ?? [],
+    players,
+    scores,
+    holeInfo,
+    carryover: false,
+  }).pickNeeded;
+}
+
+/** Record (or replace) the pick for a hole on the wolf game. Other games are untouched. */
+export function applyWolfPick(games: GameConfig[], gameId: string, pick: WolfPick): GameConfig[] {
+  return games.map(g => {
+    if (g.id !== gameId || g.type !== 'wolf') return g;
+    const picks = (g.wolfPicks ?? []).filter(p => p.holeNumber !== pick.holeNumber);
+    const clean: WolfPick = {
+      holeNumber: pick.holeNumber,
+      wolfId: pick.wolfId,
+      partnerId: pick.partnerId,
+      isBlindWolf: pick.partnerId === null && pick.isBlindWolf,
+    };
+    return { ...g, wolfPicks: [...picks, clean].sort((a, b) => a.holeNumber - b.holeNumber) };
+  });
 }
 
 // Check if Wolf decision is pending (all players have teed off but no decision recorded)

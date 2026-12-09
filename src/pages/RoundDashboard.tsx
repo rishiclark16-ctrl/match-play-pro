@@ -3,21 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRoundData } from '@/hooks/useRoundData';
-import { useGameResults } from '@/hooks/useGameResults';
+import { useRoundMoney } from '@/hooks/useRoundMoney';
 import { useRoundHighlights } from '@/hooks/useRoundHighlights';
 import { useRoundStats } from '@/hooks/useRoundStats';
-import { useSettings } from '@/hooks/useSettings';
 import { usePropBets } from '@/hooks/usePropBets';
-import { Player, PlayerWithScores } from '@/types/golf';
-import { StrokesPerHoleMap } from '@/lib/games/skins';
-import { calculateMatchPlay, MatchPlayResult } from '@/lib/games/matchPlay';
-import { calculateSettlement, NetSettlement } from '@/lib/games/settlement';
-import {
-  calculateMatchPlayStrokes,
-  buildMatchPlayStrokesMap,
-  calculatePlayingHandicap,
-  calculateTotalNetStrokes,
-} from '@/lib/handicapUtils';
+import { PlayerWithScores } from '@/types/golf';
+import { MatchPlayResult } from '@/lib/games/matchPlay';
+import { NetSettlement } from '@/lib/games/settlement';
+import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
 import { hapticLight } from '@/lib/haptics';
 
 import { DashboardTabBar } from '@/components/golf/dashboard/DashboardTabBar';
@@ -33,7 +26,6 @@ const SWIPE_THRESHOLD = 60;
 export default function RoundDashboard() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { settings } = useSettings();
   const { propBets } = usePropBets(id);
 
   const [activeTab, setActiveTab] = useState(0);
@@ -41,100 +33,22 @@ export default function RoundDashboard() {
   // Data loading — same pattern as RoundComplete
   const { round, players: rawPlayers, scores: rawScores, presses, loading } = useRoundData(id);
 
-  // Build playersWithScores
-  const playersWithScores = useMemo((): PlayerWithScores[] => {
-    if (!round || rawPlayers.length === 0) return [];
+  // Same players + handicap strokes as the live scorecard and settle-up
+  const playersWithScores = useMemo(
+    (): PlayerWithScores[] => (round && rawPlayers.length > 0 ? buildPlayersWithScores(round, rawPlayers, rawScores) : []),
+    [round, rawPlayers, rawScores],
+  );
 
-    const parTotal = round.holeInfo.reduce((sum, h) => sum + h.par, 0);
+  // Money: the same calculation as the live tracker and settle-up
+  const money = useRoundMoney({ round, players: rawPlayers, scores: rawScores, presses, propBets });
+  const gameResults = money?.results ?? null;
+  const settlements = useMemo((): NetSettlement[] => money?.settlements ?? [], [money]);
 
-    return rawPlayers.map(player => {
-      const playerScores = rawScores.filter(s => s.playerId === player.id);
-      const totalStrokes = playerScores.reduce((sum, s) => sum + s.strokes, 0);
-      const totalRelativeToPar = playerScores.reduce((sum, s) => {
-        const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-        return sum + (s.strokes - (hole?.par || 4));
-      }, 0);
-
-      const playingHandicap =
-        player.handicap !== undefined
-          ? calculatePlayingHandicap(player.handicap, round.slope || 113, round.holes, round.rating, parTotal)
-          : 0;
-
-      const totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
-      const netRelativeToPar = totalNetStrokes - parTotal;
-
-      return {
-        ...player,
-        scores: playerScores,
-        totalStrokes,
-        totalRelativeToPar,
-        holesPlayed: playerScores.length,
-        playingHandicap,
-        totalNetStrokes,
-        netRelativeToPar,
-      };
-    });
-  }, [round, rawPlayers, rawScores]);
-
-  // Match play strokes map
-  const strokesPerHoleMap = useMemo((): StrokesPerHoleMap | undefined => {
-    if (!round || rawPlayers.length !== 2) return undefined;
-    const [p1, p2] = rawPlayers;
-    const totalCoursePar = round.holeInfo.reduce((sum, h) => sum + h.par, 0);
-    const matchInfo = calculateMatchPlayStrokes(
-      { id: p1.id, name: p1.name, handicap: p1.handicap, manualStrokes: p1.manualStrokes },
-      { id: p2.id, name: p2.name, handicap: p2.handicap, manualStrokes: p2.manualStrokes },
-      round.slope || 113,
-      round.holes,
-      round.handicapMode || 'auto',
-      round.rating,
-      totalCoursePar
-    );
-    return buildMatchPlayStrokesMap(matchInfo, round.holeInfo);
-  }, [round, rawPlayers]);
-
-  // Match play result
+  // Singles match result for the Games tab (net per the match game's own setting)
   const matchPlayResult = useMemo((): MatchPlayResult | null => {
-    if (!round?.matchPlay || playersWithScores.length !== 2) return null;
-    return calculateMatchPlay(
-      rawScores,
-      playersWithScores,
-      round.holeInfo,
-      settings.useNetScoring ? strokesPerHoleMap : undefined,
-      round.holes
-    );
-  }, [round, playersWithScores, rawScores, strokesPerHoleMap, settings.useNetScoring]);
-
-  // Game results
-  const gameResults = useGameResults({
-    round,
-    players: rawPlayers,
-    scores: rawScores,
-    presses,
-    playersWithScores,
-  });
-
-  // Settlements
-  const settlements = useMemo((): NetSettlement[] => {
-    if (!round || playersWithScores.length === 0) return [];
-    const matchPlayWinnerId = matchPlayResult?.winnerId || null;
-    const wolfGame = round.games?.find(g => g.type === 'wolf');
-    return calculateSettlement(
-      rawPlayers,
-      gameResults?.skinsResult,
-      gameResults?.nassauResult,
-      matchPlayWinnerId,
-      round.stakes,
-      wolfGame?.wolfResults,
-      wolfGame?.stakes,
-      propBets,
-      gameResults?.houseGameResult,
-      gameResults?.vegasResult,
-      gameResults?.ninesResult,
-      gameResults?.defenderResult,
-      gameResults?.sixesResult,
-    );
-  }, [round, playersWithScores, rawPlayers, gameResults, matchPlayResult, propBets]);
+    const r = gameResults?.matchResult;
+    return r && r.format === 'singles' ? r : null;
+  }, [gameResults]);
 
   // Highlights
   const highlights = useRoundHighlights({

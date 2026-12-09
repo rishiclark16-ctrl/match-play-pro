@@ -64,17 +64,18 @@ export function useAddToTab({
         toast.error(built.error);
         return;
       }
-      const { entries, guestNames } = built;
+      const { entries, guestNames, ghostPot } = built;
 
       await syncRoundToLedger(id, groupId, entries);
       hapticSuccess();
       setAddedToGroupId(groupId);
       setShowGroupPicker(false);
-      toast.success(
-        guestNames.length > 0
-          ? `Round added to group tab — ${guestNames.join(', ')}'s balance is on the host`
-          : 'Round added to group tab!'
-      );
+      // Ghost money is a pot, settled outside the tab (as the results screen shows it).
+      const notes = [
+        guestNames.length > 0 ? `${guestNames.join(', ')}'s balance is on the host` : null,
+        ghostPot > 0 ? `the $${ghostPot.toFixed(2)} ghost pot isn't on the tab` : null,
+      ].filter(Boolean);
+      toast.success(notes.length > 0 ? `Round added to group tab — ${notes.join('; ')}` : 'Round added to group tab!');
       // Notify players with negative net amounts (they owe money)
       const owingProfileIds = entries
         .filter(e => e.amount < 0)

@@ -218,6 +218,9 @@ describe('calculateNassau', () => {
       expect(result.front9.holesPlayed).toBe(9);
       expect(result.back9.holesPlayed).toBe(0);
       expect(result.overall.holesPlayed).toBe(9);
+      // One bet on nine holes: the front nine is the whole round, so it isn't paid twice.
+      expect(result.settlements.map(s => [s.fromPlayerId, s.toPlayerId, s.amount, s.description]))
+        .toEqual([['p2', 'p1', 10, 'Front 9']]);
     });
   });
 

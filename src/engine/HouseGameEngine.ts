@@ -207,15 +207,19 @@ export function buildConfig(activePrimitives: ActivePrimitive[]): ScoringConfig 
   }
 
   // ── Multipliers ────────────────────────────────────────────────────────────
-  // IMPLEMENTED: par5Double, birdieUnits, eagleUnits — handled inside calculateHouseGame
+  // IMPLEMENTED: par5Double, lastHoleDouble, birdieUnits, eagleUnits — handled inside calculateHouseGame
   // STUB: par3Special rules beyond par5Double
   if (c.par3Special !== 'none') {
     logger.warn('[HouseGame] Par-3 special rules not yet wired into per-hole scoring');
     warnings.push('Par-3 special rules (double/half/separate pot) are not yet applied during scoring.');
   }
-  if (c.lastHoleDouble) {
-    logger.warn('[HouseGame] Last hole double not yet wired');
-    warnings.push('Last hole double value is not yet applied during scoring.');
+  // par5Double and lastHoleDouble multiply every per-hole bet on the hole (calculateHouseGame).
+  // Match-style bets have no per-hole stake, so say they aren't doubled.
+  if (c.par5Double || c.lastHoleDouble) {
+    const unchanged = [c.nassau && 'Nassau', c.sixes && 'Sixes', c.rabbit && 'Rabbit', c.quota && 'Quota'].filter(Boolean);
+    if (unchanged.length > 0) {
+      warnings.push(`Doubled holes apply to per-hole bets; ${unchanged.join(', ')} ${unchanged.length > 1 ? 'are' : 'is'} not doubled.`);
+    }
   }
 
   // ── Carryover rules ────────────────────────────────────────────────────────

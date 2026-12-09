@@ -9,8 +9,9 @@
  *     sentence, so an amount the AI returns that the golfer never said can be
  *     caught before anyone plays for it.
  */
-import type { PlanGame, PlanGameType, RoundPlan } from './types';
-import { GOLF_GAMES, KNOWN_UNPLAYABLE } from '../../../supabase/functions/_shared/golfGames';
+import type { PlanGame, PlanGameType, PlanUnsupported, RoundPlan } from './types';
+import { GOLF_GAMES, KNOWN_UNPLAYABLE, ROUND_TERMS } from '../../../supabase/functions/_shared/golfGames';
+import { classifyUnsupported } from './notes';
 import { OFFLINE_PRESETS, planFromSpec } from './customPlan';
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -20,6 +21,8 @@ const NUMBER_WORDS: Record<string, number> = {
   eighty: 80, ninety: 90, hundred: 100, a: 1, an: 1,
 };
 const NUMBER_WORD_RE = Object.keys(NUMBER_WORDS).filter(w => w !== 'a' && w !== 'an').join('|');
+/** Numbers as speech-to-text writes them before "dollar" / "bucks" ("to dollar skins"). */
+const HEARD_AS: Record<string, number> = { won: 1, to: 2, too: 2, tree: 3, for: 4, fore: 4, ate: 8, tin: 10 };
 
 /** "twenty five" -> 25, "5" -> 5, "a hundred" -> 100. */
 export function wordsToNumber(s: string): number | null {
@@ -88,12 +91,24 @@ export function amountsSaid(text: string): Amount[] {
     const at = m.index;
     if (v != null && v > 0 && !/^\s*cents\b/i.test(text.slice(at + m[0].length)) && !out.some(o => Math.abs(o.index - at) < 6)) out.push({ value: v, index: at });
   }
+  // Speech-to-text homophones right before a money word: "to dollar skins" is $2.
+  for (const h of text.matchAll(/\b(won|to|too|tree|for|fore|ate|tin)[\s-]+(?:dollars?|bucks?)\b/gi)) {
+    const at = h.index!;
+    if (!out.some(o => Math.abs(o.index - at) < 6)) out.push({ value: HEARD_AS[h[1].toLowerCase()], index: at });
+  }
   while ((m = MONEY_RE.exec(text))) {
     const raw = m[1] ?? m[2];
     const v = raw != null ? wordsToNumber(raw) : null;
     if (v != null && v > 0 && !out.some(o => Math.abs(o.index - m!.index) < 3)) out.push({ value: v, index: m.index });
   }
   return out.sort((a, b) => a.index - b.index);
+}
+
+/** Where the clause holding `index` starts: after a comma, semicolon or full stop ("$2.50" is not one). */
+function clauseStartBefore(text: string, index: number): number {
+  let start = 0;
+  for (const m of text.slice(0, index).matchAll(/[,;]|\.(?!\d)/g)) start = m.index!;
+  return start;
 }
 
 const STOP_WORDS_AFTER_COURSE = /\s+(?:from|off|with|and we|we're|were|today|this|tomorrow|at \d|for|playing|on the|using|teeing|front|back|just)\b|\s+(?:\d+|nine|eighteen)\s+holes?\b|[,.;!?]/i;
@@ -131,7 +146,9 @@ function extractHoles(text: string): { holes: 9 | 18 | null; nine: 'front' | 'ba
 
 const SELF = /^(?:me|myself|i)$/i;
 
-const NOT_A_NAME = /^(?:i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup)$/i;
+const NOT_A_NAME = /^(?:um+|uh+|er+|hmm+|like|so|okay|ok|gonna|guess|think|let'?s|do|i|maybe|yeah|alright|i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup|to|too|giving|gives|gets|him|her|he|she|they|them|shots?|strokes?|pops?|loser|buys|lunch|beers?|drinks|dinner|pride|fun|time|only|wait|not|everyone|each)$/i;
+/** "two dollar skins": a number word is never a player. */
+const NUMBER_WORD_ONLY = new RegExp(String.raw`^(?:${NUMBER_WORD_RE})$`, 'i');
 
 function splitNames(list: string): string[] {
   const items = list
@@ -143,7 +160,7 @@ function splitNames(list: string): string[] {
   // three words, or when the list is all lowercase (dictated, not typed).
   const run = items.some(i => !i.includes(' ')) || items.some(i => i.split(/\s+/).length >= 3) || list === list.toLowerCase();
   const words = run ? items.flatMap(i => i.split(/\s+/)) : items;
-  return words.filter(w => !SELF.test(w) && !NOT_A_NAME.test(w));
+  return words.filter(w => !SELF.test(w) && !NOT_A_NAME.test(w) && !NUMBER_WORD_ONLY.test(w));
 }
 
 const GAME_WORDS = /\b(?:skins?|nassau|match|stableford|ball|wolf|vegas|nines|defender|sixes|round robin|hollywood|total|aggregate|press(?:es)?|carry\s*overs?|point|hole|side|man|bucks?|dollars?|handicaps?|stroke|play|low|high|team|teams|combined|scores?|quarter|cents|game|wins?)\b/i;
@@ -255,7 +272,7 @@ function extractGames(text: string, amounts: Amount[]): PlanGame[] {
 
   return found.map(({ type, index }) => {
     // The amount that belongs to a game is the nearest one in the same clause.
-    const clauseStart = Math.max(text.lastIndexOf(',', index), text.lastIndexOf(';', index), text.lastIndexOf('.', index), 0);
+    const clauseStart = clauseStartBefore(text, index);
     const nextGame = found.find(f => f.index > index)?.index ?? text.length;
     let best: Amount | null = null;
     for (const a of amounts) {
@@ -267,7 +284,8 @@ function extractGames(text: string, amounts: Amount[]): PlanGame[] {
     let shared: number | null = null;
     if (!best && prev) {
       const between = text.slice(prev.index, index);
-      if (/^\S+(?:\s+\S+)?\s+(?:and|&)\s+$/i.test(between)) shared = sharedStake.get(prev.index) ?? null;
+      // "$5 skins and nassau", "a buck skins, nassau and nines": one amount for the list.
+      if (/^\S+(?:\s+\S+)?(?:\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+)$/i.test(between)) shared = sharedStake.get(prev.index) ?? null;
     }
     const near = text.slice(Math.max(0, index - 40), Math.min(text.length, index + 60));
     const perHoleRe = /\b(?:a|per|each) (?:hole|point)\b/i;
@@ -296,8 +314,13 @@ const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * A named shot-sharing format (scramble, alternate shot...) means the team game
  * in the same sentence isn't one the scorecard can play, and "split sixes" is not Sixes.
  */
-function flagUnsupported(text: string, games: PlanGame[]): { unsupported: string[]; games: PlanGame[] } {
-  const unsupported: string[] = [];
+function flagUnsupported(text: string, games: PlanGame[]): { unsupported: PlanUnsupported[]; games: PlanGame[] } {
+  const unsupported: PlanUnsupported[] = [];
+  // Round terms first: what they play for, house rules, rounds the app can't do, not golf.
+  for (const t of ROUND_TERMS) {
+    const hit = t.aliases.find(a => new RegExp(String.raw`(?:^|[^a-z0-9])${escapeRe(a)}s?(?:$|[^a-z0-9])`, 'i').test(text));
+    if (hit) unsupported.push({ said: hit, why: t.why });
+  }
   let kept = games;
   const offlineUnplayable = [
     ...KNOWN_UNPLAYABLE,
@@ -306,7 +329,10 @@ function flagUnsupported(text: string, games: PlanGame[]): { unsupported: string
   for (const g of offlineUnplayable) {
     const hit = g.aliases.find(a => new RegExp(String.raw`\b${escapeRe(a)}s?\b`, 'i').test(text));
     if (!hit) continue;
-    unsupported.push(g.name);
+    // Offline, an AI-only custom game (Daytona without teams...) is something to say again online.
+    unsupported.push(KNOWN_UNPLAYABLE.includes(g)
+      ? { said: g.name, why: classifyUnsupported(hit) }
+      : { said: g.name, why: 'limit', detail: 'set up when you have a connection, so the rules can be read properly.' });
     if (g.teams === 'shot-sharing pairs') kept = kept.filter(x => x.type !== 'match' && x.type !== 'bestball');
     // The unsupported name contains a supported game's word: drop that game.
     kept = kept.filter(x => !new RegExp(String.raw`\b${escapeRe(x.type)}\b`, 'i').test(hit));
@@ -348,6 +374,11 @@ function extractHandicaps(text: string): RoundPlan['handicaps'] {
   return null;
 }
 
+/** Mini golf, disc golf, bowling...: not a round MATCH scores, so no games are set up for it. */
+function notGolfHasNoGames(r: { unsupported: PlanUnsupported[]; games: PlanGame[] }) {
+  return r.unsupported.some(u => u.why === 'not_golf') ? { ...r, games: [] } : r;
+}
+
 export function localParse(text: string): RoundPlan {
   const clean = text.replace(/\s+/g, ' ').trim();
   const amounts = amountsSaid(clean);
@@ -367,7 +398,7 @@ export function localParse(text: string): RoundPlan {
       const h = /\b(?:i'?m|i am)\s+an?\s+(\d{1,2}(?:\.\d)?)\b(?!\s*(?:dollars?|bucks?))/i.exec(clean);
       return h ? Number(h[1]) : null;
     })(),
-    ...flagUnsupported(clean, presetGames(clean, extractGames(clean, amounts), players, amounts)),
+    ...notGolfHasNoGames(flagUnsupported(clean, presetGames(clean, extractGames(clean, amounts), players, amounts))),
     handicaps: extractHandicaps(clean),
   };
 }
@@ -383,6 +414,11 @@ export function unsaidAmounts(plan: RoundPlan, text: string): { type: PlanGameTy
   for (const m of text.matchAll(new RegExp(String.raw`\b((?:${NUMBER_WORD_RE})(?:[\s-](?:${NUMBER_WORD_RE}))*)\b`, 'gi'))) {
     const v = wordsToNumber(m[1]);
     if (v != null) said.add(v);
+  }
+  // Speech-to-text writes "two dollar" as "to dollar", "four bucks" as "for bucks". Only
+  // right before a money word, so "with Jack to play" is never read as $2.
+  for (const m of text.matchAll(/\b(won|to|too|tree|for|fore|ate|tin)[\s-]+(?:dollars?|bucks?)\b/gi)) {
+    said.add(HEARD_AS[m[1].toLowerCase()]);
   }
   return plan.games.filter(g => g.stake != null && !said.has(g.stake)).map(g => ({ type: g.type, stake: g.stake! }));
 }

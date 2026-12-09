@@ -8,13 +8,16 @@
  */
 import type { GameConfig, HoleInfo } from '@/types/golf';
 import type {
-  DraftAssumption, DraftIssue, DraftPlayer, PlanGameType, PlanSource, RoundPlan,
+  DraftAssumption, DraftIssue, DraftNote, DraftOverrides, DraftPlayer, PlanGameType, PlanSource, RoundPlan,
 } from './types';
 import { displayName, matchFriend, type FriendLike } from './names';
 import { courseDisplayName, courseQueryVariants, pickCourse, type CourseCandidate } from './courseMatch';
 import { chooseTee, type TeeLike } from './teeMatch';
-import { playedAsType, resolveGames } from './games';
+import { GAME_LABEL, gameKey, playedAsType, resolveGames } from './games';
 import { unsaidAmounts } from './localParse';
+import { explainUnsupported, isNotARound, playsForNoMoney } from './notes';
+
+export type { DraftOverrides } from './types';
 
 export interface CourseTee extends TeeLike {
   holes?: { par: number; yardage?: number; handicap?: number }[];
@@ -33,16 +36,6 @@ export interface DraftDeps {
   /** Max players for the user's tier (TIER_LIMITS). */
   maxPlayers: number;
   generateId: () => string;
-}
-
-/** Choices the user made on the review screen. Re-running buildDraft with them is how edits apply. */
-export interface DraftOverrides {
-  course?: CourseCandidate;
-  teeName?: string;
-  /** Spoken name (lower-case) -> friend profile id, or null to keep them a guest. */
-  friendFor?: Record<string, string | null>;
-  /** Games the user chose to leave out (e.g. Pro games on a free account). */
-  dropGames?: PlanGameType[];
 }
 
 export interface DraftCourse {
@@ -68,10 +61,16 @@ export interface RoundDraft {
   players: DraftPlayer[];
   games: GameConfig[];
   needsPro: PlanGameType[];
+  /** Game id -> game key, so the review screen can change a game's amount or teams. */
+  gameKeys: Record<string, string>;
   handicapMode: 'full' | 'none' | 'percent';
   handicapPercent: number | null;
   assumptions: DraftAssumption[];
   issues: DraftIssue[];
+  /** Things said that weren't set up, each explained (never blocking). */
+  notes: DraftNote[];
+  /** Nothing said describes a round: the screen asks again instead of reviewing. */
+  notARound: boolean;
 }
 
 const MAX_SEARCHES = 4;
@@ -169,7 +168,7 @@ export function resolvePlayers(
         key, name: displayName(said), kind: 'guest', profileId: null, handicap: p.handicap,
         saidAs: said, spoken: said, alternatives: m.candidates.map(c => ({ profileId: c.profileId, name: c.name, handicap: c.handicap })),
       });
-      issues.push({ field: 'players', message: `Which ${displayName(said)}? ${m.candidates.map(c => c.name).join(' or ')}` });
+      issues.push({ field: 'players', code: 'player_ambiguous', message: `Which ${displayName(said)}? ${m.candidates.map(c => c.name).join(' or ')}` });
     } else {
       players.push({
         key, name: displayName(said), kind: 'guest', profileId: null, handicap: p.handicap,
@@ -185,11 +184,23 @@ export function resolvePlayers(
   if (!plan.userPlaying) {
     // Seat 1 of every round is the person who starts it (useCreateSupabaseRound), so a
     // scorekeeper who isn't playing would be scored as the first player.
-    issues.push({ field: 'players', message: "Keeping score without playing isn't supported yet. Have one of the players start the round" });
+    issues.push({
+      field: 'players', code: 'not_playing',
+      message: "Keeping score without playing isn't supported yet. Have one of the players start the round, or play in it yourself",
+      fixes: [{ label: "I'm playing too", apply: { userPlaying: true } }],
+    });
   }
-  if (!players.length) issues.push({ field: 'players', message: 'Who is playing?' });
+  if (!players.length) {
+    issues.push({ field: 'players', code: 'no_players', message: 'Who is playing?', fixes: [{ label: 'Say who', open: 'edit' }] });
+  }
   if (players.length > deps.maxPlayers) {
-    issues.push({ field: 'players', message: `${players.length} players is over your limit of ${deps.maxPlayers}` });
+    issues.push({
+      field: 'players', code: 'player_limit',
+      message: deps.maxPlayers >= 8
+        ? `${players.length} players is more than one round holds (8). Start a round for each group`
+        : `${players.length} players is over your limit of ${deps.maxPlayers}`,
+      fixes: deps.maxPlayers >= 8 ? [{ label: 'Say it again', open: 'edit' }] : [{ label: 'Unlock with Pro', open: 'paywall' }, { label: 'Say it again', open: 'edit' }],
+    });
   }
   return { players, issues, assumptions };
 }
@@ -203,6 +214,11 @@ export async function buildDraft(
 ): Promise<RoundDraft> {
   const issues: DraftIssue[] = [];
   const assumptions: DraftAssumption[] = [];
+  const acknowledged = overrides.acknowledged ?? [];
+  // Review-screen answers that change what was said.
+  if (overrides.userPlaying) plan = { ...plan, userPlaying: true };
+  if (overrides.handicaps === 'full') plan = { ...plan, handicaps: { mode: 'full', percent: null } };
+  const notARound = isNotARound(plan);
 
   // ── Course + tee ──
   let course: DraftCourse | null = null;
@@ -220,12 +236,12 @@ export async function buildDraft(
       if (!details) assumptions.push({ field: 'course', message: `Couldn't load the scorecard for ${course.name}; using par 4s` });
     } else if (pick.kind === 'choose') {
       courseChoices = pick.candidates;
-      issues.push({ field: 'course', message: `Which "${plan.course.query}"?` });
+      issues.push({ field: 'course', code: 'course', message: `Which "${plan.course.query}"?`, fixes: [{ label: 'Pick the course', open: 'course' }] });
     } else {
-      issues.push({ field: 'course', message: `Couldn't find "${plan.course.query}". Search for it` });
+      issues.push({ field: 'course', code: 'course', message: `Couldn't find "${plan.course.query}". Search for it`, fixes: [{ label: 'Search', open: 'course' }] });
     }
   } else {
-    issues.push({ field: 'course', message: 'Which course?' });
+    issues.push({ field: 'course', code: 'course', message: 'Which course?', fixes: [{ label: 'Search', open: 'course' }] });
   }
 
   const teeChoices = teesOf(course?.details ?? null);
@@ -258,7 +274,11 @@ export async function buildDraft(
   const handicapPercent = handicapMode === 'percent' ? plan.handicaps?.percent ?? null : null;
   if (handicapMode === 'percent') {
     if (handicapPercent == null || handicapPercent <= 0 || handicapPercent > 100) {
-      issues.push({ field: 'players', message: 'Check the handicap percentage' });
+      issues.push({
+        field: 'players', code: 'handicap_percent',
+        message: handicapPercent == null ? 'What percentage of handicaps?' : `${handicapPercent}% of handicaps? It has to be between 1% and 100%`,
+        fixes: [{ label: 'Use full handicaps', apply: { handicaps: 'full' } }, { label: 'Say it again', open: 'edit' }],
+      });
     } else {
       // A percentage allowance scales the index, and so the playing handicap, by the same factor.
       players = players.map(pl => ({
@@ -278,6 +298,8 @@ export async function buildDraft(
     // is played as a custom game, so "Start without Custom game" must drop it).
     games: plan.games.filter(x => !dropped.has(x.type) && !dropped.has(playedAsType(x, players.length))), players, isPro: deps.isPro, useNet: handicapMode !== 'none', generateId: deps.generateId,
     holes: holeInfo.map(h => h.number),
+    overrides,
+    noMoney: playsForNoMoney(plan),
   });
   issues.push(...g.issues);
   assumptions.push(...g.assumptions);
@@ -285,13 +307,26 @@ export async function buildDraft(
     const order = g.playerOrder;
     players = [...players].sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));
   }
-  if (!plan.games.length) assumptions.push({ field: 'games', message: 'No game said, so just keeping score' });
-  for (const u of plan.unsupported) assumptions.push({ field: 'games', message: `Not set up: ${u}` });
+  if (!plan.games.length && !notARound) assumptions.push({ field: 'games', message: 'No game said, so just keeping score' });
+  const explained = explainUnsupported(plan.unsupported, acknowledged);
+  issues.push(...explained.issues);
 
   // An amount from the AI that the golfer never said is not trusted.
   if (source === 'ai') {
     for (const u of unsaidAmounts(plan, text)) {
-      issues.push({ field: 'games', message: `Check the ${u.type} amount: $${u.stake} wasn't in what you said` });
+      const game = plan.games.find(x => x.type === u.type && x.stake === u.stake);
+      const key = game ? gameKey(game) : u.type;
+      const ack = `unsaid:${key}`;
+      if (overrides.stakeFor?.[key] != null || acknowledged.includes(ack)) continue;
+      if (overrides.dropKeys?.includes(key) || dropped.has(u.type)) continue;
+      // Already blocked for another reason (wrong player count, teams): one problem at a time.
+      if (issues.some(i => i.key === key)) continue;
+      const amount = Number.isInteger(u.stake) ? `$${u.stake}` : `$${u.stake.toFixed(2)}`;
+      issues.push({
+        field: 'games', code: 'stake_unsaid', key: ack,
+        message: `Check the ${game?.custom?.name ?? GAME_LABEL[u.type] ?? u.type} amount: ${amount} wasn't in what you said`,
+        fixes: [{ label: `Keep ${amount}`, apply: { acknowledged: [ack] } }, { label: 'Change it', open: 'stake', target: key }],
+      });
     }
   }
 
@@ -310,14 +345,17 @@ export async function buildDraft(
     players,
     games: g.games,
     needsPro: g.needsPro,
+    gameKeys: g.keys,
     handicapMode,
     handicapPercent,
     assumptions,
     issues,
+    notes: explained.notes,
+    notARound,
   };
 }
 
 /** True when the draft can become a round right now. */
 export function canTeeOff(d: RoundDraft): boolean {
-  return d.issues.length === 0 && d.needsPro.length === 0 && !!d.course;
+  return !d.notARound && d.issues.length === 0 && d.needsPro.length === 0 && !!d.course;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateLiveMoney } from './moneyTracker';
+import { liveMoney } from '@/test/roundFixtures';
 import { PlayerWithScores, GameConfig, HoleInfo, Score } from '@/types/golf';
 
 const holeInfo: HoleInfo[] = [
@@ -53,7 +53,7 @@ describe('calculateLiveMoney — house game (skins)', () => {
         { id: 'settlement_unit_value', value: 50 },
       ],
     };
-    const result = calculateLiveMoney(players, scores3holes, [game], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [game], holeInfo, [], 3);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     const bob = result.players.find(p => p.playerId === 'p2')!;
 
@@ -77,7 +77,7 @@ describe('calculateLiveMoney — house game (skins)', () => {
         { id: 'settlement_unit_value', value: 10 },
       ],
     };
-    const result = calculateLiveMoney(players, tiedScores, [game], holeInfo, [], 2);
+    const result = liveMoney(players, tiedScores, [game], holeInfo, [], 2);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     // Hole 1 tied (carry 1), hole 2 Alice wins (value=2). potPerSkin=10*2=20
     // Alice: 2*20 - 2*10 = 40-20=+20. Bob: 0*20 - 2*10 = -20
@@ -94,7 +94,7 @@ describe('calculateLiveMoney — house game (skins)', () => {
         { id: 'bonus_birdie_unit', value: 10 },
       ],
     };
-    const result = calculateLiveMoney(players, scores3holes.slice(0, 2), [game], holeInfo, [], 1);
+    const result = liveMoney(players, scores3holes.slice(0, 2), [game], holeInfo, [], 1);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     const bob = result.players.find(p => p.playerId === 'p2')!;
     // Skin: Alice wins. potPerSkin=5*2=10. contribution=1*5=5. skin=10-5=+5
@@ -114,7 +114,7 @@ describe('calculateLiveMoney — house game (skins)', () => {
       ],
     };
     // Should not throw — custom primitives are ignored by buildScoringConfig
-    const result = calculateLiveMoney(players, scores3holes, [game], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [game], holeInfo, [], 3);
     expect(result.players.length).toBe(2);
     expect(result.players.some(p => p.currentBalance !== 0)).toBe(true);
   });
@@ -123,7 +123,7 @@ describe('calculateLiveMoney — house game (skins)', () => {
 describe('calculateLiveMoney — standard game types', () => {
   it('tracks skins game', () => {
     const game: GameConfig = { id: 'g1', type: 'skins', stakes: 5, carryover: true };
-    const result = calculateLiveMoney(players, scores3holes, [game], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [game], holeInfo, [], 3);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     const breakdown = result.breakdown.get('p1')!;
     expect(breakdown.skins).toBeGreaterThan(0);
@@ -132,14 +132,14 @@ describe('calculateLiveMoney — standard game types', () => {
 
   it('tracks nassau game', () => {
     const game: GameConfig = { id: 'g1', type: 'nassau', stakes: 10 };
-    const result = calculateLiveMoney(players, scores3holes, [game], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [game], holeInfo, [], 3);
     // Nassau with only 3 holes scored — front 9 not complete, may not settle yet
     expect(result.players.length).toBe(2);
   });
 
   it('tracks match play game', () => {
     const game: GameConfig = { id: 'g1', type: 'match', stakes: 5 };
-    const result = calculateLiveMoney(players, scores3holes, [game], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [game], holeInfo, [], 3);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     const breakdown = result.breakdown.get('p1')!;
     // Match play is a flat stake on the match: Alice leads 3 up → +$5 (not $5 per hole)
@@ -152,7 +152,7 @@ describe('calculateLiveMoney — standard game types', () => {
       { id: 'g1', type: 'skins', stakes: 5, carryover: true },
       { id: 'g2', type: 'match', stakes: 10 },
     ];
-    const result = calculateLiveMoney(players, scores3holes, [games[0], games[1]], holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, [games[0], games[1]], holeInfo, [], 3);
     const alice = result.players.find(p => p.playerId === 'p1')!;
     const breakdown = result.breakdown.get('p1')!;
     expect(breakdown.skins).toBeGreaterThan(0);
@@ -171,7 +171,7 @@ describe('calculateLiveMoney — standard game types', () => {
       },
       { id: 'g2', type: 'match', stakes: 5 },
     ];
-    const result = calculateLiveMoney(players, scores3holes, games, holeInfo, [], 3);
+    const result = liveMoney(players, scores3holes, games, holeInfo, [], 3);
     const breakdown = result.breakdown.get('p1')!;
     expect(breakdown.houseGame).toBe(150);
     expect(breakdown.match).toBe(5); // flat stake

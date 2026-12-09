@@ -132,13 +132,8 @@ export default defineConfig(({ mode }) => ({
             '@radix-ui/react-dropdown-menu',
             '@radix-ui/react-tabs',
             '@radix-ui/react-switch',
-            '@radix-ui/react-select',
-            '@radix-ui/react-accordion',
             '@radix-ui/react-checkbox',
-            '@radix-ui/react-toast',
             '@radix-ui/react-tooltip',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-scroll-area',
           ],
           'vendor-motion': ['framer-motion'],
           // html5-qrcode is dynamically imported inside QRCodeScanner so it
@@ -146,7 +141,11 @@ export default defineConfig(({ mode }) => ({
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-query': ['@tanstack/react-query'],
           'vendor-utils': ['date-fns', 'clsx', 'tailwind-merge', 'sonner'],
-          'vendor-sentry': ['@sentry/react'],
+          // Sentry is not grouped here on purpose: lib/sentrySdk.ts and
+          // lib/sentryReplay.ts are both dynamically imported after first paint,
+          // and leaving Sentry ungrouped lets Rollup split Session Replay (the
+          // biggest part) into its own chunk that loads a few seconds later.
+          // PostHog is likewise only reached through a dynamic import.
           'vendor-posthog': ['posthog-js'],
           'vendor-capacitor': [
             '@capacitor/core',

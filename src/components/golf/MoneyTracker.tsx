@@ -2,29 +2,26 @@ import { useMemo, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, TrendingDown, Flame, Sparkles, ChevronRight } from 'lucide-react';
-import { PlayerWithScores, GameConfig, HoleInfo, Score, Press } from '@/types/golf';
+import { PlayerWithScores, Round, Score } from '@/types/golf';
 import { PropBet } from '@/types/betting';
-import { calculateLiveMoney, formatMoney, getMoneyColor } from '@/lib/games/moneyTracker';
+import { calculateLiveMoney, getMoneyColor } from '@/lib/games/moneyTracker';
+import { formatMoney } from '@/lib/formatMoney';
 import { liveMoneyThroughHole } from '@/lib/scorecardProgress';
 import { BettingBreakdownSheet } from './BettingBreakdownSheet';
 import { cn } from '@/lib/utils';
 
 interface MoneyTrackerProps {
+  round: Round;
   players: PlayerWithScores[];
   scores: Score[];
-  games: GameConfig[];
-  holeInfo: HoleInfo[];
-  presses: Press[];
   currentHole: number;
   propBets?: PropBet[];
 }
 
 export function MoneyTracker({
+  round,
   players,
   scores,
-  games,
-  holeInfo,
-  presses,
   currentHole,
   propBets,
 }: MoneyTrackerProps) {
@@ -34,6 +31,8 @@ export function MoneyTracker({
   // Calculate money state for current hole
   const currentMoney = useMemo(() => {
     // Show money tracker if there are games OR prop bets with winners
+    const games = round.games ?? [];
+    const holeInfo = round.holeInfo ?? [];
     const hasGames = games.length > 0;
     const hasPropBetWinners = propBets && propBets.some(pb => pb.winnerId);
 
@@ -44,16 +43,16 @@ export function MoneyTracker({
     // "All even" while the games below showed real winnings).
     const throughHole = liveMoneyThroughHole(scores, currentHole, holeInfo.length || 18);
 
+    // Same calculation as settle-up (computeRoundMoney), through this hole.
+    const input = { round, players, scores, propBets };
+
     // Previous hole's money state, for the per-hole change arrows
     const previousMoney = throughHole > 1
-      ? new Map(
-          calculateLiveMoney(players, scores, games, holeInfo, presses, throughHole - 1, undefined, propBets)
-            .players.map(p => [p.playerId, p.currentBalance])
-        )
+      ? new Map(calculateLiveMoney(input, throughHole - 1).players.map(p => [p.playerId, p.currentBalance]))
       : undefined;
 
-    return calculateLiveMoney(players, scores, games, holeInfo, presses, throughHole, previousMoney, propBets);
-  }, [players, scores, games, holeInfo, presses, currentHole, propBets]);
+    return calculateLiveMoney(input, throughHole, previousMoney);
+  }, [round, players, scores, currentHole, propBets]);
 
   // Prepare breakdown data for the sheet - must be before early return
   const breakdownPlayers = useMemo(() => {
@@ -131,7 +130,7 @@ export function MoneyTracker({
                 <Sparkles className="w-3 h-3" />
               )}
               <span>
-                {currentMoney.biggestSwing.playerName.split(' ')[0]} {formatMoney(currentMoney.biggestSwing.amount)}
+                {currentMoney.biggestSwing.playerName.split(' ')[0]} {formatMoney(currentMoney.biggestSwing.amount, { cents: 'always' })}
               </span>
             </motion.div>
           )}
@@ -198,7 +197,7 @@ export function MoneyTracker({
                       ) : (
                         <TrendingDown className="w-3 h-3" />
                       )}
-                      <span>{formatMoney(player.change)}</span>
+                      <span>{formatMoney(player.change, { cents: 'always' })}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>

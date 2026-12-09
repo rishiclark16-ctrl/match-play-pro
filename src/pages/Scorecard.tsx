@@ -11,6 +11,7 @@ import { ScorecardBanners } from '@/components/golf/ScorecardBanners';
 import { MoneyTracker } from '@/components/golf/MoneyTracker';
 import { useResumeHole } from '@/hooks/useResumeHole';
 import { ScorecardBody } from '@/components/golf/scorecard/ScorecardBody';
+import { WolfPickBar } from '@/components/golf/scorecard/WolfPickBar';
 import { PlayoffMode } from '@/components/golf/PlayoffMode';
 import { FinishOptionsOverlay } from '@/components/golf/FinishOptionsOverlay';
 import { ScorecardBottomBar } from '@/components/golf/ScorecardBottomBar';
@@ -72,6 +73,7 @@ export default function Scorecard() {
     addPress: addPressToSupabase,
     completeRound: completeRoundSupabase,
     updateGames: updateGamesSupabase,
+    saveWolfPick,
     loading: supabaseLoading,
     notFound: roundNotFound,
     error: roundLoadError,
@@ -327,6 +329,9 @@ export default function Scorecard() {
     completeRoundLocal,
     sendRoundCompletionNotifications,
     setShowWinnerModal,
+    // Only scorekeepers finish a synced round; a phone-only round has no server rules.
+    isServerRound: supabaseRound !== null,
+    canFinish: supabaseRound === null || canEditScores,
   });
 
   const handleAddPress = useCallback((press: Press) => {
@@ -489,6 +494,10 @@ export default function Scorecard() {
           scrollBehavior: 'smooth',
         }}
       >
+        {playoffHole === 0 && (
+          <WolfPickBar round={round} players={playersWithScores} scores={roundScores} currentHole={currentHole}
+            canEdit={canEditScores} onSavePick={saveWolfPick} onGoToHole={setCurrentHole} />
+        )}
         <ScorecardBody
           round={round}
           playersWithScores={playersWithScores}

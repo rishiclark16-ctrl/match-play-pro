@@ -1,23 +1,30 @@
 import { motion } from 'framer-motion';
 import { Crown, Dog } from 'lucide-react';
 import { Round, PlayerWithScores } from '@/types/golf';
-import { WolfResult, getWolfForHole } from '@/lib/games/wolf';
+import { WolfResult, wolfForHole } from '@/lib/games/wolf';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge, SPRING } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function WolfSection({
   wolfGame,
   wolfResult,
   players,
   currentHole,
+  totalHoles = 18,
+  pickNeeded = [],
 }: {
   wolfGame: NonNullable<Round['games']>[number];
   wolfResult: WolfResult;
   players: PlayerWithScores[];
   currentHole: number;
+  totalHoles?: number;
+  /** Scored holes with no recorded pick: not counted in the money yet. */
+  pickNeeded?: number[];
 }) {
-  const currentWolf = getWolfForHole(players, currentHole);
+  const pick = wolfGame.wolfPicks?.find(p => p.holeNumber === currentHole);
+  const currentWolf = (pick && players.find(p => p.id === pick.wolfId))
+    || wolfForHole(players, currentHole, wolfResult.results, totalHoles);
   const lastHoleResult = wolfResult.results[wolfResult.results.length - 1];
 
   return (
@@ -36,10 +43,10 @@ export function WolfSection({
       {/* Current wolf */}
       {currentWolf && (
         <div className="flex items-center gap-2 px-3 py-2 rounded-[14px] bg-[#0F1F17] text-white">
-          <Crown className="w-4 h-4 text-[#14532D] shrink-0" />
+          <Crown className="w-4 h-4 text-[#BEF264] shrink-0" aria-hidden />
           <div className="flex-1">
             <p className="text-[12px] font-semibold text-white/50">
-              Current Wolf · H{currentHole}
+              Wolf · hole {currentHole}
             </p>
             <p className="text-sm font-bold">{currentWolf.name}</p>
           </div>
@@ -49,6 +56,15 @@ export function WolfSection({
             </span>
           )}
         </div>
+      )}
+
+      {pickNeeded.length > 0 && (
+        <p
+          data-testid="wolf-pick-needed"
+          className="px-3 py-2 rounded-[14px] bg-[#FDECEA] text-[13px] font-semibold text-[#B42318]"
+        >
+          {pickNeeded.length === 1 ? 'Hole' : 'Holes'} {pickNeeded.join(', ')} {pickNeeded.length === 1 ? 'needs' : 'need'} the wolf's pick. Not counted until it's in.
+        </p>
       )}
 
       {/* Last hole context */}
@@ -106,7 +122,7 @@ export function WolfSection({
                     standing.earnings === 0 && 'text-[#5A6B61]',
                   )}
                 >
-                  {signedMoney(standing.earnings)}
+                  {formatMoney(standing.earnings)}
                 </span>
               </motion.div>
             );

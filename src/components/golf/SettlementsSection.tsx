@@ -6,7 +6,8 @@ import { TrackedSettlement, useSettlementTracking } from '@/hooks/useSettlementT
 import { hapticSuccess, hapticLight } from '@/lib/haptics';
 import { toast } from 'sonner';
 import { CollapsibleResults, InitialBadge, Pill, ResultsCard } from './results/resultsUi';
-import { firstName, formatMoney, MONEY_EVEN, MONEY_OWED, MONEY_WON } from './results/resultsFormat';
+import { firstName, MONEY_EVEN, MONEY_OWED, MONEY_WON } from './results/resultsFormat';
+import { formatMoney } from '@/lib/formatMoney';
 
 type SettlementStats = ReturnType<typeof useSettlementTracking>['stats'];
 

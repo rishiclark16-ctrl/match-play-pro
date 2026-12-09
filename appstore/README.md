@@ -28,3 +28,15 @@ they should appear. The same numbers are used for iPhone and iPad.
   or pick the page in Apple Search Ads.
 
 Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
+
+`promotionalText` is optional: leave it out to keep the text already set in App Store Connect (the hand-made MATCH GOLF page does this).
+
+## App description
+
+`appstore/description.txt` is the App Store description. `product-pages.mjs submit --with-app` sets it on every language of the version being submitted. Apple only accepts a description change on a version open for editing, so edits go live with the next release. Write paragraphs as single lines: App Store Connect keeps every line break.
+
+## Listing text and featuring nomination
+
+`appstore/listing.json` holds the promotional text, subtitle and keywords. `listing.mjs promo` (App Store task `listing-promo`) sets the promotional text on the live version and any newer one, with no review. The subtitle and keywords go out with the next release via `submit --with-app`. Keywords: comma-separated, no spaces, 100 characters, and no words already in the name or subtitle.
+
+`appstore/nomination.json` is a featuring nomination for Apple's editors. Task `nominate` creates or updates the draft; `nominate-submit` sends it.

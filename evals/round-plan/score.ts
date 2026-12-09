@@ -4,6 +4,7 @@
  * was best, expected aggregate").
  */
 import type { PlanCustomSpec, PlanGame, RoundPlan } from '../../src/lib/roundPlan/types';
+import { isNotARound } from '../../src/lib/roundPlan/notes';
 import { FRIENDS, type EvalCase, type GameExpect } from './cases';
 import { matchFriend, type FriendLike } from '../../src/lib/roundPlan/names';
 
@@ -122,11 +123,21 @@ export function scoreCase(c: EvalCase, plan: RoundPlan): CaseScore {
     if (extra.length) f.push(`unexpected games: ${extra.join(', ')}`);
   }
 
+  const items = plan.unsupported.map(u => (typeof u === 'string' ? { said: u, why: null } : u));
+  const said = items.map(u => u.said).join(' | ').toLowerCase();
   if (e.unsupported) {
-    const said = plan.unsupported.join(' | ').toLowerCase();
     // Each keyword is a case-insensitive pattern ("net|medal" accepts either word).
     for (const k of e.unsupported) if (!new RegExp(k, 'i').test(said)) f.push(`unsupported should mention "${k}" (got: ${said || 'nothing'})`);
   }
+  for (const w of e.why ?? []) {
+    // The item that names it must carry one of the accepted reasons.
+    const hit = items.filter(u => new RegExp(w.said, 'i').test(u.said));
+    const ok = (Array.isArray(w.why) ? w.why : [w.why]);
+    if (!hit.length) f.push(`unsupported should name "${w.said}" as ${ok.join(' or ')} (got: ${said || 'nothing'})`);
+    else if (!hit.some(u => u.why && ok.includes(u.why))) f.push(`"${w.said}" was ${hit.map(u => u.why).join('/')}, expected ${ok.join(' or ')}`);
+  }
+  if (e.nothingUnsupported && items.length) f.push(`nothing should be flagged, got: ${said}`);
+  if (e.notARound != null && isNotARound(plan) !== e.notARound) f.push(e.notARound ? 'should not describe a round' : 'should describe a round');
 
   if (e.course) {
     const c2 = plan.course;

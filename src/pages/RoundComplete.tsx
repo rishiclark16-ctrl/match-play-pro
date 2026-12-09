@@ -8,7 +8,6 @@ import { useSettings } from '@/hooks/useSettings';
 import { usePropBets } from '@/hooks/usePropBets';
 import { useSettlementTracking } from '@/hooks/useSettlementTracking';
 import { useRoundData } from '@/hooks/useRoundData';
-import { useGameResults } from '@/hooks/useGameResults';
 import { useRoundHighlights } from '@/hooks/useRoundHighlights';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -143,17 +142,9 @@ export default function RoundComplete() {
     useNetScoring: settings.useNetScoring,
   });
 
-  // Calculate game results (depends on playersWithScores)
-  const gameResults = useGameResults({
-    round,
-    players: rawPlayers,
-    scores: rawScores,
-    presses,
-    playersWithScores,
-  });
-
-  // Settlements + ghost pot + house game + junk summary (depends on gameResults)
+  // Money (one calculation for the whole app) + ghost pot + house game + junk summary
   const {
+    gameResults,
     settlements,
     ghostPotEntries,
     ghostPotAmount,
@@ -167,10 +158,8 @@ export default function RoundComplete() {
     round,
     rawPlayers,
     rawScores,
-    playersWithScores,
-    matchPlayResult,
+    presses,
     ghostPlayerIds,
-    gameResults,
     propBets,
   });
 

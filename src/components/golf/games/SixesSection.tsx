@@ -3,7 +3,7 @@ import { PlayerWithScores } from '@/types/golf';
 import { SixesResult } from '@/lib/games/sixes';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge } from './shared';
-import { signedMoney } from './money';
+import { formatMoney } from '@/lib/formatMoney';
 
 export function SixesSection({
   sixesGame,
@@ -111,7 +111,7 @@ export function SixesSection({
                 standing.earnings === 0 && 'text-[#5A6B61]',
               )}
             >
-              {signedMoney(standing.earnings)}
+              {formatMoney(standing.earnings)}
             </span>
           </div>
         ))}

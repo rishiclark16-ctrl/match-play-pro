@@ -6,10 +6,10 @@ import { logger } from "./lib/logger";
 import App from "./App.tsx";
 import "./index.css";
 
-// Initialize Sentry error tracking before app renders
+// Error tracking and analytics. Both SDKs load after the first paint (see
+// lib/sentry.ts and lib/posthog.ts); errors and events from before then are
+// queued, not lost. initSentry() also starts catching uncaught errors now.
 initSentry();
-
-// Initialize PostHog analytics
 initPostHog();
 
 // Register service worker only on web (not in Capacitor native app)
@@ -30,15 +30,15 @@ if (!isCapacitor && 'serviceWorker' in navigator) {
   });
 }
 
-// Global error handlers for uncaught errors
+// Global error handlers for uncaught errors. Sentry reports these itself (its
+// own handlers, or initSentry's queue before the SDK has loaded), so they're
+// logged here without a second report.
 window.addEventListener('error', (event) => {
-  // Sentry will catch these automatically, but we can add custom handling
-  logger.error('Uncaught error', event.error);
+  logger.error('Uncaught error', event.error, { report: false });
 });
 
 window.addEventListener('unhandledrejection', (event) => {
-  // Sentry will catch these automatically, but we can add custom handling
-  logger.error('Unhandled promise rejection', event.reason);
+  logger.error('Unhandled promise rejection', event.reason, { report: false });
 });
 
 createRoot(document.getElementById("root")!).render(<App />);

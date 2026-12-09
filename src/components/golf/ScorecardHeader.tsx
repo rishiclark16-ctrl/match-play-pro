@@ -159,15 +159,19 @@ export function ScorecardHeader({
                 Reset this hole
               </DropdownMenuItem>
 
-              <DropdownMenuSeparator />
-
-              <DropdownMenuItem
-                onClick={onShowEndDialog}
-                className="rounded-[14px] text-[15px] font-medium min-h-[44px] px-3 text-destructive hover:bg-destructive/10 focus:bg-destructive/10 focus:text-destructive"
-              >
-                <Flag className="w-4 h-4 mr-2" />
-                End round early
-              </DropdownMenuItem>
+              {/* Only scorekeepers can finish a round (useFinishRound + finish_round()). */}
+              {canEditScores && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={onShowEndDialog}
+                    className="rounded-[14px] text-[15px] font-medium min-h-[44px] px-3 text-destructive hover:bg-destructive/10 focus:bg-destructive/10 focus:text-destructive"
+                  >
+                    <Flag className="w-4 h-4 mr-2" />
+                    End round early
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -7,21 +7,27 @@
  *   bun evals/round-plan/run.ts --repeat=3        # each case 3 times (consistency)
  *   bun evals/round-plan/run.ts --local           # the offline parser instead (free)
  *   bun evals/round-plan/run.ts --model=claude-haiku-5-5 --effort=low
+ *   bun evals/round-plan/run.ts --set=classify    # the held-out classification set (classifyCases.ts); --set=all for both
  *   EVAL_ENDPOINT=https://<project>.supabase.co/functions/v1/plan-round-eval EVAL_TOKEN=... EVAL_APIKEY=<anon key> \
  *     bun evals/round-plan/run.ts                 # through the plan-round-eval edge function (the app's key)
  *
  * Writes evals/round-plan/results/<timestamp>.json and prints failures as bug reports.
- * A full live run is ~85 requests at effort low: roughly $1–2 on Claude Opus 5.5.
+ * A full live run is ~200 requests at effort medium (production): roughly $1.70 on Claude Opus 5.5.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CASES, FRIENDS, type EvalCase } from './cases';
+import { CLASSIFY_CASES } from './classifyCases';
 import { scoreCase, type CaseScore } from './score';
 import { PLAN_SCHEMA, SYSTEM, userContent, wireToPlan } from '../../supabase/functions/_shared/planRoundPrompt';
 import { localParse } from '../../src/lib/roundPlan/localParse';
 import type { RoundPlan } from '../../src/lib/roundPlan/types';
+import { normalizeUnsupported } from '../../src/lib/roundPlan/notes';
+
+/** What the app does with a plan from the server (planRoundClient). */
+const asApp = (plan: RoundPlan): RoundPlan => ({ ...plan, unsupported: normalizeUnsupported(plan.unsupported) });
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const [k, v] = a.replace(/^--/, '').split('=');
@@ -30,7 +36,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 const local = args.local === 'true';
 // Default: the production model (keep in step with supabase/functions/plan-round/index.ts).
 const MODEL = args.model ?? 'claude-opus-5-5';
-const EFFORT = args.effort ?? 'low';
+const EFFORT = args.effort ?? 'medium';
 const ENDPOINT = process.env.EVAL_ENDPOINT;
 // $ per 1M tokens: input, output. Cache reads are 5% of input, cache writes 125%.
 const PRICES: Record<string, [number, number]> = {
@@ -39,7 +45,9 @@ const PRICES: Record<string, [number, number]> = {
 const repeat = Math.max(1, Number(args.repeat ?? 1));
 const grep = args.grep ? new RegExp(args.grep, 'i') : null;
 // The offline parser is only scored on what it can set up without the AI.
-const cases = CASES.filter(c => (!grep || grep.test(c.id)) && !(local && c.aiOnly));
+const SET = args.set ?? 'main';
+const SOURCE = SET === 'classify' ? CLASSIFY_CASES : SET === 'all' ? [...CASES, ...CLASSIFY_CASES] : CASES;
+const cases = SOURCE.filter(c => (!grep || grep.test(c.id)) && !(local && c.aiOnly));
 
 const client = local || ENDPOINT ? null : new Anthropic({ timeout: 60_000, maxRetries: 2 });
 let inputTokens = 0;
@@ -79,7 +87,7 @@ async function planWithEndpoint(c: EvalCase): Promise<{ plan: RoundPlan | null; 
       }
       // The server ran plan-round's own checks (validate.ts): score what the app would get.
       if (!body.plan) return { plan: null, error: `rejected by plan-round checks: ${body.finalError}`, ms: Date.now() - started };
-      return { plan: body.plan, ms: Date.now() - started };
+      return { plan: asApp(body.plan), ms: Date.now() - started };
     } catch (err) {
       if (attempt < 2) continue;
       return { plan: null, error: String(err), ms: Date.now() - started };
@@ -109,7 +117,7 @@ async function planWithModel(c: EvalCase): Promise<{ plan: RoundPlan | null; err
       return { plan: null, error: `stop_reason ${msg.stop_reason}`, ms: Date.now() - started };
     }
     const text = msg.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '';
-    return { plan: wireToPlan(JSON.parse(text)) as unknown as RoundPlan, ms: Date.now() - started };
+    return { plan: asApp(wireToPlan(JSON.parse(text)) as unknown as RoundPlan), ms: Date.now() - started };
   } catch (err) {
     const why = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : String(err);
     return { plan: null, error: why, ms: Date.now() - started };
@@ -165,7 +173,7 @@ console.log(`\n${passed}/${byCase.size} cases passed every run` +
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = join(here, 'results');
 mkdirSync(dir, { recursive: true });
-const file = join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${local ? 'local' : `${MODEL}-${EFFORT}`}.json`);
-writeFileSync(file, JSON.stringify({ model: local ? 'local' : MODEL, effort: EFFORT, passed, total: byCase.size, repeat, p50, inputTokens, cacheRead, cacheWrite, outputTokens, cost, results }, null, 2));
+const file = join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${local ? 'local' : `${MODEL}-${EFFORT}`}${SET === 'main' ? '' : `-${SET}`}.json`);
+writeFileSync(file, JSON.stringify({ model: local ? 'local' : MODEL, effort: EFFORT, set: SET, passed, total: byCase.size, repeat, p50, inputTokens, cacheRead, cacheWrite, outputTokens, cost, results }, null, 2));
 console.log(`report: ${file}`);
 process.exit(passed === byCase.size ? 0 : 1);

@@ -7,7 +7,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBackend, R_DONE, R_LIVE, SENTENCE } from './mockBackend';
 import { audit, ratchet, watchConsole } from './audit';
 
-interface Screen { name: string; path: string; signedIn?: boolean; ready?: (page: Page) => Promise<void> }
+interface Screen { name: string; path: string; signedIn?: boolean; plan?: unknown; ready?: (page: Page) => Promise<void> }
+
+const sayIt = (text: string, until: (page: Page) => Promise<void>) => async (page: Page) => {
+  await page.getByLabel('Describe your round').fill(text);
+  await page.getByRole('button', { name: 'Set it up' }).click();
+  await until(page);
+};
+const noGame = { carryover: null, autoPress: null, modified: null, teams: null, teamScoring: null, perHole: null, custom: null };
 
 const SCREENS: Screen[] = [
   { name: 'home', path: '/' },
@@ -19,6 +26,26 @@ const SCREENS: Screen[] = [
       await page.getByRole('button', { name: 'Set it up' }).click();
       await expect(page.getByRole('button', { name: 'Tee off' })).toBeVisible({ timeout: 15_000 });
     },
+  },
+  {
+    // Fix buttons on what blocks the round, and a "Not set up" card for what was said but can't be played.
+    name: 'play-review-fixes', path: '/play',
+    plan: {
+      course: { query: 'Sonoma Golf Club', tee: 'II', holes: null, nine: null },
+      players: [{ name: 'Jack', handicap: null }, { name: 'Jim', handicap: null }], userPlaying: true, userHandicap: null,
+      games: [{ type: 'vegas', stake: 1, ...noGame }, { type: 'skins', stake: null, ...noGame }], handicaps: null,
+      unsupported: [{ said: 'greenies', why: 'side_bet' }, { said: 'Zombie Golf', why: 'unknown_game' }, { said: 'for a beer', why: 'not_money' }],
+    },
+    ready: sayIt('Vegas and skins for a beer with Jack and Jim at Sonoma, greenies, Zombie Golf',
+      async page => { await expect(page.getByTestId('not-set-up')).toBeVisible({ timeout: 15_000 }); }),
+  },
+  {
+    name: 'play-not-a-round', path: '/play',
+    plan: {
+      course: { query: null, tee: null, holes: null, nine: null }, players: [], userPlaying: true, userHandicap: null,
+      games: [], handicaps: null, unsupported: [{ said: 'bowling', why: 'not_golf' }],
+    },
+    ready: sayIt('bowling with the guys tonight', async page => { await expect(page.getByTestId('not-a-round')).toBeVisible({ timeout: 15_000 }); }),
   },
   { name: 'scorecard', path: `/round/${R_LIVE}` },
   { name: 'leaderboard', path: `/round/${R_LIVE}/leaderboard` },
@@ -53,7 +80,7 @@ const SCREENS: Screen[] = [
 for (const screen of SCREENS) {
   test(`${screen.name}`, async ({ page }, testInfo) => {
     const consoleFindings = watchConsole(page);
-    await mockBackend(page, { signedIn: screen.signedIn, tier: screen.name === 'paywall' ? 'free' : 'pro' });
+    await mockBackend(page, { signedIn: screen.signedIn, plan: screen.plan, tier: screen.name === 'paywall' ? 'free' : 'pro' });
     await page.goto(screen.path);
     await page.waitForLoadState('networkidle');
     // The launch splash fades over the first screen; audit what's under it, not the fade.

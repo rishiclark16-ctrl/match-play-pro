@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, TrendingUp, TrendingDown, DollarSign, Target, Flag, Users, Trophy, Sparkles, Swords } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { formatMoney, getMoneyColor } from '@/lib/games/moneyTracker';
+import { getMoneyColor } from '@/lib/games/moneyTracker';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface MoneyBreakdown {
   skins: number;
@@ -164,7 +165,7 @@ export function BettingBreakdownSheet({
                         )}>
                           {activePlayer.currentBalance === 0
                             ? 'EVEN'
-                            : formatMoney(activePlayer.currentBalance)}
+                            : formatMoney(activePlayer.currentBalance, { cents: 'always' })}
                         </p>
                       </div>
                       <div className={cn(
@@ -226,7 +227,7 @@ export function BettingBreakdownSheet({
                                   : "text-[#B42318]"
                                 : "text-muted-foreground"
                             )}>
-                              {hasValue ? formatMoney(value) : '--'}
+                              {hasValue ? formatMoney(value, { cents: 'always' }) : '--'}
                             </span>
                           </div>
 
@@ -292,7 +293,7 @@ export function BettingBreakdownSheet({
                             ? "text-[#B42318]"
                             : "text-muted-foreground"
                         )}>
-                          {player.currentBalance === 0 ? 'E' : formatMoney(player.currentBalance)}
+                          {player.currentBalance === 0 ? 'E' : formatMoney(player.currentBalance, { cents: 'always' })}
                         </span>
                       </motion.div>
                     ))}

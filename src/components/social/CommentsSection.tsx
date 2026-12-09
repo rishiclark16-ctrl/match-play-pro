@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useRoundComments } from '@/hooks/useRoundComments';
 import { useAuth } from '@/hooks/useAuth';
+import { useBlockedUsers, withoutBlocked } from '@/hooks/useModeration';
+import { ModerationMenu } from './ModerationMenu';
 import { cn } from '@/lib/utils';
 
 interface CommentsSectionProps {
@@ -21,7 +23,10 @@ function timeAgo(iso: string): string {
 
 export function CommentsSection({ roundId }: CommentsSectionProps) {
   const { user } = useAuth();
-  const { comments, loading, submitting, addComment, deleteComment } = useRoundComments(roundId);
+  const { comments: allComments, loading, submitting, addComment, deleteComment } = useRoundComments(roundId);
+  // Comments from people the viewer blocked are never shown.
+  const { blockedIds } = useBlockedUsers();
+  const comments = withoutBlocked(allComments, blockedIds, c => c.authorId);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -74,13 +79,20 @@ export function CommentsSection({ roundId }: CommentsSectionProps) {
                   </div>
                   <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed">{c.body}</p>
                 </div>
-                {c.authorId === user?.id && (
+                {c.authorId === user?.id ? (
                   <button
                     onClick={() => deleteComment(c.id)}
                     className="opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 rounded-lg hover:bg-muted"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
                   </button>
+                ) : (
+                  <ModerationMenu
+                    target={{ targetType: 'round_comment', targetId: c.id, targetUserId: c.authorId }}
+                    targetName={c.authorName}
+                    noun="comment"
+                    className="-mr-2 -mt-2"
+                  />
                 )}
               </motion.div>
             ))}
