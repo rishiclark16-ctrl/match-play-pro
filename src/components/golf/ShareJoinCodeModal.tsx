@@ -100,7 +100,8 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 onClick={onClose}
-                className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 ml-3"
+                aria-label="Close"
+                className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 ml-3"
               >
                 <X className="w-4 h-4" />
               </motion.button>

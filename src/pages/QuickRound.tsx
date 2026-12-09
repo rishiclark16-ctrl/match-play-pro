@@ -10,6 +10,7 @@ import { PlayComposer } from '@/components/play/PlayComposer';
 import { PlayThinking } from '@/components/play/PlayThinking';
 import { PlayReview } from '@/components/play/PlayReview';
 import { PlayNotARound } from '@/components/play/PlayNotARound';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /** The user's most recent round as a "same as last time" sentence. */
 function useLastRoundText(userId: string | undefined): string | null {
@@ -48,6 +49,7 @@ function useLastRoundText(userId: string | undefined): string | null {
  */
 export default function QuickRound() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const location = useLocation();
   const { user } = useAuth();
   const builder = useRoundBuilder();
@@ -90,7 +92,7 @@ export default function QuickRound() {
     <div className="fixed inset-0 flex flex-col bg-background">
       <header className="flex-shrink-0 px-5 pt-safe-content pb-2 flex items-center justify-between min-h-[56px]">
         <button
-          onClick={() => (builder.phase === 'review' && !editing ? setEditing(true) : navigate(-1))}
+          onClick={() => (builder.phase === 'review' && !editing ? setEditing(true) : goBack())}
           aria-label={builder.phase === 'review' && !editing ? 'Back to what you said' : 'Close'}
           className="h-11 w-11 rounded-[14px] bg-card border border-border flex items-center justify-center"
         >

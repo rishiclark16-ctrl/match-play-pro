@@ -12,6 +12,7 @@ import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { SetupHeader } from '@/components/golf/setupUi';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const PLACEHOLDER = `Describe your game however you want.\n\nE.g. "Nassau with 2-down auto presses, skins on the back, par 5s pay double, birdies are worth a unit."`;
 
@@ -33,6 +34,7 @@ export default function HouseGameBuilder() {
   const { groupId } = useParams<{ groupId?: string }>();
   const isPersonal = !groupId;
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const location = useLocation();
   const returnTo = (location.state as Record<string, unknown> | null)?.returnTo as string | undefined;
   const { isPro, isLoading: subLoading } = useSubscription();
@@ -151,7 +153,7 @@ export default function HouseGameBuilder() {
         open={showPaywall}
         onOpenChange={(open) => {
           setShowPaywall(open);
-          if (!open && (freeUsageExhausted || (!isPersonal && !isPro))) navigate(-1);
+          if (!open && (freeUsageExhausted || (!isPersonal && !isPro))) goBack();
         }}
         feature="House Game"
       />
@@ -162,7 +164,7 @@ export default function HouseGameBuilder() {
       </AnimatePresence>
 
       <SetupHeader
-        onBack={() => navigate(-1)}
+        onBack={() => goBack()}
         caption={isPersonal ? 'My Formats' : 'House Game'}
         title="AI Game Builder"
         right={

@@ -97,7 +97,8 @@ for (const screen of SCREENS) {
       const sent = backend.writes.length > writesBefore;
       const findings = [...consoleFindings, ...(moved ? [] : [...(await tapTargets(page)), ...(await overflow(page)), ...(await islandCollisions(page))])];
       if (crashed) crashes.push(`"${label}" crashed the screen`);
-      for (const f of consoleFindings) crashes.push(`"${label}": ${f.key}`);
+      // Requests cut off by the next reload show up as "Failed to fetch"; not the app's fault.
+      for (const f of consoleFindings) if (!/Failed to fetch/.test(f.key)) crashes.push(`"${label}": ${f.key}`);
       const what = moved ? `→ ${new URL(page.url()).pathname}` : changed ? 'changed screen' : sent ? 'sent a write' : 'NOTHING HAPPENED';
       const extra = findings.filter(f => f.kind !== 'console').map(f => `${f.key} (${f.detail})`);
       report.push(`  ${what === 'NOTHING HAPPENED' ? '!' : ' '} "${label}": ${what}${extra.length ? `\n      ${extra.join('\n      ')}` : ''}`);

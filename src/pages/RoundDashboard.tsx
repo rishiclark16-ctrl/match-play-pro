@@ -19,6 +19,7 @@ import { DashboardGames } from '@/components/golf/dashboard/DashboardGames';
 import { DashboardMoney } from '@/components/golf/dashboard/DashboardMoney';
 import { DashboardStats } from '@/components/golf/dashboard/DashboardStats';
 import { DashboardHighlights } from '@/components/golf/dashboard/DashboardHighlights';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const TABS = ['Scorecard', 'Games', 'Money', 'Stats', 'Highlights'];
 const SWIPE_THRESHOLD = 60;
@@ -26,6 +27,7 @@ const SWIPE_THRESHOLD = 60;
 export default function RoundDashboard() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { propBets } = usePropBets(id);
 
   const [activeTab, setActiveTab] = useState(0);
@@ -123,7 +125,7 @@ export default function RoundDashboard() {
       <div className="flex-shrink-0 bg-[#FAFAF7]/95 backdrop-blur-md border-b border-border/30 pt-safe-content">
         <div className="flex items-center px-4 py-3">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => goBack()}
             aria-label="Back"
             className="w-11 h-11 rounded-full bg-white border border-border/40 flex items-center justify-center mr-3 flex-shrink-0"
           >

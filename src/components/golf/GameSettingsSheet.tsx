@@ -127,7 +127,8 @@ export function GameSettingsSheet({
           </SheetTitle>
           <button
             onClick={() => setIsOpen(false)}
-            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center"
+            aria-label="Close"
+            className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>

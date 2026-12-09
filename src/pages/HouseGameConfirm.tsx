@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { validateConfig, buildConfig } from '@/engine/HouseGameEngine';
 import { hapticLight, hapticSuccess } from '@/lib/haptics';
 import { toast } from 'sonner';
+import { useGoBack } from '@/hooks/useGoBack';
 
 interface LocationState {
   description: string;
@@ -27,6 +28,7 @@ export default function HouseGameConfirm() {
   const { groupId } = useParams<{ groupId?: string }>();
   const isPersonal = !groupId;
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const location = useLocation();
   const state = location.state as LocationState | null;
 
@@ -214,7 +216,7 @@ export default function HouseGameConfirm() {
   return (
     <div className="h-screen flex flex-col bg-background relative">
       <SetupHeader
-        onBack={() => navigate(-1)}
+        onBack={() => goBack()}
         caption={`${isPersonal ? 'My Format' : 'House Game'} · ${checkedIds.size} of ${selectableCount} rules on`}
         title="Confirm Rules"
         right={

@@ -9,10 +9,12 @@ import { useWatchPartyChat } from '@/hooks/useWatchPartyChat';
 import { useWatchPartyScores } from '@/hooks/useWatchPartyScores';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { useGoBack } from '@/hooks/useGoBack';
 
 export default function WatchParty() {
   const { roundId } = useParams<{ roundId: string }>();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
 
   const {
@@ -63,7 +65,7 @@ export default function WatchParty() {
   };
 
   const handleBack = () => {
-    navigate(-1);
+    goBack();
   };
 
   // Loading state

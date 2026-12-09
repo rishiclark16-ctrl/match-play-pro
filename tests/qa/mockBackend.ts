@@ -182,6 +182,13 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
         let body: unknown = null;
         try { body = req.postDataJSON(); } catch { body = req.postData(); }
         backend.writes.push({ table: m[1], method, body });
+        // PATCH returns the updated rows, like PostgREST with return=representation.
+        if (method === 'PATCH' && body && typeof body === 'object') {
+          const rows = filterRows(tables[m[1]] ?? [], u);
+          for (const row of rows) Object.assign(row, body);
+          if (one) return rows[0] ? r.fulfill({ json: rows[0] }) : r.fulfill({ status: 406, json: { code: 'PGRST116' } });
+          return r.fulfill({ status: 200, json: rows });
+        }
         return r.fulfill({ status: 201, json: [] });
       }
       const rows = filterRows(tables[m[1]] ?? [], u);

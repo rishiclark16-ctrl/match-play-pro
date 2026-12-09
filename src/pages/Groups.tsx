@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Users, Trash2, Edit2, Loader2, Crown, ChevronRight, Receipt, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -12,9 +11,10 @@ import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { cn } from '@/lib/utils';
+import { useGoBack } from '@/hooks/useGoBack';
 
 export default function Groups() {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { groups, loading, deleteGroup, refetch: refetchGroups } = useGroups();
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [editingGroup, setEditingGroup] = useState<GolfGroup | null>(null);
@@ -87,7 +87,7 @@ export default function Groups() {
           <div className="flex items-center gap-3 min-w-0">
             <motion.button
               whileTap={{ scale: 0.9 }}
-              onClick={() => navigate(-1)}
+              onClick={() => goBack()}
               aria-label="Back"
               className="h-11 w-11 flex-shrink-0 rounded-[14px] bg-muted text-foreground flex items-center justify-center"
             >

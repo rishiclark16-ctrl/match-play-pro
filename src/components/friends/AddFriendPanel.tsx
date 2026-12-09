@@ -67,7 +67,7 @@ export function AddFriendPanel({
             aria-pressed={searchType === id}
             onClick={() => onSearchTypeChange(id)}
             className={cn(
-              'flex-1 h-10 rounded-[12px] text-[14px] font-semibold transition-colors',
+              'flex-1 h-11 rounded-[12px] text-[14px] font-semibold transition-colors',
               searchType === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
             )}
           >

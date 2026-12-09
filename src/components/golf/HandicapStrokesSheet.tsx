@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Info } from 'lucide-react';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { PlayerWithScores, HoleInfo } from '@/types/golf';
 import { getStrokeHoles, formatHandicap } from '@/lib/handicapUtils';
 import { cn } from '@/lib/utils';
@@ -64,16 +64,17 @@ export function HandicapStrokesSheet({
         {/* Header */}
         <div className="px-6 pb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-[20px] font-black tracking-[-0.04em] text-foreground leading-none">
+            <SheetTitle className="text-[20px] font-black tracking-[-0.04em] text-foreground leading-none">
               Stroke Allocation
-            </h2>
+            </SheetTitle>
             <p className="text-[12px] font-bold tracking-[0.08em] text-muted-foreground mt-0.5">
               By hole · stroke index
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center"
+            aria-label="Close"
+            className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>

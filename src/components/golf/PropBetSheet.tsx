@@ -181,7 +181,8 @@ export function PropBetSheet({
           </div>
           <button
             onClick={() => setIsOpen(false)}
-            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center"
+            aria-label="Close"
+            className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -252,7 +253,7 @@ export function PropBetSheet({
                               whileTap={{ scale: 0.97 }}
                               disabled={selectingWinner === bet.id}
                               onClick={() => handleSelectWinner(bet.id, player.id)}
-                              className="bg-muted rounded-xl px-3 py-2 text-sm font-medium text-foreground"
+                              className="bg-muted rounded-xl px-4 min-h-11 text-sm font-medium text-foreground"
                             >
                               {selectingWinner === bet.id ? (
                                 <span className="animate-pulse">...</span>

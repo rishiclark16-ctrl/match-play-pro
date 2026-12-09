@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Mail, MessageCircle, HelpCircle, Bug, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useGoBack } from '@/hooks/useGoBack';
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return <p className="text-[12px] font-semibold text-muted-foreground px-1 mb-2">{children}</p>;
@@ -12,6 +13,7 @@ const cardClass = 'bg-card border border-border rounded-[20px] overflow-hidden';
 
 export default function Support() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
 
   const faqs = [
     {
@@ -47,7 +49,7 @@ export default function Support() {
 
   return (
     <div className="h-screen flex flex-col bg-background">
-      <PageHeader title="Support" eyebrow="MATCH Golf" onBack={() => navigate(-1)} />
+      <PageHeader title="Support" eyebrow="MATCH Golf" onBack={() => goBack()} />
 
       <main className="flex-1 overflow-y-auto px-5 pt-1 pb-nav">
         <div className="max-w-3xl mx-auto space-y-3.5 pb-10">

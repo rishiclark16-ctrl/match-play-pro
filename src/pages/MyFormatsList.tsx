@@ -7,9 +7,11 @@ import { Switch } from '@/components/ui/switch';
 import { HeroCard, HeroTile, SetupHeader } from '@/components/golf/setupUi';
 import { hapticLight } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { useGoBack } from '@/hooks/useGoBack';
 
 export default function MyFormatsList() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { formats, loading, togglePublic } = usePersonalGameFormats();
   const build = () => { hapticLight(); navigate('/my-formats/new'); };
   const publicCount = formats.filter(f => f.isPublic).length;
@@ -17,7 +19,7 @@ export default function MyFormatsList() {
   return (
     <div className="h-screen flex flex-col bg-background">
       <SetupHeader
-        onBack={() => navigate(-1)}
+        onBack={() => goBack()}
         caption="AI Games"
         title="My Formats"
         right={
