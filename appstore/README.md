@@ -56,5 +56,6 @@ description ≤120), the badge, the purpose and how many days it runs (default
 - `event-status` lists the app's events.
 
 Apple allows one open review submission per app, so the draft goes to App
-Review with the next `submit-release`. If the event is incomplete, that run
-leaves it out and still submits the app.
+Review with the next `submit-release`, or on its own with `submit-pages` when
+no app version is waiting. If the event is incomplete, the run leaves it out
+and still submits the rest.

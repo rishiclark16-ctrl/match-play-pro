@@ -270,12 +270,11 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
     }
   }
   // Draft in-app events (scripts/appstore/event.mjs create) go in the same
-  // submission. Only with the app: an event describes the release.
-  if (withApp) {
-    for (const e of await asc.all(`/v1/apps/${appId}/appEvents`)) {
-      if (['DRAFT', 'READY_FOR_REVIEW'].includes(e.attributes.eventState)) {
-        items.push({ appEvent: { data: { type: 'appEvents', id: e.id } }, label: `Event "${e.attributes.referenceName}"` });
-      }
+  // submission: with the app on a release, or on their own (submit-pages)
+  // when the release has already gone to review.
+  for (const e of await asc.all(`/v1/apps/${appId}/appEvents`).catch(() => [])) {
+    if (['DRAFT', 'READY_FOR_REVIEW'].includes(e.attributes.eventState)) {
+      items.push({ appEvent: { data: { type: 'appEvents', id: e.id } }, label: `Event "${e.attributes.referenceName}"` });
     }
   }
   const open = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`);
