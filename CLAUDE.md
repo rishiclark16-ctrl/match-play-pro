@@ -351,7 +351,7 @@ Open items (Phase P2+):
 - 14 lint warnings (all `react-refresh/only-export-components` HMR cosmetic, no functional impact).
 - 19 lingering `useEffect` dep warnings (non-critical paths — review opportunistically).
 - **Untracked working-tree decisions still pending**: `remotion/` (marketing video code in limbo), `brand/`, `Match Golf Documentation/`, `content/`, `public/audio/`, `public/screens/`, `out/` (rendered video output, NOT a build artifact). User must decide commit-or-gitignore for each.
-- **29 historical RC webhook deliveries** in the dashboard still show Failure. Resend in the RC dashboard to backfill any test transactions / renewal events (David's INITIAL_PURCHASE on 2026-05-15 already resent and recovered).
+- ~~29 historical RC webhook deliveries~~ done: the failed deliveries were resent on 2026-05-18 (22 `subscription_transactions` rows from 07:07 that day); the webhook has worked since (latest event 2026-06-01). RC's Webhook Events list is now empty (history aged out), checked 2026-12-09.
 - **PostHog free tier caps**: 2 alerts max + no scheduled subscriptions. Exception-anomaly alert and weekly Slack digest both blocked by paywall (dashboard itself exists at PostHog dashboard 1597463).
 
 Phase P2.11 (subscription observability) — 2026-05-18:
