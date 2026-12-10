@@ -154,6 +154,14 @@ struct HoleView: View {
                 }
                 .tint(Palette.lime)
             }
+
+            // The bottom bar's hole arrows float over the list (they cover the last
+            // ~55pt of the screen) and the list doesn't inset for them, so the last
+            // player row sat under the arrows. This empty row lets it scroll clear.
+            Color.clear
+                .frame(height: 48)
+                .listRowBackground(Color.clear)
+                .accessibilityHidden(true)
         }
     }
 
