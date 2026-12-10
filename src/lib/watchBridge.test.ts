@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  __resetWatchPairingForTests, PAIR_COOLDOWN_MS, pairWatchIfNeeded, watchBridgeAvailable, watchNeedsPairing,
+  __resetWatchPairingForTests, ASK_TTL_MS, PAIR_COOLDOWN_MS, pairWatchIfNeeded, TOKEN_IN_FLIGHT_MS,
+  watchBridgeAvailable, watchNeedsPairing,
   type PairDeps, type WatchStatus,
 } from './watchBridge';
 
@@ -82,6 +83,80 @@ describe('pairWatchIfNeeded', () => {
 
   it('is off on the web', () => {
     expect(watchBridgeAvailable()).toBe(false);
+  });
+});
+
+describe('when the watch asks for a token (late or refused tokens)', () => {
+  beforeEach(() => __resetWatchPairingForTests());
+
+  function tokens(d: ReturnType<typeof deps>) {
+    let n = 0;
+    d.requestToken = async () => ({ tokenHash: `h${++n}`, userId: 'u1' });
+  }
+
+  it('believes the ask over a stale application context that still says signed in', async () => {
+    const d = deps({ ...ready, watchHasSession: true, watchUserId: 'u1' });
+    expect(await pairWatchIfNeeded('u1', d)).toBe('not_needed');
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_000 })).toBe('paired');
+  });
+
+  it('still needs a paired watch with MATCH installed', async () => {
+    const d = deps({ ...ready, watchAppInstalled: false });
+    expect(await pairWatchIfNeeded('u1', d, true)).toBe('not_needed');
+    expect(d.tokens()).toBe(0);
+  });
+
+  it('answers a refused token at once, inside the cooldown', async () => {
+    const d = deps(ready);
+    tokens(d);
+    expect(await pairWatchIfNeeded('u1', d)).toBe('paired');
+    d.advance(5_000);
+    expect(await pairWatchIfNeeded('u1', d)).toBe('throttled');
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_005_000, failedTokenHash: 'h1' })).toBe('paired');
+    expect(d.sent.map(s => s[0])).toEqual(['h1', 'h2']);
+  });
+
+  it("doesn't replace a newer token that's still on its way", async () => {
+    const d = deps(ready);
+    tokens(d);
+    await pairWatchIfNeeded('u1', d); // h1
+    await pairWatchIfNeeded('u1', d, true); // h2 (invalidates h1)
+    // h1 reaches the watch late and is refused; h2 is behind it in the queue.
+    expect(await pairWatchIfNeeded('u1', d, { failedTokenHash: 'h1' })).toBe('pending');
+    expect(d.sent.length).toBe(2);
+    // h2 refused too: mint another.
+    expect(await pairWatchIfNeeded('u1', d, { failedTokenHash: 'h2' })).toBe('paired');
+    // Long after the last send, an old token is no reason to wait.
+    d.advance(TOKEN_IN_FLIGHT_MS + 1);
+    expect(await pairWatchIfNeeded('u1', d, { failedTokenHash: 'h1' })).toBe('paired');
+    expect(d.sent.length).toBe(4);
+  });
+
+  it('acts on an ask the plugin kept from before the app was listening', async () => {
+    const d = deps({ ...ready, watchHasSession: true, watchUserId: 'u1', pendingAsk: { askedAt: 1_000_000 } });
+    await pairWatchIfNeeded('u1', d);
+    expect(d.tokens()).toBe(1);
+    expect(await pairWatchIfNeeded('u1', d)).toBe('paired'); // still pending natively: no cooldown
+  });
+
+  it('treats a very old ask as a plain check', async () => {
+    const d = deps(ready);
+    await pairWatchIfNeeded('u1', d);
+    d.advance(ASK_TTL_MS + 1);
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_000 })).toBe('paired'); // cooldown long over anyway
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_000 })).toBe('throttled');
+  });
+
+  it('shares one attempt between simultaneous checks, but an ask after a throttled check gets its own', async () => {
+    const d = deps(ready);
+    const [a, b] = await Promise.all([pairWatchIfNeeded('u1', d), pairWatchIfNeeded('u1', d)]);
+    expect([a, b]).toEqual(['paired', 'paired']);
+    expect(d.tokens()).toBe(1);
+
+    const [plain, ask] = await Promise.all([pairWatchIfNeeded('u1', d), pairWatchIfNeeded('u1', d, true)]);
+    expect(plain).toBe('throttled');
+    expect(ask).toBe('paired');
+    expect(d.tokens()).toBe(2);
   });
 });
 

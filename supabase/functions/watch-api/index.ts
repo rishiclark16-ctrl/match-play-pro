@@ -67,6 +67,10 @@ Deno.serve(async (req: Request) => {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       // generateLink sends no email; it only mints a single-use token for this user.
+      // It lives as long as the project's Email OTP Expiration (Auth > Providers > Email;
+      // Supabase default 3600 s, max 86400 s), and each new one replaces the user's
+      // previous one. The phone sends it with transferUserInfo, which can be late, so the
+      // watch asks for a fresh token when one is refused (docs/apple-watch.md).
       const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: user.email });
       const tokenHash = data?.properties?.hashed_token;
       if (error || !tokenHash) {

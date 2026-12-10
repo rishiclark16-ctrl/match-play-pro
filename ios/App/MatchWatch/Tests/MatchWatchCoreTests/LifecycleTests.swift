@@ -15,10 +15,12 @@ final class ManualClock: @unchecked Sendable {
 
     func advance() { lock.lock(); ticks += 1; lock.unlock() }
 
+    private func addSleeper(_ n: Int) { lock.lock(); sleepers += n; lock.unlock() }
+
     func sleep(_: Duration) async throws {
         let start = now
-        lock.lock(); sleepers += 1; lock.unlock()
-        defer { lock.lock(); sleepers -= 1; lock.unlock() }
+        addSleeper(1)
+        defer { addSleeper(-1) }
         while now == start {
             try await Task.sleep(nanoseconds: 1_000_000) // throws when cancelled
         }
@@ -117,5 +119,106 @@ final class LivePollerTests: XCTestCase {
         await eventually { self.clock.sleeping == 1 }
         await settle()
         XCTAssertEqual(clock.sleeping, 1)
+    }
+}
+
+// MARK: - Late or stale pairing tokens
+
+final class PairingTests: XCTestCase {
+    func testOnlyARefusedTokenMeansAskForAFreshOne() {
+        XCTAssertEqual(PairFailure(WatchAPIError.offline), .tryLater)
+        XCTAssertEqual(PairFailure(WatchAPIError.server(503)), .tryLater)
+        XCTAssertEqual(PairFailure(WatchAPIError.server(429)), .tryLater)
+        XCTAssertEqual(PairFailure(WatchAPIError.forbidden), .tokenRejected) // GoTrue: otp_expired
+        XCTAssertEqual(PairFailure(WatchAPIError.server(401)), .tokenRejected)
+        XCTAssertEqual(PairFailure(WatchAPIError.server(400)), .tokenRejected)
+        XCTAssertEqual(PairFailure(WatchAPIError.decoding), .tokenRejected)
+    }
+
+    func testAnExpiredTokenIsRefusedNotRetried() async {
+        let transport = FakeTransport { _ in .init(status: 403, body: #"{"code":403,"error_code":"otp_expired","msg":"Email link is invalid or has expired"}"#) }
+        let store = InMemorySessionStore()
+        do {
+            _ = try await WatchAPI(transport: transport, store: store).pair(tokenHash: "old", userId: "u1")
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(PairFailure(error), .tokenRejected)
+        }
+        XCTAssertNil(store.load())
+    }
+
+    func testServerTroubleOnEitherVerifyTypeKeepsTheToken() async {
+        let transport = FakeTransport { req in
+            (bodyJSON(req) as? [String: String])?["type"] == "email" ? .init(status: 502, body: "") : .init(status: 403, body: "{}")
+        }
+        do {
+            _ = try await WatchAPI(transport: transport, store: InMemorySessionStore()).pair(tokenHash: "h", userId: nil)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(PairFailure(error), .tryLater)
+        }
+    }
+
+    func testATokenIsRedeemedOnceUnlessItCouldntBeTried() {
+        var gate = PairingGate()
+        XCTAssertTrue(gate.shouldRedeem("a"))
+        XCTAssertFalse(gate.shouldRedeem("a")) // duplicate delivery
+        XCTAssertTrue(gate.shouldRedeem("b"))
+        gate.noteNotTried("b") // no signal: try it again later
+        XCTAssertTrue(gate.shouldRedeem("b"))
+    }
+
+    func testAsksAreSpacedOutAndStopAfterRepeatedRefusals() {
+        var gate = PairingGate(askInterval: 20, maxRejectedInARow: 3)
+        let t0 = Date(timeIntervalSince1970: 1000)
+        XCTAssertEqual(gate.askDelay(now: t0), 0)
+        XCTAssertEqual(gate.askDelay(now: t0.addingTimeInterval(5)), 15) // waits for the gap
+        XCTAssertEqual(gate.askDelay(now: t0.addingTimeInterval(100)), 0)
+
+        gate.noteRejected()
+        gate.noteRejected()
+        XCTAssertNotNil(gate.askDelay(now: t0.addingTimeInterval(200)))
+        gate.noteRejected()
+        XCTAssertNil(gate.askDelay(now: t0.addingTimeInterval(300))) // stop: something's wrong
+        gate.appOpened()
+        XCTAssertEqual(gate.askDelay(now: t0.addingTimeInterval(400)), 0)
+        gate.noteRejected()
+        gate.notePaired()
+        XCTAssertEqual(gate.rejectedInARow, 0)
+    }
+}
+
+// MARK: - WatchConnectivity payloads
+
+final class WirePayloadTests: XCTestCase {
+    func testDecodesPhoneCommandsIntoSendableValues() {
+        XCTAssertEqual(PhoneCommand(payload: ["type": "pair", "tokenHash": "h", "userId": "u1"]), .pair(tokenHash: "h", userId: "u1"))
+        XCTAssertEqual(PhoneCommand(payload: ["type": "pair", "tokenHash": "h", "userId": ""]), .pair(tokenHash: "h", userId: nil))
+        XCTAssertEqual(PhoneCommand(payload: ["type": "pair", "tokenHash": "h"]), .pair(tokenHash: "h", userId: nil))
+        XCTAssertEqual(PhoneCommand(payload: ["type": "signOut"]), .signOut)
+        XCTAssertNil(PhoneCommand(payload: ["type": "pair"]))
+        XCTAssertNil(PhoneCommand(payload: ["type": "pair", "tokenHash": ""]))
+        XCTAssertNil(PhoneCommand(payload: ["type": "pair", "tokenHash": 42]))
+        XCTAssertNil(PhoneCommand(payload: ["type": "somethingNew"]))
+        XCTAssertNil(PhoneCommand(payload: [:]))
+    }
+
+    func testAskCarriesItsTimeAndTheRefusedToken() {
+        let ask = PairingAsk(askedAt: Date(timeIntervalSince1970: 1_765_000_000.5), failedTokenHash: "old")
+        XCTAssertEqual(ask.payload["type"] as? String, "needsPairing")
+        XCTAssertEqual(ask.payload["askedAt"] as? Int64, 1_765_000_000_500)
+        XCTAssertEqual(ask.payload["failedTokenHash"] as? String, "old")
+        XCTAssertTrue(PairingAsk.isAsk(ask.payload))
+        XCTAssertNil(PairingAsk(askedAt: Date()).payload["failedTokenHash"])
+        XCTAssertTrue(PropertyListSerialization.propertyList(ask.payload, isValidFor: .binary))
+    }
+
+    func testStatusContextIsAPropertyListWithoutNulls() {
+        let signedIn = WatchSessionStatus(hasSession: true, userId: "u1").payload
+        XCTAssertEqual(signedIn["hasSession"] as? Bool, true)
+        XCTAssertEqual(signedIn["userId"] as? String, "u1")
+        let signedOut = WatchSessionStatus(hasSession: false, userId: "u1").payload
+        XCTAssertNil(signedOut["userId"])
+        XCTAssertTrue(PropertyListSerialization.propertyList(signedIn, isValidFor: .binary))
     }
 }

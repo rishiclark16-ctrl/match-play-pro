@@ -36,6 +36,11 @@ final class WatchStore {
     @ObservationIgnored private var poller: LivePoller?
     @ObservationIgnored private var activationRefresh: Task<Void, Never>?
     @ObservationIgnored private var lastActivationRefresh: Date?
+    /// Which pairing tokens to redeem and when to ask the phone for one.
+    @ObservationIgnored private var gate = PairingGate()
+    /// A token that arrived when it couldn't be tried (no signal).
+    @ObservationIgnored private var pendingToken: (hash: String, userId: String?)?
+    @ObservationIgnored private var scheduledAsk: Task<Void, Never>?
 
     init(api: WatchAPI, queue: PendingScoreQueue, isPaired: Bool, demo: DemoScreen?) {
         self.api = api
@@ -68,10 +73,7 @@ final class WatchStore {
             isPaired: sessions.load() != nil,
             demo: nil
         )
-        store.phone = PhoneLink(
-            onPair: { [weak store] tokenHash, userId in Task { await store?.pair(tokenHash: tokenHash, userId: userId) } },
-            onSignOut: { [weak store] in Task { await store?.signOut() } }
-        )
+        store.phone = PhoneLink { [weak store] command in await store?.handle(command) }
         store.phone?.activate(hasSession: store.isPaired, userId: sessions.load()?.userId)
         return store
     }
@@ -91,8 +93,14 @@ final class WatchStore {
     func becameActive() async {
         poller?.setActive(true)
         guard !isDemo else { return }
+        gate.appOpened()
+        // A token that arrived with no signal: try it now.
+        if let token = pendingToken {
+            pendingToken = nil
+            await pair(tokenHash: token.hash, userId: token.userId)
+        }
         guard isPaired else {
-            phone?.requestPairing()
+            if pendingToken == nil { askForToken() }
             return
         }
         // Launch can report "active" twice (the root view's task and the scene phase).
@@ -122,7 +130,22 @@ final class WatchStore {
 
     // MARK: Pairing
 
+    /// What the phone sent (decoded off the main actor by PhoneLink).
+    func handle(_ command: PhoneCommand) async {
+        switch command {
+        case .pair(let tokenHash, let userId): await pair(tokenHash: tokenHash, userId: userId)
+        case .signOut: await signOut()
+        }
+    }
+
+    /// Exchanges a one-time token from the phone for the watch's own session.
+    ///
+    /// The token travels by `transferUserInfo`, which can be late, so it may be stale on
+    /// arrival (expired, already used, or replaced by a newer one). Refused: ask the phone
+    /// for a fresh one. Not tried (no signal): keep it and try again on the next
+    /// activation. A duplicate delivery is ignored.
     func pair(tokenHash: String, userId: String?) async {
+        guard gate.shouldRedeem(tokenHash) else { return }
         isPairing = true
         defer { isPairing = false }
         // A different account on the phone: never send the last person's scores as them.
@@ -132,21 +155,61 @@ final class WatchStore {
         }
         do {
             let session = try await api.pair(tokenHash: tokenHash, userId: userId)
+            gate.notePaired()
+            pendingToken = nil
+            scheduledAsk?.cancel()
+            scheduledAsk = nil
             isPaired = true
             notice = nil
             phone?.reportStatus(hasSession: true, userId: session.userId)
             await flush()
             await loadRounds()
         } catch {
-            // Still signed in from before (e.g. a duplicate token): keep working.
-            if await api.isSignedIn { return }
+            switch PairFailure(error) {
+            case .tryLater:
+                gate.noteNotTried(tokenHash)
+                pendingToken = (tokenHash, userId)
+                if !(await api.isSignedIn) { notice = "No connection. The watch connects as soon as it's back." }
+            case .tokenRejected:
+                gate.noteRejected()
+                // Signed in as this user already (a late copy of a token that worked): carry on.
+                if let current = await api.userId, current == (userId ?? current) { return }
+                if !(await api.isSignedIn) {
+                    isPaired = false
+                    phone?.reportStatus(hasSession: false, userId: nil)
+                }
+                askForToken(failedTokenHash: tokenHash)
+            }
+        }
+    }
+
+    /// Asks the phone for a token, spaced out by `PairingGate` (and not at all after a
+    /// few refused tokens in a row, until the app is opened again).
+    private func askForToken(failedTokenHash: String? = nil) {
+        guard !isDemo, let phone else { return }
+        guard let delay = gate.askDelay(now: Date()) else {
             notice = "Couldn't connect. Open MATCH on your iPhone to try again."
-            phone?.reportStatus(hasSession: false, userId: nil)
+            return
+        }
+        scheduledAsk?.cancel()
+        scheduledAsk = nil
+        if delay <= 0 {
+            phone.requestPairing(failedTokenHash: failedTokenHash)
+            return
+        }
+        scheduledAsk = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            self.scheduledAsk = nil
+            self.phone?.requestPairing(failedTokenHash: failedTokenHash)
         }
     }
 
     func signOut() async {
         await api.signOut()
+        scheduledAsk?.cancel()
+        scheduledAsk = nil
+        pendingToken = nil
         queue.removeAll()
         noteQueueChanged()
         isPaired = false
@@ -243,6 +306,7 @@ final class WatchStore {
             WKInterfaceDevice.current().play(.retry)
             isPaired = false
             phone?.reportStatus(hasSession: false, userId: nil)
+            askForToken()
         case .rejected(.forbidden):
             notice = "Only the round's scorekeepers can enter scores."
             WKInterfaceDevice.current().play(.failure)
@@ -272,7 +336,7 @@ final class WatchStore {
         case .signedOut?:
             isPaired = false
             phone?.reportStatus(hasSession: false, userId: nil)
-            phone?.requestPairing()
+            askForToken()
         case .offline?:
             isOffline = true
             // Keep what's on screen; only say "no connection" if there's nothing to show.

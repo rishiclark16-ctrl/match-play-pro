@@ -16,6 +16,7 @@ export function useWatchPairing(): void {
   const previousUser = useRef<string | null>(null);
 
   // Signed in (or a different user): pair. Signed out: sign the watch out too.
+  // An ask the plugin kept from before the app was open comes in `status().pendingAsk`.
   useEffect(() => {
     if (!available) return;
     const before = previousUser.current;
@@ -31,12 +32,13 @@ export function useWatchPairing(): void {
     if (userId) void pairWatchIfNeeded(userId, nativePairDeps);
   }, available && !!userId);
 
-  // The watch app asks when it's opened signed out; its state changes when MATCH is
-  // installed on it or it's swapped for another watch.
+  // The watch app asks when it's opened signed out or its token was refused (answered
+  // even inside the cooldown); its state changes when MATCH is installed on it or it's
+  // swapped for another watch. The plugin holds an ask until this listener is added.
   useEffect(() => {
     if (!available || !userId) return;
     const handles = [
-      onWatchEvent('needsPairing', () => void pairWatchIfNeeded(userId, nativePairDeps, true)),
+      onWatchEvent('needsPairing', ask => void pairWatchIfNeeded(userId, nativePairDeps, ask ?? true)),
       onWatchEvent('statusChanged', () => void pairWatchIfNeeded(userId, nativePairDeps)),
     ];
     return () => {

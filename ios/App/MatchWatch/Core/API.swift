@@ -98,6 +98,7 @@ actor WatchAPI {
     @discardableResult
     func pair(tokenHash: String, userId: String?) async throws -> AuthSession {
         var lastError: Error = WatchAPIError.signedOut
+        var retryable: Error?
         // "email" is GoTrue's current type for magic links; older servers want "magiclink".
         for type in ["email", "magiclink"] {
             do {
@@ -110,9 +111,12 @@ actor WatchAPI {
                 throw WatchAPIError.offline
             } catch {
                 lastError = error
+                if PairFailure(error) == .tryLater { retryable = error }
             }
         }
-        throw lastError
+        // Server trouble on either attempt: the token may still be good, so say so
+        // (PairFailure.tryLater) rather than report it refused.
+        throw retryable ?? lastError
     }
 
     func signOut() {
@@ -250,4 +254,66 @@ actor WatchAPI {
         }
         return req
     }
+}
+
+// MARK: - Pairing
+
+/// Why a pairing token didn't turn into a session.
+enum PairFailure: Equatable, Sendable {
+    /// It couldn't be tried (no signal, server trouble): keep it and try again later.
+    case tryLater
+    /// The server refused it: expired (Email OTP Expiration, 1 h by default), already
+    /// used, or replaced by a newer token (each new one invalidates the user's last).
+    /// Ask the phone for a fresh one.
+    case tokenRejected
+
+    init(_ error: Error) {
+        switch error as? WatchAPIError {
+        case .offline?: self = .tryLater
+        case .server(let code)? where code >= 500 || code == 429: self = .tryLater
+        default: self = .tokenRejected
+        }
+    }
+}
+
+/// When the watch redeems a pairing token, and when it asks the phone for a new one.
+///
+/// Tokens come by `transferUserInfo`, which the system may deliver late, so a token can
+/// be stale by the time it arrives. A refused token means "ask for a fresh one"; a
+/// duplicate delivery isn't redeemed twice; and asks are spaced out and stop after a
+/// few refused tokens in a row, so a broken server can't make the two devices loop.
+/// Opening the app starts over.
+struct PairingGate: Sendable {
+    var askInterval: TimeInterval = 20
+    var maxRejectedInARow = 3
+    private(set) var tried: [String] = []
+    private(set) var rejectedInARow = 0
+    private(set) var nextAskAt: Date?
+
+    /// False for a token already tried: redeeming it again can only fail.
+    mutating func shouldRedeem(_ tokenHash: String) -> Bool {
+        guard !tried.contains(tokenHash) else { return false }
+        tried.append(tokenHash)
+        if tried.count > 8 { tried.removeFirst() }
+        return true
+    }
+
+    /// The token couldn't be tried (no signal): it may be redeemed again later.
+    mutating func noteNotTried(_ tokenHash: String) { tried.removeAll { $0 == tokenHash } }
+
+    mutating func notePaired() { rejectedInARow = 0 }
+
+    mutating func noteRejected() { rejectedInARow += 1 }
+
+    /// Seconds to wait before asking the phone for a token (0 = now), or nil: don't ask
+    /// until the app is opened again (several tokens in a row were refused).
+    mutating func askDelay(now: Date) -> TimeInterval? {
+        guard rejectedInARow < maxRejectedInARow else { return nil }
+        let at = max(now, nextAskAt ?? now)
+        nextAskAt = at.addingTimeInterval(askInterval)
+        return at.timeIntervalSince(now)
+    }
+
+    /// The app was opened: someone is looking, so asking is worth it again.
+    mutating func appOpened() { rejectedInARow = 0 }
 }
