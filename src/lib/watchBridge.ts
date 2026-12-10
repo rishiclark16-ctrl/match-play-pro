@@ -84,10 +84,12 @@ export const ASK_TTL_MS = 10 * 60_000;
 let lastPairAt = 0;
 let lastSent: { tokenHash: string; at: number } | null = null;
 let inFlight: Promise<PairResult> | null = null;
+/** The newest ask a token went out for: the same ask can arrive as an event and in `status()`. */
+let lastAnsweredAskAt = 0;
 
 function freshAsk(ask: WatchAsk | null | undefined, now: number): WatchAsk | null {
   if (!ask) return null;
-  if (typeof ask.askedAt === 'number' && now - ask.askedAt > ASK_TTL_MS) return null;
+  if (typeof ask.askedAt === 'number' && (now - ask.askedAt > ASK_TTL_MS || ask.askedAt <= lastAnsweredAskAt)) return null;
   return ask;
 }
 
@@ -131,6 +133,7 @@ async function attemptPairing(userId: string, deps: PairDeps, ask?: boolean | Wa
     if (!token || token.userId !== userId) return 'failed';
     await deps.send(token.tokenHash, userId);
     lastSent = { tokenHash: token.tokenHash, at: now };
+    if (typeof watchAsk?.askedAt === 'number') lastAnsweredAskAt = Math.max(lastAnsweredAskAt, watchAsk.askedAt);
     return 'paired';
   } catch (err) {
     logger.warn('Apple Watch pairing failed', { data: { error: String(err) } });
@@ -143,6 +146,7 @@ export function __resetWatchPairingForTests() {
   lastPairAt = 0;
   lastSent = null;
   inFlight = null;
+  lastAnsweredAskAt = 0;
 }
 
 async function requestPairingToken(): Promise<{ tokenHash: string; userId: string } | null> {

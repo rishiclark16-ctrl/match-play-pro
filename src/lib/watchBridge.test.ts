@@ -134,9 +134,18 @@ describe('when the watch asks for a token (late or refused tokens)', () => {
 
   it('acts on an ask the plugin kept from before the app was listening', async () => {
     const d = deps({ ...ready, watchHasSession: true, watchUserId: 'u1', pendingAsk: { askedAt: 1_000_000 } });
-    await pairWatchIfNeeded('u1', d);
+    expect(await pairWatchIfNeeded('u1', d)).toBe('paired');
     expect(d.tokens()).toBe(1);
-    expect(await pairWatchIfNeeded('u1', d)).toBe('paired'); // still pending natively: no cooldown
+  });
+
+  it('answers each ask once, though it arrives both as an event and in status()', async () => {
+    const d = deps({ ...ready, watchHasSession: true, watchUserId: 'u1', pendingAsk: { askedAt: 1_000_000 } });
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_000 })).toBe('paired');
+    expect(await pairWatchIfNeeded('u1', d)).toBe('not_needed');
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_000 })).toBe('not_needed');
+    // A newer ask is a new question.
+    expect(await pairWatchIfNeeded('u1', d, { askedAt: 1_000_001 })).toBe('paired');
+    expect(d.tokens()).toBe(2);
   });
 
   it('treats a very old ask as a plain check', async () => {
@@ -157,6 +166,26 @@ describe('when the watch asks for a token (late or refused tokens)', () => {
     expect(plain).toBe('throttled');
     expect(ask).toBe('paired');
     expect(d.tokens()).toBe(2);
+  });
+});
+
+describe('the phone plugin, the watch and this file speak the same WatchConnectivity payloads', () => {
+  const root = resolve(__dirname, '../..');
+  const plugin = readFileSync(resolve(root, 'ios/App/App/WatchBridgePlugin.swift'), 'utf8');
+  const watch = readFileSync(resolve(root, 'ios/App/MatchWatch/Core/Models.swift'), 'utf8');
+
+  it('uses the same keys on both sides', () => {
+    for (const key of ['"needsPairing"', '"askedAt"', '"failedTokenHash"', '"pair"', '"tokenHash"', '"userId"', '"signOut"', '"hasSession"']) {
+      expect(plugin).toContain(key);
+      expect(watch).toContain(key);
+    }
+  });
+
+  it('exposes the status and event fields this file reads', () => {
+    for (const key of ['"activated"', '"paired"', '"watchAppInstalled"', '"reachable"', '"watchHasSession"', '"watchUserId"', '"pendingAsk"']) {
+      expect(plugin).toContain(key);
+    }
+    expect(plugin).toContain('retainUntilConsumed: true'); // asks wait for a listener
   });
 });
 
