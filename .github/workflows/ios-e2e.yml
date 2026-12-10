@@ -1,0 +1,133 @@
+name: iOS e2e (Maestro)
+
+# Drives the real native app on an iOS simulator with Maestro (.maestro/).
+# macOS minutes cost 10x Linux, so this runs on PRs to main and by hand only.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', 'appstore/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maestro:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build web bundle against the fake backend
+        # Tests must never touch production: the app talks to tests/native/server.ts.
+        env:
+          E2E_MOCK_BACKEND: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+        run: |
+          bun run build
+          grep -q "127.0.0.1:54321" dist/assets/*.js || { echo "bundle does not point at the fake backend"; exit 1; }
+          if grep -q "puqgbsxabcyxrbwwoznn.supabase.co" dist/assets/*.js; then echo "bundle still points at production"; exit 1; fi
+
+      - name: Capacitor sync
+        run: npx cap sync ios
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ios/App/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-${{ hashFiles('ios/App/Podfile.lock') }}
+          restore-keys: ${{ runner.os }}-pods-
+
+      - name: Pod install
+        working-directory: ios/App
+        run: |
+          [ -f App/Config.xcconfig ] || echo "// Generated on CI" > App/Config.xcconfig
+          pod install
+
+      - name: Allow plain http to the local fake backend (test build only)
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" $P 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" $P 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" $P
+
+      - name: Build for simulator (unsigned)
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 30
+
+      - name: Boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 16 Pro') or x['name'].startswith('iPhone 1')))")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"
+          # Reduce Motion: looping animations (the landing demo card) keep the
+          # accessibility tree changing, so Maestro could miss visible text.
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+
+      - name: Start fake backend
+        run: |
+          nohup bun tests/native/server.ts > mock-backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:54321/__health && break; sleep 1; done
+
+      - name: Run flows
+        env:
+          # A cold simulator can take minutes to start Maestro's driver.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        run: |
+          # Warm up: open the app once so the first flow doesn't pay for it.
+          xcrun simctl launch "$UDID" dev.matchgolf.app || true
+          sleep 20
+          xcrun simctl terminate "$UDID" dev.matchgolf.app || true
+          maestro --device "$UDID" test .maestro \
+            --format junit --output maestro-report.xml \
+            --test-output-dir maestro-output
+
+      - name: Fake backend requests (for agent review)
+        if: always()
+        run: grep -v '"/__' mock-backend.log | tail -n 400 || true
+
+      - name: Print screenshots into the log (for agent review)
+        # Artifacts aren't readable from every review session, so each screenshot is
+        # also printed as a small base64 JPEG between markers. Decode with
+        # scripts/maestro-screens-from-log.sh.
+        if: always()
+        run: |
+          find maestro-output ~/.maestro/tests -name '*.png' 2>/dev/null | sort -u | while read -r f; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/shot.jpg >/dev/null 2>&1 || continue
+            echo "=====SHOT-BEGIN $(basename "$f" .png)"
+            base64 -i /tmp/shot.jpg | fold -w 3000
+            echo "=====SHOT-END"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: |
+            maestro-report.xml
+            maestro-output
+            mock-backend.log
+          retention-days: 14

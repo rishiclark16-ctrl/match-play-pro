@@ -33,7 +33,7 @@ MATCH Golf is a mobile-first React + Capacitor iOS app for real-time golf scorin
 - **Payments:** RevenueCat (native iOS in-app purchases)
 - **Error tracking:** Sentry
 - **Package manager:** Bun
-- **Testing:** Vitest (unit), Playwright (e2e)
+- **Testing:** Vitest (unit), Playwright (e2e + QA), Maestro (native iOS, `.maestro/`)
 
 ---
 
@@ -786,6 +786,17 @@ Phase P3.24 (free App Store marketing; numbered P3.22 on `main`) — 2026-12-09:
 - **Featuring nomination** (`appstore/nomination.json`, type APP_ENHANCEMENTS, publish from 2026-12-15) via `POST /v1/nominations` (Apple rejects `launchInSelectedMarketsFirst`; every PATCH must include `submitted` or `archived`). **Submitted to Apple 2026-12-09** with the owner's OK.
 - **In-App Event artwork ready** in `appstore/event/`: `event-card-1920x1080.png` (text top-left, bottom third clear for Apple's overlay) and `event-details-1080x1920.png`, built from `card.html`/`details.html` (Sora, Fairway Day forest/lime, phones cropped from the 3.1 App Store screenshots) with Playwright. Text in `event.json` (badge MAJOR_UPDATE, "Make up your own game", custom games + Wolf). Not created in App Store Connect yet: it needs 3.3 live (the event describes 3.3) and the review slot free.
 - Not done yet: a Product Page Optimization test.
+
+Phase P3.25 (Maestro native iOS tests) — 2026-12-09, PR #48 (`claude/confident-mayer-r3p94q`), not merged yet:
+- **Plan:** `docs/testing/native-e2e-plan.md`. **Guide:** `.maestro/README.md`.
+- **Fake backend, never production:** `tests/qa/fixtures.ts` holds the QA data + PostgREST handling (`buildState`, `handleRequest`, `realtimeReply`), shared by the browser suite (`tests/qa/mockBackend.ts`, Playwright routes) and **`tests/native/server.ts`** (Bun HTTP + realtime WS on `127.0.0.1:54321`; `POST /__scenario` resets to a `BackendOptions` scenario, `GET /__writes` returns what the app saved; password `golf1234`). The test build uses `E2E_MOCK_BACKEND=1 VITE_SUPABASE_URL=http://127.0.0.1:54321` (a vite plugin adds the host to the CSP; CI fails if the bundle still contains the production URL) and CI adds `NSAllowsLocalNetworking` to Info.plist for that build only. Fixture join code is `FARE42` (join codes never contain I, O, 0 or 1).
+- **16 flows** in `.maestro/` (account, setup, scoring, money, social, profile), each starting with `subflows/start.yaml` (scenario + clean app) and signing in through the real form. **`.maestro/coverage.json`** maps every `App.tsx` route to flows or a written reason; `src/lib/maestroCoverage.test.ts` fails on a missing route or flow. 12 routes covered; Game Builder, groups, watch party chat, rounds list, dashboard, public profile are "todo".
+- **CI `ios-e2e.yml`** (macos-15, ~35 min): unsigned Debug simulator build, fake backend, Reduce Motion on, `MAESTRO_DRIVER_STARTUP_TIMEOUT=300000`, warm-up launch, then all flows. It prints the fake backend's request log and every screenshot (base64 JPEG) into the job log, because this cloud session can't download Actions artifacts (404); decode with `scripts/maestro-screens-from-log.sh job.log out/`.
+- **Agent review loop:** after each run a triage agent sorts failures (app / test / harness / environment) from screenshots + code, a second check verifies any "app bug" before it is reported, and a visual agent reviews passing screens.
+- **First app bugs found (by the visual review agent, verified in the screenshots, fixed):** with the keyboard open, onboarding's progress bar sat on the status-bar clock (header dropped `pt-safe-content`); the scorecard's "Watching this round live" / "View only" banner sat under the status bar (it rendered above `ScorecardHeader`; the banner stack now renders below the header, which owns the safe-area padding).
+- **Runs so far:** 1/3 → 0 (driver timeout) → 5/13 → 12/16 → 15/16 → 14/16 (games list below the fold; one missed "Sign in" tap, now retried) → 15/16 (review list scrolled past the team match line; now scrolls back up) → 14/16 (a missed "Set it up" tap, now retried) → cancelled at the 45-min job limit (raised to 75; the match line check was dropped: iOS exposes that row in a way no pattern matched, and the Sixes line plus the saved round cover it) → 14/16 (fake backend bug: POST never stored rows, so a just-created round read back as "Round not found"; inserts are now stored and returned like PostgREST). Before the two layout bugs, every failure was a test, harness or runner problem (wrong labels: the centre tab is "New round", onboarding's button is "Next"; iOS merges a row's text, so names need regex; cold-simulator driver timeout; no App Store products on the simulator so the paywall can't show prices; artifact upload rejects ":" in flow names).
+- **Results screen buttons sat on the home bar** (user report): `RoundCompleteActions` used `pb-safe`, which is 0 (legacy class). Now `pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)]`; the page's scroll padding is `pb-60` so the last card clears the footer. `JunkBetSheet`, `PaywallModal`, `AppTutorial`, `Auth` and `AppLayout` still use `pb-safe` (0): check them on a device.
+- Maestro web (Chromium) can't run in this container (ChromeDriver/Chrome version mismatch), so flows are checked on CI only.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

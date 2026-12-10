@@ -35,9 +35,9 @@ export function RoundCompleteActions({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 28 }}
-      className="fixed bottom-0 left-0 right-0 border-t border-border bg-background px-5 pt-3 pb-safe z-50 pointer-events-auto"
+      className="fixed bottom-0 left-0 right-0 border-t border-border bg-background px-5 pt-3 pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)] z-50 pointer-events-auto"
     >
-      <div className="space-y-2 pb-2">
+      <div className="space-y-2">
         {/* Lime send button + Ink primary CTA */}
         <div className="flex gap-2">
           <motion.button
