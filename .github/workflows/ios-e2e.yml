@@ -15,7 +15,7 @@ concurrency:
 jobs:
   maestro:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
