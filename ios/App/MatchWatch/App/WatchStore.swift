@@ -41,6 +41,7 @@ final class WatchStore {
     /// A token that arrived when it couldn't be tried (no signal).
     @ObservationIgnored private var pendingToken: (hash: String, userId: String?)?
     @ObservationIgnored private var scheduledAsk: Task<Void, Never>?
+    @ObservationIgnored private var scheduledAskFailedHash: String?
 
     init(api: WatchAPI, queue: PendingScoreQueue, isPaired: Bool, demo: DemoScreen?) {
         self.api = api
@@ -194,21 +195,27 @@ final class WatchStore {
     /// few refused tokens in a row, until the app is opened again).
     private func askForToken(failedTokenHash: String? = nil) {
         guard !isDemo, let phone else { return }
+        // A token is being redeemed right now: a new one would invalidate it.
+        if failedTokenHash == nil && isPairing { return }
+        // One is already scheduled: it goes then, about the latest refused token.
+        if scheduledAsk != nil {
+            if let failedTokenHash { scheduledAskFailedHash = failedTokenHash }
+            return
+        }
         guard let delay = gate.askDelay(now: Date()) else {
             notice = "Couldn't connect. Open MATCH on your iPhone to try again."
             return
         }
-        scheduledAsk?.cancel()
-        scheduledAsk = nil
         if delay <= 0 {
             phone.requestPairing(failedTokenHash: failedTokenHash)
             return
         }
+        scheduledAskFailedHash = failedTokenHash
         scheduledAsk = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self else { return }
             self.scheduledAsk = nil
-            self.phone?.requestPairing(failedTokenHash: failedTokenHash)
+            self.phone?.requestPairing(failedTokenHash: self.scheduledAskFailedHash)
         }
     }
 
