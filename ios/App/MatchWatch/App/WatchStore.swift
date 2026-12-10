@@ -32,6 +32,10 @@ final class WatchStore {
     private let sync: ScoreSync
     private var phone: PhoneLink?
     private var pendingRevision = 0
+    /// Polls the open round, only while the app is on screen.
+    @ObservationIgnored private var poller: LivePoller?
+    @ObservationIgnored private var activationRefresh: Task<Void, Never>?
+    @ObservationIgnored private var lastActivationRefresh: Date?
 
     init(api: WatchAPI, queue: PendingScoreQueue, isPaired: Bool, demo: DemoScreen?) {
         self.api = api
@@ -47,6 +51,7 @@ final class WatchStore {
             round = DemoData.round
             roundPhase = .loaded
         }
+        poller = LivePoller { [weak self] roundId in await self?.poll(roundId: roundId) }
     }
 
     static func make() -> WatchStore {
@@ -80,14 +85,39 @@ final class WatchStore {
 
     // MARK: Lifecycle
 
+    /// The app is on screen (launch, wrist raised, back from another app). watchOS
+    /// suspended it while it was away, so nothing was polled or sent: send unsent scores,
+    /// refresh the rounds and the open round now, and start polling again.
     func becameActive() async {
-        guard !isDemo, isPaired else {
-            if !isPaired { phone?.requestPairing() }
+        poller?.setActive(true)
+        guard !isDemo else { return }
+        guard isPaired else {
+            phone?.requestPairing()
             return
         }
+        // Launch can report "active" twice (the root view's task and the scene phase).
+        if let running = activationRefresh {
+            await running.value
+            return
+        }
+        if let last = lastActivationRefresh, Date().timeIntervalSince(last) < 2 { return }
+        let task = Task { await self.refreshAfterActivation() }
+        activationRefresh = task
+        await task.value
+        activationRefresh = nil
+        lastActivationRefresh = Date()
+    }
+
+    /// Wrist down, Always On dimmed, or another app: stop polling (watchOS is about to
+    /// suspend the app anyway).
+    func leftForeground() {
+        poller?.setActive(false)
+    }
+
+    private func refreshAfterActivation() async {
         await flush()
         await loadRounds()
-        if let id = round?.id { await refreshRound(id: id) }
+        if let id = poller?.roundId ?? round?.id { await refreshRound(id: id) }
     }
 
     // MARK: Pairing
@@ -161,16 +191,27 @@ final class WatchStore {
         }
     }
 
-    /// Keeps the open round fresh (other phones score too) while its screen is up.
-    /// The watch can't hold a realtime socket, so it polls.
+    /// Keeps the open round fresh (other phones score too) while its screen is up: call
+    /// it from the screen's `.task`, it returns when that task is cancelled. The watch
+    /// can't hold a realtime socket, so `LivePoller` polls every 15 s, but only while the
+    /// app is active; `becameActive()` refreshes at once when it comes back.
     func follow(roundId: String) async {
+        guard !isDemo else { return }
+        poller?.follow(roundId)
         await open(roundId: roundId)
-        while !Task.isCancelled && !isDemo {
-            try? await Task.sleep(for: .seconds(15))
-            if Task.isCancelled { break }
-            if pendingCount > 0 { await flush() }
-            await refreshRound(id: roundId)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3600)) // wakes early when cancelled
         }
+        // Another round's screen may have taken over in the meantime.
+        if poller?.roundId == roundId { poller?.follow(nil) }
+    }
+
+    /// One poll of the open round: anything unsent goes first (a good response is also
+    /// the only reliable "we're online" signal on watchOS), then the round.
+    private func poll(roundId: String) async {
+        guard !isDemo, isPaired else { return }
+        if pendingCount > 0 { await flush() }
+        await refreshRound(id: roundId)
     }
 
     // MARK: Writes
