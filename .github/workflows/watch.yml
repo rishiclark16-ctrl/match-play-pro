@@ -12,6 +12,7 @@ on:
       - 'ios/App/App.xcodeproj/**'
       - 'scripts/ios/**'
       - '.github/workflows/watch.yml'
+      - '.github/workflows/testflight.yml'
   pull_request:
     branches: [main]
     paths:
@@ -20,6 +21,7 @@ on:
       - 'ios/App/App.xcodeproj/**'
       - 'scripts/ios/**'
       - '.github/workflows/watch.yml'
+      - '.github/workflows/testflight.yml'
   workflow_dispatch:
 
 concurrency:
@@ -41,6 +43,27 @@ jobs:
         working-directory: ios/App/MatchWatch
         run: swift test
 
+      - name: Same Xcode as the TestFlight release
+        # The watch build below only proves something if it uses the release
+        # toolchain. Both workflows pin one xcode-version; 26.2 is banned (its
+        # export breaks projects with a watch target, FB21322904).
+        run: |
+          versions=$(grep -hE "^\s*xcode-version:" .github/workflows/testflight.yml .github/workflows/watch.yml | sed -E "s/.*xcode-version:\s*['\"]?([^'\" ]+)['\"]?.*/\1/" | sort -u)
+          echo "Pinned Xcode: $versions"
+          if [ "$(echo "$versions" | wc -l)" -ne 1 ] || [ -z "$versions" ]; then
+            echo "::error::testflight.yml and watch.yml must pin the same xcode-version (found: $(echo $versions))"; exit 1
+          fi
+          case "$versions" in
+            latest*|*-beta) echo "::error::Pin an exact Xcode version, not $versions"; exit 1 ;;
+            26.2|26.2.*) echo "::error::Xcode 26.2 breaks App Store export with a watch target (FB21322904)"; exit 1 ;;
+            2[6-9].*|[3-9][0-9].*) ;;
+            *) echo "::error::App Store uploads need Xcode 26 or later (found $versions)"; exit 1 ;;
+          esac
+          runners=$(grep -hE "^\s*runs-on:\s*macos" .github/workflows/testflight.yml .github/workflows/watch.yml | sed -E 's/.*runs-on:\s*//' | sort -u)
+          if [ "$(echo "$runners" | wc -l)" -ne 1 ]; then
+            echo "::error::testflight.yml and watch.yml must use the same macOS runner image (found: $(echo $runners))"; exit 1
+          fi
+
       - name: Xcode project matches the watch sources and App version
         run: |
           gem install xcodeproj --no-document --user-install
@@ -59,9 +82,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Same Xcode as testflight.yml (the core job checks they match), so a green
+      # build here means the release toolchain compiles the watch app.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+
       - name: Xcode and simulators
         run: |
           xcodebuild -version
+          xcodebuild -showsdks | grep -i watch
           xcrun simctl list runtimes | grep -i watch || echo "::warning::no watchOS simulator runtime on this image"
 
       - name: Placeholder for the gitignored Config.xcconfig
