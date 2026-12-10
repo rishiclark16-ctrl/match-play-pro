@@ -1,8 +1,10 @@
 name: Apple Watch
 
 # The MATCH watch app (ios/App/MatchWatch). Linux: the platform-independent core's
-# unit tests and the Xcode project check. macOS: a real watchOS build (simulator and
-# device, unsigned) and demo-mode simulator screenshots, uploaded as an artifact.
+# unit tests, the Xcode project check and the Xcode pin check. macOS (same Xcode as
+# testflight.yml): a real watchOS build (simulator and device, unsigned), the built
+# Info.plist check, and demo-mode screenshots at an App Store Apple Watch size
+# (422x514 Ultra 3, or 416x496 Series 10/11 46mm), uploaded as an artifact.
 on:
   push:
     branches: [main]
@@ -12,6 +14,8 @@ on:
       - 'ios/App/App.xcodeproj/**'
       - 'scripts/ios/**'
       - '.github/workflows/watch.yml'
+      - '.github/workflows/testflight.yml'
+      - 'ios/App/fastlane/watch_screenshots.py'
   pull_request:
     branches: [main]
     paths:
@@ -20,6 +24,8 @@ on:
       - 'ios/App/App.xcodeproj/**'
       - 'scripts/ios/**'
       - '.github/workflows/watch.yml'
+      - '.github/workflows/testflight.yml'
+      - 'ios/App/fastlane/watch_screenshots.py'
   workflow_dispatch:
 
 concurrency:
@@ -41,6 +47,27 @@ jobs:
         working-directory: ios/App/MatchWatch
         run: swift test
 
+      - name: Same Xcode as the TestFlight release
+        # The watch build below only proves something if it uses the release
+        # toolchain. Both workflows pin one xcode-version; 26.2 is banned (its
+        # export breaks projects with a watch target, FB21322904).
+        run: |
+          versions=$(grep -hE "^\s*xcode-version:" .github/workflows/testflight.yml .github/workflows/watch.yml | sed -E "s/.*xcode-version:\s*['\"]?([^'\" ]+)['\"]?.*/\1/" | sort -u)
+          echo "Pinned Xcode: $versions"
+          if [ "$(echo "$versions" | wc -l)" -ne 1 ] || [ -z "$versions" ]; then
+            echo "::error::testflight.yml and watch.yml must pin the same xcode-version (found: $(echo $versions))"; exit 1
+          fi
+          case "$versions" in
+            latest*|*-beta) echo "::error::Pin an exact Xcode version, not $versions"; exit 1 ;;
+            26.2|26.2.*) echo "::error::Xcode 26.2 breaks App Store export with a watch target (FB21322904)"; exit 1 ;;
+            2[6-9].*|[3-9][0-9].*) ;;
+            *) echo "::error::App Store uploads need Xcode 26 or later (found $versions)"; exit 1 ;;
+          esac
+          runners=$(grep -hE "^\s*runs-on:\s*macos" .github/workflows/testflight.yml .github/workflows/watch.yml | sed -E 's/.*runs-on:\s*//' | sort -u)
+          if [ "$(echo "$runners" | wc -l)" -ne 1 ]; then
+            echo "::error::testflight.yml and watch.yml must use the same macOS runner image (found: $(echo $runners))"; exit 1
+          fi
+
       - name: Xcode project matches the watch sources and App version
         run: |
           gem install xcodeproj --no-document --user-install
@@ -59,9 +86,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Same Xcode as testflight.yml (the core job checks they match), so a green
+      # build here means the release toolchain compiles the watch app.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+
       - name: Xcode and simulators
         run: |
           xcodebuild -version
+          xcodebuild -showsdks | grep -i watch
           xcrun simctl list runtimes | grep -i watch || echo "::warning::no watchOS simulator runtime on this image"
 
       - name: Placeholder for the gitignored Config.xcconfig
@@ -88,18 +123,76 @@ jobs:
           fi
           exit $status
 
-      - name: Pick a watch simulator
+      - name: Built watch app's Info.plist (WKApplication, versions)
+        # App Store validation needs WKApplication in the watch app and its version and
+        # build equal to the iPhone app's (the core job checks the project; this checks
+        # what Xcode actually produced). fastlane ci_beta checks the signed IPA again.
+        run: |
+          PLIST=$(find build/device/Build/Products -maxdepth 3 -path '*MatchWatch.app/Info.plist' | head -1)
+          [ -n "$PLIST" ] || { echo "::error::no MatchWatch.app/Info.plist in the device build"; exit 1; }
+          plutil -convert json -o build/watch-info.json "$PLIST"
+          python3 - <<'PY'
+          import json, re, sys
+          info = json.load(open("build/watch-info.json"))
+          pbx = open("ios/App/App.xcodeproj/project.pbxproj").read()
+          # App and MatchWatch must share one value (add-watch-target.rb keeps them equal).
+          def app_setting(key):
+              vals = set(v.strip('"') for v in re.findall(rf"\b{key} = ([^;]+);", pbx))
+              return vals.pop() if len(vals) == 1 else f"several values: {sorted(vals)}"
+          errors = []
+          if info.get("WKApplication") is not True:
+              errors.append("WKApplication is not true")
+          if info.get("WKCompanionAppBundleIdentifier") != "dev.matchgolf.app":
+              errors.append(f"WKCompanionAppBundleIdentifier is {info.get('WKCompanionAppBundleIdentifier')!r}")
+          for plist_key, setting in (("CFBundleShortVersionString", "MARKETING_VERSION"), ("CFBundleVersion", "CURRENT_PROJECT_VERSION")):
+              want = app_setting(setting)
+              if want is None or str(info.get(plist_key)) != str(want):
+                  errors.append(f"{plist_key} is {info.get(plist_key)!r}, App's {setting} is {want!r}")
+          print(f"MatchWatch {info.get('CFBundleShortVersionString')} ({info.get('CFBundleVersion')}), WKApplication={info.get('WKApplication')}")
+          for e in errors:
+              print(f"::error::watch Info.plist: {e}")
+          sys.exit(1 if errors else 0)
+          PY
+
+      - name: Pick a watch simulator for App Store screenshots
+        # App Store Connect takes Apple Watch screenshots at 422x514 (Ultra 3) or
+        # 416x496 (Series 10/11 46mm). Pick one of those on the newest watchOS runtime
+        # (macos-15 with Xcode 26.3: watchOS 26.2 has Ultra 3 and Series 11 46mm).
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          watches = [d for rt, ds in devices.items() if "watchOS" in rt for d in ds if d["name"].startswith("Apple Watch")]
-          # Prefer a big screen (Ultra / 46mm) for screenshots.
-          watches.sort(key=lambda d: ("Ultra" not in d["name"], "46mm" not in d["name"], d["name"]))
-          print(watches[0]["udid"] if watches else "")')
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          if [ -z "$UDID" ]; then echo "::warning::no Apple Watch simulator available"; else xcrun simctl list devices | grep "$UDID"; fi
+          xcrun simctl list devices available -j > build/sims.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re
+          devices = json.load(open("build/sims.json"))["devices"]
+          # Preferred models, best first, with the file-name tag and pixel size.
+          wanted = [
+              ("Apple Watch Ultra 3 (49mm)", "WatchUltra", "422x514"),
+              ("Apple Watch Series 11 (46mm)", "Watch46mm", "416x496"),
+              ("Apple Watch Series 10 (46mm)", "Watch46mm", "416x496"),
+          ]
+          def runtime_version(rt):
+              m = re.search(r"watchOS-(\d+)-(\d+)", rt)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          runtimes = sorted((rt for rt in devices if "watchOS" in rt), key=runtime_version, reverse=True)
+          pick = None
+          for name, tag, size in wanted:
+              for rt in runtimes:
+                  d = next((d for d in devices[rt] if d["name"] == name), None)
+                  if d:
+                      pick = (d["udid"], name, tag, size, rt)
+                      break
+              if pick:
+                  break
+          if pick:
+              print(f"udid={pick[0]}\nname={pick[1]}\ntag={pick[2]}\nsize={pick[3]}\nruntime={pick[4]}")
+          else:
+              print("udid=")
+          PY
+          cat "$GITHUB_OUTPUT"
+          if ! grep -Eq '^udid=.+' "$GITHUB_OUTPUT"; then
+            echo "::warning::no Ultra 3 / Series 10-11 46mm watch simulator on this image; no App Store-size screenshots"
+            xcrun simctl list devices available | grep -i "apple watch" || true
+          fi
 
       - name: Build for the simulator
         if: steps.sim.outputs.udid != ''
@@ -112,20 +205,40 @@ jobs:
       - name: Demo-mode screenshots
         if: steps.sim.outputs.udid != ''
         continue-on-error: true
+        # Named NN_<tag>_NN.png like the iPhone/iPad ones, so they can be copied as-is
+        # into ios/App/fastlane/screenshots/en-US (see docs/apple-watch.md).
         run: |
           UDID=${{ steps.sim.outputs.udid }}
+          TAG=${{ steps.sim.outputs.tag }}
           APP=$(find build/sim/Build/Products -name 'MatchWatch.app' -maxdepth 2 | head -1)
           mkdir -p watch-screenshots
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
+          n=0
           for screen in rounds hole entry money; do
+            n=$((n + 1))
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -demo "$screen"
             sleep 8
-            xcrun simctl io "$UDID" screenshot "watch-screenshots/$screen.png"
+            xcrun simctl io "$UDID" screenshot "watch-screenshots/0${n}_${TAG}_0${n}.png"
           done
           ls -la watch-screenshots
+
+      - name: Screenshot sizes (App Store Apple Watch sizes, opaque)
+        # Fails if a screenshot isn't 422x514 / 416x496, or they differ in size; strips
+        # any alpha channel (App Store Connect refuses screenshots with alpha).
+        if: steps.sim.outputs.udid != '' && hashFiles('watch-screenshots/*.png') != ''
+        run: |
+          python3 ios/App/fastlane/watch_screenshots.py watch-screenshots/*.png
+          for f in watch-screenshots/*.png; do
+            sips -g pixelWidth -g pixelHeight -g hasAlpha "$f" | tr '\n' ' '; echo
+          done
+          {
+            echo "### Apple Watch screenshots"
+            echo "${{ steps.sim.outputs.name }} (${{ steps.sim.outputs.runtime }}), ${{ steps.sim.outputs.size }}:"
+            ls watch-screenshots | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screenshots
         if: always()

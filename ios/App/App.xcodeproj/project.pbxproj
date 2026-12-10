@@ -74,6 +74,7 @@
 		3909920CB1AEFA72DA10CC59 /* ScoreEntryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreEntryView.swift; sourceTree = "<group>"; };
 		46D22E95CF8E9ABD4FA4E04D /* RoundView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoundView.swift; sourceTree = "<group>"; };
 		491278B3248D5117A259DD80 /* ScoreSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoreSync.swift; sourceTree = "<group>"; };
+		4CABF461B2E1C07E9449D04C /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -129,6 +130,7 @@
 				AF38C5B0EC01C656B862D5C9 /* App */,
 				6BD16B9DBF936666F6789E92 /* Core */,
 				33C0CEFA6B400831928C0DC4 /* Assets.xcassets */,
+				4CABF461B2E1C07E9449D04C /* Info.plist */,
 			);
 			name = MatchWatch;
 			path = MatchWatch;
@@ -243,8 +245,8 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
-				35A772B23DE92E615D61FC1E /* [CP] Embed Pods Frameworks */,
 				7D2621E5B22D81DF296BE8EF /* Embed Watch Content */,
+				35A772B23DE92E615D61FC1E /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -628,6 +630,7 @@
 				DEVELOPMENT_TEAM = YPMSN56J9D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MatchWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MATCH;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.matchgolf.app;
@@ -659,6 +662,7 @@
 				DEVELOPMENT_TEAM = YPMSN56J9D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MatchWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MATCH;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.matchgolf.app;
