@@ -64,7 +64,7 @@ iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+
 
 ## Before the first release with the watch app
 
-1. **Deploy `watch-api`** (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on). Then check pairing end to end on a real phone + watch: the `generateLink` → `/auth/v1/verify` exchange has only been tested against a fake server.
+1. ~~Deploy `watch-api`~~ Done: v2, 2026-12-10 (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on; redeploy the same way after a bundle rebuild). Next, check pairing end to end on a real phone + watch: the `generateLink` → `/auth/v1/verify` exchange has only been tested against a fake server.
 2. **Bundle ID:** `dev.matchgolf.app.watchkitapp` is new. `ci_beta` registers it itself before archiving (nothing to do by hand), and both signing paths now sign the watch app: see [Building and shipping](#building-and-shipping).
 3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app: see [App Store screenshots](#app-store-screenshots).
 4. App Review sees a watch app that says "Open MATCH on your iPhone to connect": that is expected for a companion app, but mention it in the review notes.
