@@ -32,6 +32,16 @@ final class WatchStore {
     private let sync: ScoreSync
     private var phone: PhoneLink?
     private var pendingRevision = 0
+    /// Polls the open round, only while the app is on screen.
+    @ObservationIgnored private var poller: LivePoller?
+    @ObservationIgnored private var activationRefresh: Task<Void, Never>?
+    @ObservationIgnored private var lastActivationRefresh: Date?
+    /// Which pairing tokens to redeem and when to ask the phone for one.
+    @ObservationIgnored private var gate = PairingGate()
+    /// A token that arrived when it couldn't be tried (no signal).
+    @ObservationIgnored private var pendingToken: (hash: String, userId: String?)?
+    @ObservationIgnored private var scheduledAsk: Task<Void, Never>?
+    @ObservationIgnored private var scheduledAskFailedHash: String?
 
     init(api: WatchAPI, queue: PendingScoreQueue, isPaired: Bool, demo: DemoScreen?) {
         self.api = api
@@ -47,6 +57,7 @@ final class WatchStore {
             round = DemoData.round
             roundPhase = .loaded
         }
+        poller = LivePoller { [weak self] roundId in await self?.poll(roundId: roundId) }
     }
 
     static func make() -> WatchStore {
@@ -63,10 +74,7 @@ final class WatchStore {
             isPaired: sessions.load() != nil,
             demo: nil
         )
-        store.phone = PhoneLink(
-            onPair: { [weak store] tokenHash, userId in Task { await store?.pair(tokenHash: tokenHash, userId: userId) } },
-            onSignOut: { [weak store] in Task { await store?.signOut() } }
-        )
+        store.phone = PhoneLink { [weak store] command in await store?.handle(command) }
         store.phone?.activate(hasSession: store.isPaired, userId: sessions.load()?.userId)
         return store
     }
@@ -80,19 +88,72 @@ final class WatchStore {
 
     // MARK: Lifecycle
 
+    /// The app is on screen (launch, wrist raised, back from another app). watchOS
+    /// suspended it while it was away, so nothing was polled or sent: send unsent scores,
+    /// refresh the rounds and the open round now, and start polling again.
     func becameActive() async {
-        guard !isDemo, isPaired else {
-            if !isPaired { phone?.requestPairing() }
+        poller?.setActive(true)
+        guard !isDemo else { return }
+        gate.appOpened()
+        // A token that arrived with no signal: try it now.
+        if let token = pendingToken {
+            pendingToken = nil
+            await pair(tokenHash: token.hash, userId: token.userId)
+        }
+        guard isPaired else {
+            if pendingToken == nil { askForToken() }
             return
         }
+        // Launch can report "active" twice (the root view's task and the scene phase).
+        if let running = activationRefresh {
+            await running.value
+            return
+        }
+        if let last = lastActivationRefresh, Date().timeIntervalSince(last) < 2 { return }
+        let task = Task { await self.refreshAfterActivation() }
+        activationRefresh = task
+        await task.value
+        activationRefresh = nil
+        lastActivationRefresh = Date()
+    }
+
+    /// Wrist down, Always On dimmed, or another app: stop polling (watchOS is about to
+    /// suspend the app anyway).
+    func leftForeground() {
+        poller?.setActive(false)
+    }
+
+    private func refreshAfterActivation() async {
         await flush()
         await loadRounds()
-        if let id = round?.id { await refreshRound(id: id) }
+        if let id = poller?.roundId ?? round?.id { await refreshRound(id: id) }
+    }
+
+    /// The system woke the app to deliver WatchConnectivity data (a pairing or sign-out
+    /// from the phone): returns when it's handled, so the background task completes
+    /// promptly.
+    func finishConnectivityDelivery() async {
+        await phone?.finishBackgroundDelivery()
     }
 
     // MARK: Pairing
 
+    /// What the phone sent (decoded off the main actor by PhoneLink).
+    func handle(_ command: PhoneCommand) async {
+        switch command {
+        case .pair(let tokenHash, let userId): await pair(tokenHash: tokenHash, userId: userId)
+        case .signOut: await signOut()
+        }
+    }
+
+    /// Exchanges a one-time token from the phone for the watch's own session.
+    ///
+    /// The token travels by `transferUserInfo`, which can be late, so it may be stale on
+    /// arrival (expired, already used, or replaced by a newer one). Refused: ask the phone
+    /// for a fresh one. Not tried (no signal): keep it and try again on the next
+    /// activation. A duplicate delivery is ignored.
     func pair(tokenHash: String, userId: String?) async {
+        guard gate.shouldRedeem(tokenHash) else { return }
         isPairing = true
         defer { isPairing = false }
         // A different account on the phone: never send the last person's scores as them.
@@ -102,21 +163,67 @@ final class WatchStore {
         }
         do {
             let session = try await api.pair(tokenHash: tokenHash, userId: userId)
+            gate.notePaired()
+            pendingToken = nil
+            scheduledAsk?.cancel()
+            scheduledAsk = nil
             isPaired = true
             notice = nil
             phone?.reportStatus(hasSession: true, userId: session.userId)
             await flush()
             await loadRounds()
         } catch {
-            // Still signed in from before (e.g. a duplicate token): keep working.
-            if await api.isSignedIn { return }
+            switch PairFailure(error) {
+            case .tryLater:
+                gate.noteNotTried(tokenHash)
+                pendingToken = (tokenHash, userId)
+                if !(await api.isSignedIn) { notice = "No connection. The watch connects as soon as it's back." }
+            case .tokenRejected:
+                gate.noteRejected()
+                // Signed in as this user already (a late copy of a token that worked): carry on.
+                if let current = await api.userId, current == (userId ?? current) { return }
+                if !(await api.isSignedIn) {
+                    isPaired = false
+                    phone?.reportStatus(hasSession: false, userId: nil)
+                }
+                askForToken(failedTokenHash: tokenHash)
+            }
+        }
+    }
+
+    /// Asks the phone for a token, spaced out by `PairingGate` (and not at all after a
+    /// few refused tokens in a row, until the app is opened again).
+    private func askForToken(failedTokenHash: String? = nil) {
+        guard !isDemo, let phone else { return }
+        // A token is being redeemed right now: a new one would invalidate it.
+        if failedTokenHash == nil && isPairing { return }
+        // One is already scheduled: it goes then, about the latest refused token.
+        if scheduledAsk != nil {
+            if let failedTokenHash { scheduledAskFailedHash = failedTokenHash }
+            return
+        }
+        guard let delay = gate.askDelay(now: Date()) else {
             notice = "Couldn't connect. Open MATCH on your iPhone to try again."
-            phone?.reportStatus(hasSession: false, userId: nil)
+            return
+        }
+        if delay <= 0 {
+            phone.requestPairing(failedTokenHash: failedTokenHash)
+            return
+        }
+        scheduledAskFailedHash = failedTokenHash
+        scheduledAsk = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            self.scheduledAsk = nil
+            self.phone?.requestPairing(failedTokenHash: self.scheduledAskFailedHash)
         }
     }
 
     func signOut() async {
         await api.signOut()
+        scheduledAsk?.cancel()
+        scheduledAsk = nil
+        pendingToken = nil
         queue.removeAll()
         noteQueueChanged()
         isPaired = false
@@ -161,16 +268,27 @@ final class WatchStore {
         }
     }
 
-    /// Keeps the open round fresh (other phones score too) while its screen is up.
-    /// The watch can't hold a realtime socket, so it polls.
+    /// Keeps the open round fresh (other phones score too) while its screen is up: call
+    /// it from the screen's `.task`, it returns when that task is cancelled. The watch
+    /// can't hold a realtime socket, so `LivePoller` polls every 15 s, but only while the
+    /// app is active; `becameActive()` refreshes at once when it comes back.
     func follow(roundId: String) async {
+        guard !isDemo else { return }
+        poller?.follow(roundId)
         await open(roundId: roundId)
-        while !Task.isCancelled && !isDemo {
-            try? await Task.sleep(for: .seconds(15))
-            if Task.isCancelled { break }
-            if pendingCount > 0 { await flush() }
-            await refreshRound(id: roundId)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3600)) // wakes early when cancelled
         }
+        // Another round's screen may have taken over in the meantime.
+        if poller?.roundId == roundId { poller?.follow(nil) }
+    }
+
+    /// One poll of the open round: anything unsent goes first (a good response is also
+    /// the only reliable "we're online" signal on watchOS), then the round.
+    private func poll(roundId: String) async {
+        guard !isDemo, isPaired else { return }
+        if pendingCount > 0 { await flush() }
+        await refreshRound(id: roundId)
     }
 
     // MARK: Writes
@@ -202,6 +320,7 @@ final class WatchStore {
             WKInterfaceDevice.current().play(.retry)
             isPaired = false
             phone?.reportStatus(hasSession: false, userId: nil)
+            askForToken()
         case .rejected(.forbidden):
             notice = "Only the round's scorekeepers can enter scores."
             WKInterfaceDevice.current().play(.failure)
@@ -231,7 +350,7 @@ final class WatchStore {
         case .signedOut?:
             isPaired = false
             phone?.reportStatus(hasSession: false, userId: nil)
-            phone?.requestPairing()
+            askForToken()
         case .offline?:
             isOffline = true
             // Keep what's on screen; only say "no connection" if there's nothing to show.

@@ -11,8 +11,22 @@ struct MatchWatchApp: App {
                 .environment(store)
                 .tint(Palette.lime)
         }
+        // watchOS suspends the app seconds after the wrist drops, so nothing runs in the
+        // background: refresh (and flush unsent scores) the moment it's back on screen,
+        // poll only while it's active.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await store.becameActive() } }
+            if phase == .active {
+                Task { await store.becameActive() }
+            } else {
+                store.leftForeground()
+            }
+        }
+        // A pairing or sign-out from the phone can wake the app in the background. The
+        // task completes when this returns: an uncompleted one uses up the background
+        // budget and gets the app killed, so it returns as soon as the delivery is
+        // handled (at most a few seconds).
+        .backgroundTask(.watchConnectivity) { [store] in
+            await store.finishConnectivityDelivery()
         }
     }
 }
@@ -36,6 +50,7 @@ enum Palette {
 
 struct RootView: View {
     @Environment(WatchStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -45,6 +60,8 @@ struct RootView: View {
                 ConnectView()
             }
         }
-        .task { await store.becameActive() }
+        // The first activation (onChange above doesn't see the initial phase). Not when
+        // the system launched the app in the background (e.g. to deliver a pairing).
+        .task { if scenePhase == .active { await store.becameActive() } }
     }
 }

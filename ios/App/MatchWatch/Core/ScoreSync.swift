@@ -119,3 +119,68 @@ actor ScoreSync {
         }
     }
 }
+
+// MARK: - Live refresh
+
+/// Keeps the open round fresh while the watch app is on screen.
+///
+/// watchOS suspends the app a few seconds after the wrist drops, so a timer can't be
+/// trusted to keep running: the store refreshes at once whenever the app becomes active,
+/// and this polls every `interval` only while the app is active and a round screen is
+/// open. It stops when the app leaves the foreground (wrist down, Always On dimmed,
+/// another app) and starts again, a full interval after the store's own refresh, when
+/// it comes back. (A workout session would keep the app running; not used, pending a
+/// product decision.)
+@MainActor
+final class LivePoller {
+    typealias Sleep = @Sendable (Duration) async throws -> Void
+
+    let interval: Duration
+    private let sleep: Sleep
+    private let tick: @MainActor (String) async -> Void
+    private(set) var isActive = false
+    /// The round whose screen is open, if any.
+    private(set) var roundId: String?
+    private var loop: Task<Void, Never>?
+
+    init(
+        interval: Duration = .seconds(15),
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
+        tick: @escaping @MainActor (String) async -> Void
+    ) {
+        self.interval = interval
+        self.sleep = sleep
+        self.tick = tick
+    }
+
+    var isPolling: Bool { loop != nil }
+
+    /// The app became active (true) or left the foreground (false).
+    func setActive(_ active: Bool) {
+        guard active != isActive else { return }
+        isActive = active
+        restart()
+    }
+
+    /// A round screen opened (its id) or closed (nil).
+    func follow(_ roundId: String?) {
+        guard roundId != self.roundId else { return }
+        self.roundId = roundId
+        restart()
+    }
+
+    private func restart() {
+        loop?.cancel()
+        loop = nil
+        guard isActive, let id = roundId else { return }
+        let sleep = self.sleep
+        let interval = self.interval
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await sleep(interval) } catch { return }
+                guard !Task.isCancelled, let self else { return }
+                await self.tick(id)
+            }
+        }
+    }
+}
