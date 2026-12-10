@@ -11,8 +11,13 @@ tags: [setup, money]
 - inputText: "Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point"
 - hideKeyboard
 - tapOn: "Set it up"
+- runFlow:
+    when:
+      visible: "Set it up"
+    commands:
+      - tapOn: "Set it up"
 - extendedWaitUntil:
-    visible: "Unlock Sixes.*"
+    visible: "(?s).*Unlock Sixes.*"
     timeout: 25000
 - takeScreenshot: 12-gated
 - tapOn: "Start without Sixes.*"
