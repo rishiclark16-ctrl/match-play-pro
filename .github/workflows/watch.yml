@@ -64,12 +64,29 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | grep -i watch || echo "::warning::no watchOS simulator runtime on this image"
 
+      - name: Placeholder for the gitignored Config.xcconfig
+        # The project uses App/Config.xcconfig as a base configuration but the file is
+        # gitignored (testflight.yml writes the same placeholder).
+        working-directory: ios/App
+        run: '[ -f App/Config.xcconfig ] || echo "// Generated on CI" > App/Config.xcconfig'
+
       - name: Build for a watch (device, unsigned)
         run: |
+          mkdir -p build/logs
+          set +e
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
             -destination 'generic/platform=watchOS' -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 40
-          test "${PIPESTATUS[0]}" -eq 0
+            CODE_SIGNING_ALLOWED=NO build > build/logs/device.log 2>&1
+          status=$?
+          set -e
+          tail -n 25 build/logs/device.log
+          # Every compiler error, deduplicated, in the log and the job summary.
+          grep -E "(error|fatal error): " build/logs/device.log | sort -u > build/logs/device-errors.txt || true
+          if [ -s build/logs/device-errors.txt ]; then
+            echo "::group::Compiler errors ($(wc -l < build/logs/device-errors.txt))"; cat build/logs/device-errors.txt; echo "::endgroup::"
+            { echo "### watchOS device build errors"; echo '```'; head -n 200 build/logs/device-errors.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $status
 
       - name: Pick a watch simulator
         id: sim
@@ -89,8 +106,8 @@ jobs:
         run: |
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/sim \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 40
-          test "${PIPESTATUS[0]}" -eq 0
+            CODE_SIGNING_ALLOWED=NO build > build/logs/sim.log 2>&1 || { grep -E "(error|fatal error): " build/logs/sim.log | sort -u; tail -n 25 build/logs/sim.log; exit 1; }
+          tail -n 5 build/logs/sim.log
 
       - name: Demo-mode screenshots
         if: steps.sim.outputs.udid != ''
