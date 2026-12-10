@@ -197,6 +197,20 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
         if (one) return rows[0] ? ok(rows[0]) : ok({ code: 'PGRST116' }, 406);
         return ok(rows);
       }
+      // POST inserts (or upserts) the rows and returns them, like PostgREST
+      // with return=representation, so the app can read back what it saved.
+      if (method === 'POST' && req.body && typeof req.body === 'object') {
+        const table = (tables[m[1]] ??= []);
+        const incoming = (Array.isArray(req.body) ? req.body : [req.body]) as Record<string, unknown>[];
+        const saved = incoming.map(r => {
+          const row = { id: r.id ?? crypto.randomUUID(), created_at: new Date().toISOString(), ...r };
+          const i = table.findIndex(x => x.id === row.id);
+          if (i >= 0) Object.assign(table[i], row); else table.push(row);
+          return row;
+        });
+        if (one) return ok(saved[0], 201);
+        return ok(saved, 201);
+      }
       return ok([], 201);
     }
     const rows = filterRows(tables[m[1]] ?? [], u);
