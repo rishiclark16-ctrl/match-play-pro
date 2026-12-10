@@ -413,13 +413,6 @@ export default function Scorecard() {
 
   return (
     <div className="bg-[#FAFAF7] h-screen flex flex-col overflow-hidden relative">
-      <ScorecardBanners
-        isSpectator={isSpectator}
-        isScorekeeper={isScorekeeper}
-        preferredLiesActive={rawHouseScoringConfig?.preferredLies ?? false}
-        preferredLiesDismissed={preferredLiesDismissed}
-        onDismissPreferredLies={() => setPreferredLiesDismissed(true)}
-      />
 
       {/* Fixed Header */}
       <ScorecardHeader
@@ -442,6 +435,14 @@ export default function Scorecard() {
           <PropBetSheet roundId={round.id} players={playersWithScores} currentHole={currentHole}
             holeInfo={round.holeInfo} propBets={propBets} onPropBetAdded={addPropBet} onPropBetUpdated={updatePropBet} />
         ) : undefined}
+      />
+
+      <ScorecardBanners
+        isSpectator={isSpectator}
+        isScorekeeper={isScorekeeper}
+        preferredLiesActive={rawHouseScoringConfig?.preferredLies ?? false}
+        preferredLiesDismissed={preferredLiesDismissed}
+        onDismissPreferredLies={() => setPreferredLiesDismissed(true)}
       />
 
       {/* Hole Navigator — hide during playoff */}
