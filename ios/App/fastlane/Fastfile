@@ -269,6 +269,10 @@ platform :ios do
   # The key must have the Admin role so Xcode can use Apple's cloud-managed
   # distribution certificate (nothing to export from a Mac Keychain).
   #
+  # With the Apple Watch target in the project, the lane also registers the watch
+  # bundle ID if needed, keeps its version/build equal to the App's, signs it with
+  # the App, and checks the IPA's Watch/MatchWatch.app before uploading.
+  #
   # Optional env:
   #   IOS_DIST_CERT_P12_BASE64 + IOS_DIST_CERT_PASSWORD  use your own .p12 instead of cloud signing
   #   TESTFLIGHT_CHANGELOG   "What to Test" text for TestFlight

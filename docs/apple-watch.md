@@ -58,11 +58,27 @@ iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+
 ## Before the first release with the watch app
 
 1. **Deploy `watch-api`** (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on). Then check pairing end to end on a real phone + watch: the `generateLink` → `/auth/v1/verify` exchange has only been tested against a fake server.
-2. **Bundle ID:** `dev.matchgolf.app.watchkitapp` is new. CI uses cloud-managed signing with `-allowProvisioningUpdates`, which should register it on the first archive. The manual `.p12` fallback in `ci_beta` only re-signs the `App` target and would need a watch profile.
-3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app. The CI demo screenshots are a starting point.
+2. **Bundle ID:** `dev.matchgolf.app.watchkitapp` is new. `ci_beta` registers it itself before archiving (nothing to do by hand), and both signing paths now sign the watch app: see [Building and shipping](#building-and-shipping).
+3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app: see [App Store screenshots](#app-store-screenshots).
 4. App Review sees a watch app that says "Open MATCH on your iPhone to connect": that is expected for a companion app, but mention it in the review notes.
 
 ## Building and shipping
+
+The watch app ships inside the iPhone app: there is no separate App Store record, build or upload. Every `testflight.yml` run (push to `main`, or by hand) archives the `App` scheme, which builds `MatchWatch` first (target dependency) and copies it into `App.app/Watch/` ("Embed Watch Content"). Setup and secrets: `docs/testflight-ci.md`.
+
+**What CI does for the watch** (`ios/App/fastlane/Fastfile`, lane `ci_beta`):
+
+- **Xcode 26.3**, pinned in `testflight.yml` and `watch.yml` (the `Apple Watch` workflow's Linux job fails if they differ). App Store uploads need Xcode 26 since April 2026; 26.2 is banned because its export breaks with a watch target (FB21322904). The watch build in `watch.yml` therefore uses the release toolchain.
+- **Project order after `pod install`:** `testflight.yml` re-runs `scripts/ios/add-watch-target.rb`, which keeps "Embed Watch Content" right after Copy Bundle Resources, ahead of CocoaPods' `[CP] Embed Pods Frameworks` (otherwise Xcode stops with "Cycle inside App"). It normally prints "Already up to date"; anything else shows as a warning on the run.
+- **Bundle ID:** before archiving, `ci_beta` looks up `dev.matchgolf.app.watchkitapp` with the App Store Connect API key and registers it ("MATCH Golf Watch") if it isn't there. An existing ID is left alone, so this is safe on every run.
+- **Version and build:** after setting the build number, `ci_beta` copies the App target's `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` to `MatchWatch` on the runner (Apple rejects a mismatch). The committed project already keeps them equal (`add-watch-target.rb`, checked by `watch.yml`).
+- **Signing:** cloud-managed (the default) signs both apps automatically: no profiles to manage, no `provisioningProfiles` map. The `.p12` fallback (`IOS_DIST_CERT_P12_BASE64`) fetches an App Store profile for each bundle ID and signs each target with its own.
+- **IPA check before upload** (`ios/App/fastlane/watch_ipa_check.rb`): the run stops, with the reason, unless `Payload/App.app/Watch/MatchWatch.app` is there with bundle ID `dev.matchgolf.app.watchkitapp`, the iPhone app's version and build, `WKApplication = true`, `WKCompanionAppBundleIdentifier = dev.matchgolf.app` and a code signature. You can run it on a downloaded IPA: `ruby ios/App/fastlane/watch_ipa_check.rb MatchGolf.ipa`.
+- **Info.plist and icon:** `ios/App/MatchWatch/Info.plist` holds `WKApplication` (and the export-compliance answer); everything else is generated from build settings. Never put version keys in it. The icon is one opaque 1024×1024 PNG in `Assets.xcassets/AppIcon.appiconset`; `add-watch-target.rb` fails if either is wrong.
+
+**What the owner has to do:** nothing new for signing, as long as the App Store Connect key is still the Admin team key. If the first run says the watch bundle ID "is not available", another team registered it: ask Apple Developer Support, or register a different suffix before the first release (it can't change afterwards). If it is a permissions error, check the key's role. The watch screenshots, App Review notes and description below are the owner's part of the first release.
+
+**What only a real run can prove** (nothing here could run on macOS while it was written): that Xcode 26.3 exports a watch app with cloud signing (FB21322904 was seen on 26.2 only; if 26.3 shows "Automatic signing cannot update bundle identifier … watchkitapp", try `xcode-version: '26.1.1'` in both workflows), that the API key can register the bundle ID, that the generated Info.plist really contains `WKApplication`, the icon passes App Store validation, and the simulator screenshots come out at 422×514.
 
 ### App Store screenshots
 
