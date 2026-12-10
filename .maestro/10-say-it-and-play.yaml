@@ -15,8 +15,12 @@ tags: [setup, smoke]
     visible: "Tee off"
     timeout: 25000
 - assertVisible: ".*James Reid.*"
-- assertVisible: "$20 a man on the match"
-- assertVisible: "$2 a point"
+# The games list sits below the fold, behind the Tee off footer.
+- scrollUntilVisible:
+    element: ".*\\$2 a point.*"
+    direction: DOWN
+- assertVisible: ".*\\$20 a man on the match.*"
+- assertVisible: ".*\\$2 a point.*"
 - takeScreenshot: 10-review
 - scrollUntilVisible:
     element: "Tee off"

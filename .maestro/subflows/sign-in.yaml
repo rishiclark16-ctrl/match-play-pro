@@ -8,6 +8,14 @@ appId: dev.matchgolf.app
 - tapOn:
     text: "Sign in"
     index: 0
+# The first tap occasionally lands before the landing settles: retry once.
+- runFlow:
+    when:
+      notVisible: "Welcome back"
+    commands:
+      - tapOn:
+          text: "Sign in"
+          index: 0
 - extendedWaitUntil:
     visible: "Welcome back"
     timeout: 10000
