@@ -61,3 +61,16 @@ iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+
 2. **Bundle ID:** `dev.matchgolf.app.watchkitapp` is new. CI uses cloud-managed signing with `-allowProvisioningUpdates`, which should register it on the first archive. The manual `.p12` fallback in `ci_beta` only re-signs the `App` target and would need a watch profile.
 3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app. The CI demo screenshots are a starting point.
 4. App Review sees a watch app that says "Open MATCH on your iPhone to connect": that is expected for a companion app, but mention it in the review notes.
+
+## Building and shipping
+
+### App Store screenshots
+
+App Store Connect requires Apple Watch screenshots for the first version that contains the watch app: 1 to 10, PNG or JPEG, no alpha channel, and **one size for all of them** (and in every language). The current sizes are **422×514** (Apple Watch Ultra 3) and **416×496** (Series 10/11 46mm).
+
+1. **Capture.** The `Apple Watch` workflow (`.github/workflows/watch.yml`, also runnable by hand from the Actions tab) builds the app for an Apple Watch Ultra 3 simulator (falling back to a Series 11 or Series 10 46mm one), launches each demo screen (`-demo rounds|hole|entry|money`) and saves `01_WatchUltra_01.png` … `04_WatchUltra_04.png` (`…_Watch46mm_…` on the fallback). The step `Screenshot sizes` runs `ios/App/fastlane/watch_screenshots.py`: it fails unless every file is 422×514 or 416×496 and all are the same size, and it removes any alpha channel. They are uploaded as the workflow artifact `watch-screenshots-N`.
+2. **Review and commit.** Download the artifact, look at each screen, and copy the ones to ship into `ios/App/fastlane/screenshots/en-US/` (keep the `NN_WatchUltra_NN.png` names; the order is the file order). Only PNGs in `en-US` are committed and uploaded.
+3. **Upload.** On merge to `main`, `.github/workflows/appstore.yml` runs the `ci_screenshots` lane (fastlane `deliver`). deliver needs no special folder for the watch: it files each image by pixel size, 422×514 as `APP_WATCH_ULTRA` and 416×496 as `APP_WATCH_SERIES_10`, next to the iPhone and iPad ones, and copies them to every language of the version in Prepare for Submission. It replaces all screenshots of that version, so the iPhone/iPad files must stay in the folder. `scripts/appstore/product-pages.mjs` only picks `iPhone69`/`iPadPro13` files, so the Custom Product Pages are unaffected.
+4. **When.** Commit them in the release whose build contains the watch app (the version in Prepare for Submission must be the one getting that build); App Store Connect may refuse watch screenshots for a version without a watch app. If the upload is refused, add them by hand once: App Store Connect → the version → Previews and Screenshots → Apple Watch.
+
+Don't frame watch screenshots in a device, and the description should mention what the app does on the watch (Apple's rules).
