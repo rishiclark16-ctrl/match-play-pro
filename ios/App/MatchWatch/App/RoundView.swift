@@ -44,10 +44,16 @@ struct RoundView: View {
                 }
             }
         }
+        // Opaque sheets: the default blurred backdrop let the hole screen's toolbar
+        // buttons glow through as lime smudges behind the clock and the rows.
         .sheet(item: $entry) { target in
             ScoreEntryView(hole: target.hole, firstPlayerId: target.playerId)
+                .presentationBackground(.black)
         }
-        .sheet(isPresented: $showMoney) { MoneyView() }
+        .sheet(isPresented: $showMoney) {
+            MoneyView()
+                .presentationBackground(.black)
+        }
         .task(id: roundId) { await store.follow(roundId: roundId) }
     }
 
