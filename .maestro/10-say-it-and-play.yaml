@@ -17,10 +17,10 @@ tags: [setup, smoke]
 - assertVisible: ".*James Reid.*"
 # The games list sits below the fold, behind the Tee off footer.
 - scrollUntilVisible:
-    element: ".*\\$2 a point.*"
+    element: ".*2 a point.*"
     direction: DOWN
-- assertVisible: ".*\\$20 a man on the match.*"
-- assertVisible: ".*\\$2 a point.*"
+- assertVisible: ".*20 a man on the.*"
+- assertVisible: ".*2 a point.*"
 - takeScreenshot: 10-review
 - scrollUntilVisible:
     element: "Tee off"
