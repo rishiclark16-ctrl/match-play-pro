@@ -348,31 +348,40 @@ platform :ios do
         keychain_password: ENV["MATCH_KEYCHAIN_PASSWORD"] || ""
       )
 
-      get_provisioning_profile(
-        api_key: api_key,
-        app_identifier: APP_IDENTIFIER,
-        team_id: TEAM_ID,
-        force: false,
-        readonly: false
-      )
-      profile_name = lane_context[SharedValues::SIGH_NAME]
+      # One App Store profile per bundle ID: the iPhone app, and the watch app when
+      # the project has it (watchOS apps use iOS App Store profiles). Each target is
+      # switched to manual signing with its own profile, on the runner only.
+      profiles = {}
+      signed_targets = { APP_IDENTIFIER => "App" }
+      signed_targets[WATCH_APP_IDENTIFIER] = WATCH_TARGET if has_watch
+      signed_targets.each do |identifier, target|
+        get_provisioning_profile(
+          api_key: api_key,
+          app_identifier: identifier,
+          team_id: TEAM_ID,
+          force: false,
+          readonly: false
+        )
+        profiles[identifier] = lane_context[SharedValues::SIGH_NAME]
+        UI.user_error!("No App Store provisioning profile for #{identifier}") if profiles[identifier].to_s.empty?
 
-      update_code_signing_settings(
-        path: "App.xcodeproj",
-        targets: ["App"],
-        use_automatic_signing: false,
-        team_id: TEAM_ID,
-        code_sign_identity: "Apple Distribution",
-        profile_name: profile_name,
-        build_configurations: ["Release"]
-      )
+        update_code_signing_settings(
+          path: "App.xcodeproj",
+          targets: [target],
+          use_automatic_signing: false,
+          team_id: TEAM_ID,
+          code_sign_identity: "Apple Distribution",
+          profile_name: profiles[identifier],
+          build_configurations: ["Release"]
+        )
+      end
 
       build_app(
         workspace: WORKSPACE,
         scheme: SCHEME,
         configuration: "Release",
         export_method: "app-store",
-        export_options: { provisioningProfiles: { APP_IDENTIFIER => profile_name } },
+        export_options: { provisioningProfiles: profiles },
         output_directory: "./build",
         output_name: "MatchGolf.ipa",
         clean: true
