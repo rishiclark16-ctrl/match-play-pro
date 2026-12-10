@@ -107,7 +107,13 @@ struct RoundView: View {
         case .money: showMoney = true
         case .entry:
             if let p = card.scoringPlayers.dropFirst().first { entry = EntryTarget(playerId: p.id, hole: current) }
-        case .hole, .rounds: break
+        case .hole:
+            // The resume hole has no scores yet (four dashes); the screenshot reads
+            // better on the last finished hole, with its birdie/par/bogey colours.
+            if let i = card.holeNumbers.firstIndex(of: current), i > 0 {
+                hole = card.holeNumbers[i - 1]
+            }
+        case .rounds: break
         }
     }
 }
