@@ -51,24 +51,40 @@ struct RoundView: View {
         .task(id: roundId) { await store.follow(roundId: roundId) }
     }
 
+    // watchOS fills a toolbar button with the tint and, unless the label says otherwise,
+    // draws its glyph in the tint too: with the app's lime tint that was a blank lime
+    // disc. So every button here sets its own glyph colour. The $ stays the lime accent
+    // (black glyph); the hole arrows get a neutral grey fill like the system back button,
+    // with a lime glyph.
     @ToolbarContentBuilder
     private func toolbar(_ card: Scorecard, _ current: Int) -> some ToolbarContent {
         if card.round.money.hasMoney {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showMoney = true } label: { Image(systemName: "dollarsign") }
-                    .accessibilityLabel("Money")
+                Button { showMoney = true } label: {
+                    Image(systemName: "dollarsign")
+                        .fontWeight(.bold)
+                        .foregroundStyle(.black)
+                }
+                .tint(Palette.lime)
+                .accessibilityLabel("Money")
             }
         }
         ToolbarItemGroup(placement: .bottomBar) {
-            Button { move(card, from: current, by: -1) } label: { Image(systemName: "chevron.left") }
+            Button { move(card, from: current, by: -1) } label: { ToolbarGlyph(symbol: "chevron.left") }
+                .tint(Self.toolbarGrey)
                 .disabled(current == card.holeNumbers.first)
                 .accessibilityLabel("Previous hole")
             Spacer()
-            Button { move(card, from: current, by: 1) } label: { Image(systemName: "chevron.right") }
+            Button { move(card, from: current, by: 1) } label: { ToolbarGlyph(symbol: "chevron.right") }
+                .tint(Self.toolbarGrey)
                 .disabled(current == card.holeNumbers.last)
                 .accessibilityLabel("Next hole")
         }
     }
+
+    /// Opaque, a shade lighter than a list row (#222223), so the arrows stay distinct
+    /// while rows scroll underneath them.
+    private static let toolbarGrey = Color(white: 0.22)
 
     private func move(_ card: Scorecard, from current: Int, by step: Int) {
         let numbers = card.holeNumbers
@@ -87,6 +103,20 @@ struct RoundView: View {
             if let p = card.scoringPlayers.dropFirst().first { entry = EntryTarget(playerId: p.id, hole: current) }
         case .hole, .rounds: break
         }
+    }
+}
+
+/// A hole arrow's glyph. Its colour is set explicitly (see `RoundView.toolbar`), which
+/// also overrides the system's dimming of a disabled button, so it dims itself on the
+/// first and last hole.
+private struct ToolbarGlyph: View {
+    let symbol: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: symbol)
+            .fontWeight(.semibold)
+            .foregroundStyle(isEnabled ? Palette.lime : Palette.muted.opacity(0.5))
     }
 }
 
