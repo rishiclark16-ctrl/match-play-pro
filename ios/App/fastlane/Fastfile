@@ -4,6 +4,7 @@
 require "base64"
 require "tmpdir"
 require "shellwords"
+require File.expand_path("watch_ipa_check", __dir__) # same __dir__ the lanes already rely on
 
 default_platform(:ios)
 
@@ -87,6 +88,17 @@ def sync_watch_versions!
   end
   project.save if changed
   UI.message("#{WATCH_TARGET} version #{wanted['MARKETING_VERSION']} (#{wanted['CURRENT_PROJECT_VERSION']}) = App's")
+end
+
+# Stops before upload if the exported IPA lacks the watch app, or its version, build,
+# WKApplication, companion ID or signature would fail App Store validation.
+def verify_watch_app_in_ipa!(ipa)
+  errors, warnings, summary = WatchIpaCheck.check(ipa, watch_bundle_id: WATCH_APP_IDENTIFIER)
+  warnings.each { |w| UI.important("Watch app: #{w}") }
+  unless errors.empty?
+    UI.user_error!("The IPA's Apple Watch app would fail App Store validation, so it was not uploaded:\n  - #{errors.join("\n  - ")}")
+  end
+  UI.success("IPA check: #{summary}")
 end
 
 platform :ios do
@@ -387,6 +399,8 @@ platform :ios do
         clean: true
       )
     end
+
+    verify_watch_app_in_ipa!(lane_context[SharedValues::IPA_OUTPUT_PATH]) if has_watch
 
     upload_to_testflight(
       api_key: api_key,
