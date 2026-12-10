@@ -128,6 +128,13 @@ final class WatchStore {
         if let id = poller?.roundId ?? round?.id { await refreshRound(id: id) }
     }
 
+    /// The system woke the app to deliver WatchConnectivity data (a pairing or sign-out
+    /// from the phone): returns when it's handled, so the background task completes
+    /// promptly.
+    func finishConnectivityDelivery() async {
+        await phone?.finishBackgroundDelivery()
+    }
+
     // MARK: Pairing
 
     /// What the phone sent (decoded off the main actor by PhoneLink).

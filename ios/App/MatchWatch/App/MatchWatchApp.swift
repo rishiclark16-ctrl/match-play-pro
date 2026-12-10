@@ -21,6 +21,13 @@ struct MatchWatchApp: App {
                 store.leftForeground()
             }
         }
+        // A pairing or sign-out from the phone can wake the app in the background. The
+        // task completes when this returns: an uncompleted one uses up the background
+        // budget and gets the app killed, so it returns as soon as the delivery is
+        // handled (at most a few seconds).
+        .backgroundTask(.watchConnectivity) { [store] in
+            await store.finishConnectivityDelivery()
+        }
     }
 }
 

@@ -90,6 +90,28 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         WCSession.default.transferUserInfo(ask.payload)
     }
 
+    /// For SwiftUI's `.backgroundTask(.watchConnectivity)`: returns once WatchConnectivity
+    /// has delivered everything waiting and every command it brought has been handled
+    /// (a pairing includes its token exchange), or after `timeout`, whichever is first.
+    /// The system completes the background task when this returns, and an uncompleted
+    /// one eats the app's background budget until watchOS kills it, so never wait long:
+    /// a token exchange cut short stays queued and is retried when the app is opened.
+    func finishBackgroundDelivery(timeout: Duration = .seconds(8)) async {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        if session.activationState != .activated {
+            if session.delegate !== self { session.delegate = self }
+            session.activate()
+        }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while clock.now < deadline {
+            let idle = session.activationState == .activated && !session.hasContentPending && locked({ working == 0 })
+            if idle { return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     private func cancelQueuedAsks() {
         for transfer in WCSession.default.outstandingUserInfoTransfers where PairingAsk.isAsk(transfer.userInfo) {
             transfer.cancel()
