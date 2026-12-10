@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Keys merged into the watch app's generated Info.plist (GENERATE_INFOPLIST_FILE = YES,
+  INFOPLIST_FILE = MatchWatch/Info.plist; set by scripts/ios/add-watch-target.rb).
+  Everything else (bundle ID, version and build, companion app ID, display name) comes
+  from the MatchWatch build settings. Never put CFBundleVersion or
+  CFBundleShortVersionString here: they must equal the iPhone app's, and the script's
+  check fails if they appear.
+-->
+<plist version="1.0">
+<dict>
+	<!-- A single-target watchOS app. App Store validation rejects the upload without it. -->
+	<key>WKApplication</key>
+	<true/>
+	<!-- Same export-compliance answer as the iPhone app (HTTPS only). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

@@ -6,7 +6,11 @@
 #   - adds WatchBridgePlugin.swift to the iPhone app;
 #   - a shared "MatchWatch" scheme for building/running the watch app on its own;
 #   - copies MARKETING_VERSION / CURRENT_PROJECT_VERSION from App (Apple requires the
-#     watch app's version and build to match the iPhone app's).
+#     watch app's version and build to match the iPhone app's);
+#   - keeps "Embed Watch Content" right after Copy Bundle Resources, before the
+#     CocoaPods "[CP]" script phases (otherwise Xcode: "Cycle inside App");
+#   - points INFOPLIST_FILE at MatchWatch/Info.plist (WKApplication) and checks the
+#     watch icon is a single opaque 1024x1024 PNG (both fail the run if wrong).
 #
 # Idempotent: run it again after adding Swift files or bumping the version.
 #   gem install xcodeproj && ruby scripts/ios/add-watch-target.rb
@@ -26,6 +30,46 @@ CHECK = ARGV.include?('--check')
 project = Xcodeproj::Project.open(PROJECT_PATH)
 app = project.targets.find { |t| t.name == 'App' } or abort('App target not found')
 problems = []
+errors = [] # wrong files on disk: the script can't fix them, so both modes fail
+
+# ── Info.plist and icon (files on disk) ──────────────────────────────────────
+info_plist = File.join(WATCH_DIR, 'Info.plist')
+if !File.exist?(info_plist)
+  errors << 'ios/App/MatchWatch/Info.plist is missing'
+else
+  plist = File.read(info_plist)
+  errors << 'ios/App/MatchWatch/Info.plist must set WKApplication to <true/>' unless plist =~ %r{<key>WKApplication</key>\s*<true\s*/>}
+  # Versions come from the build settings below; a literal here would override them.
+  %w[CFBundleVersion CFBundleShortVersionString].each do |key|
+    errors << "ios/App/MatchWatch/Info.plist must not set #{key} (it comes from the App's version)" if plist.include?("<key>#{key}</key>")
+  end
+end
+
+# App Store validation wants a watch icon: one 1024×1024 opaque PNG ("single size").
+icon_dir = File.join(WATCH_DIR, 'Assets.xcassets', 'AppIcon.appiconset')
+icon_json = File.join(icon_dir, 'Contents.json')
+if !File.exist?(icon_json)
+  errors << 'ios/App/MatchWatch/Assets.xcassets/AppIcon.appiconset/Contents.json is missing'
+else
+  require 'json'
+  image = JSON.parse(File.read(icon_json)).fetch('images', []).find do |i|
+    i['platform'] == 'watchos' && i['size'] == '1024x1024' && i['filename']
+  end
+  if image.nil?
+    errors << 'the watch AppIcon set has no 1024x1024 watchos image'
+  else
+    png = File.join(icon_dir, image['filename'])
+    header = File.exist?(png) ? File.binread(png, 26) : ''
+    if header.bytesize < 26 || header[0, 8] != "\x89PNG\r\n\x1a\n".b
+      errors << "watch icon #{image['filename']} is missing or not a PNG"
+    else
+      width, height, _depth, color_type = header[16, 10].unpack('NNCC')
+      errors << "watch icon is #{width}x#{height}, want 1024x1024" unless width == 1024 && height == 1024
+      # Colour types 4 and 6 carry an alpha channel, which App Store icons may not have.
+      errors << 'watch icon has an alpha channel; App Store icons must be opaque' if [4, 6].include?(color_type)
+    end
+  end
+end
 
 # ── Groups and files ──────────────────────────────────────────────────────────
 def group_for(parent, name, path)
@@ -47,6 +91,11 @@ end
 app_files = swift.call('App').map { |f| file_ref(app_group, f) }
 core_files = swift.call('Core').map { |f| file_ref(core_group, f) }
 assets = watch_group.files.find { |f| f.path == 'Assets.xcassets' } || watch_group.new_reference('Assets.xcassets')
+# Listed in the navigator only: INFOPLIST_FILE points at it; it is never a resource.
+unless watch_group.files.any? { |f| f.path == 'Info.plist' }
+  problems << 'MatchWatch/Info.plist not in the project navigator'
+  watch_group.new_reference('Info.plist')
+end
 
 # ── Target ────────────────────────────────────────────────────────────────────
 watch = project.targets.find { |t| t.name == TARGET }
@@ -80,6 +129,9 @@ watch_settings = {
   'INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp' => 'NO',
   'INFOPLIST_KEY_UISupportedInterfaceOrientations' => 'UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown',
   'GENERATE_INFOPLIST_FILE' => 'YES',
+  # Merged with the generated keys: holds WKApplication (App Store validation fails
+  # without it in the watch app) and the export-compliance answer.
+  'INFOPLIST_FILE' => 'MatchWatch/Info.plist',
   'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
   'SDKROOT' => 'watchos',
   'TARGETED_DEVICE_FAMILY' => '4',
@@ -132,6 +184,21 @@ unless embed.files_references.include?(watch.product_reference)
   build_file = embed.add_file_reference(watch.product_reference, true)
   build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 end
+# Xcode reports "Cycle inside App; building could produce unreliable results" when an
+# embed phase follows a script phase such as CocoaPods' "[CP] Embed Pods Frameworks"
+# (which, with disable_input_output_paths, has no outputs). Keep Embed Watch Content
+# right after Copy Bundle Resources, ahead of every script phase that follows it.
+# `pod install` appends missing [CP] phases at the end, so this order survives it;
+# testflight.yml also re-runs this script after pod install to be sure.
+phases = app.build_phases
+resources_index = phases.index(app.resources_build_phase) or abort('App has no Copy Bundle Resources phase')
+if phases.index(embed) != resources_index + 1
+  after = phases[resources_index + 1]
+  problems << "Embed Watch Content is not right after Copy Bundle Resources (#{after&.display_name.inspect} is); " \
+              'it must come before [CP] Embed Pods Frameworks and other script phases'
+  phases.delete(embed)
+  phases.insert(phases.index(app.resources_build_phase) + 1, embed)
+end
 
 # ── iPhone side of WatchConnectivity ──────────────────────────────────────────
 phone_group = project.main_group.children.find { |c| c.display_name == 'App' && c.isa == 'PBXGroup' } or abort('App group not found')
@@ -150,6 +217,11 @@ unless File.exist?(scheme_path)
     scheme.configure_with_targets(watch, nil, launch_target: true)
     scheme.save_as(PROJECT_PATH, TARGET, true)
   end
+end
+
+unless errors.empty?
+  warn "The watch app's files need fixing by hand:\n  - #{errors.join("\n  - ")}"
+  exit 1
 end
 
 if CHECK
