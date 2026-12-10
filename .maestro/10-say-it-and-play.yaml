@@ -19,8 +19,10 @@ tags: [setup, smoke]
 - scrollUntilVisible:
     element: ".*2 a point.*"
     direction: DOWN
-- assertVisible: ".*20 a man on the.*"
 - assertVisible: ".*2 a point.*"
+- scrollUntilVisible:
+    element: ".*20 a man on the.*"
+    direction: UP
 - takeScreenshot: 10-review
 - scrollUntilVisible:
     element: "Tee off"
