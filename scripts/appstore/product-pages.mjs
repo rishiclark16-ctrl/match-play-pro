@@ -326,6 +326,10 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       } else throw e;
     }
   }
+  if (skipped === items.length) {
+    // Apple refuses to send an empty submission; leave it for the next run.
+    return console.log('Nothing left to send: every item was left out (see above).');
+  }
   await asc.patch(`/v1/reviewSubmissions/${sub.id}`, {
     data: { type: 'reviewSubmissions', id: sub.id, attributes: { submitted: true } },
   });
