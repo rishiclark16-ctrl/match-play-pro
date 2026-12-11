@@ -37,3 +37,11 @@ appId: dev.matchgolf.app
 - tapOn:
     text: "Sign in"
     index: -1
+# The fake backend has missed a single sign-in request (run 48817052990): try once more.
+- runFlow:
+    when:
+      visible: ".*reach MATCH right now.*"
+    commands:
+      - tapOn:
+          text: "Sign in"
+          index: -1

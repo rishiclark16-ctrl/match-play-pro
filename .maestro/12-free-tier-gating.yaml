@@ -9,7 +9,10 @@ tags: [setup, money]
 - tapOn: "New round"
 - tapOn: "Describe your round"
 - inputText: "Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point"
-- hideKeyboard
+# hideKeyboard can fail on iOS (run 48817052990); the keyboard's Done button closes it.
+- tapOn:
+    text: "Done"
+    optional: true
 - tapOn: "Set it up"
 - runFlow:
     when:

@@ -16,8 +16,16 @@ tags: [builder]
 # The box, not the "Describe your game" heading above it.
 - tapOn: ".*Describe your game however you want.*"
 - inputText: "Five dollar nassau, auto press when two down, birdies pay"
-- hideKeyboard
-- tapOn: ".*Build my game.*"
+# hideKeyboard can fail on iOS (run 48817052990); the keyboard's Done button closes it.
+- tapOn:
+    text: "Done"
+    optional: true
+# Closing the keyboard has sometimes started the build already (run 48817052990).
+- runFlow:
+    when:
+      visible: ".*Build my game.*"
+    commands:
+      - tapOn: ".*Build my game.*"
 - extendedWaitUntil:
     visible: ".*Nassau.*"
     timeout: 20000
