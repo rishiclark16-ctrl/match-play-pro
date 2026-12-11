@@ -49,6 +49,11 @@ jobs:
       - name: Page tests (isolated process)
         run: bun test src/pages
 
+      - name: Apple Watch money bundle is up to date
+        # watch-api runs the app's money engine from a generated bundle; a change to
+        # src/lib/games (or anything it imports) must rebuild it.
+        run: bun scripts/watch/build-engine.ts --check
+
       - name: Build (development mode, no Sentry upload)
         run: bun run build:dev
 

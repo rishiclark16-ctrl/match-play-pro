@@ -91,11 +91,21 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@v4
 
+      # Pinned, never latest-stable (which moves when the runner image changes).
+      # App Store uploads need Xcode 26+ (watchOS 26 / iOS 26 SDK) since April 2026.
+      # 26.3 is what latest-stable resolved to for the 3.2.1-3.4 releases on this
+      # image, so the iPhone build is unchanged. Never 26.2: its export breaks
+      # projects with a watch target (FB21322904). watch.yml must pin the same
+      # version (its Linux job checks); see docs/testflight-ci.md before changing it.
       - name: Select Xcode
         if: steps.secrets.outputs.ready == 'true'
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '26.3'
+
+      - name: Xcode version
+        if: steps.secrets.outputs.ready == 'true'
+        run: xcodebuild -version && xcodebuild -showsdks | grep -E 'iphoneos|watchos'
 
       - name: Setup Bun
         if: steps.secrets.outputs.ready == 'true'
@@ -159,6 +169,22 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         working-directory: ios/App
         run: pod install
+
+      # pod install can add or move the "[CP]" script phases. Re-run the watch target
+      # script (idempotent; xcodeproj comes with fastlane) so "Embed Watch Content"
+      # stays ahead of them (else Xcode: "Cycle inside App") and the watch target is
+      # in step. The committed project is already correct (watch.yml checks), so this
+      # normally prints "Already up to date"; anything else is shown as a warning.
+      - name: Watch target in step after pod install
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: ios/App
+        run: |
+          out=$(bundle exec ruby ../../scripts/ios/add-watch-target.rb)
+          echo "$out"
+          if [ "$out" != "Already up to date" ]; then
+            echo "::warning::add-watch-target.rb changed the project on the runner: $(echo "$out" | tr '\n' ' ')"
+          fi
+          grep -q 'Embed Watch Content' App.xcodeproj/project.pbxproj || { echo "::error::App.xcodeproj has no Embed Watch Content phase"; exit 1; }
 
       - name: Placeholder for the gitignored Config.xcconfig
         if: steps.secrets.outputs.ready == 'true'

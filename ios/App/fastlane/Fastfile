@@ -4,6 +4,7 @@
 require "base64"
 require "tmpdir"
 require "shellwords"
+require File.expand_path("watch_ipa_check", __dir__) # same __dir__ the lanes already rely on
 
 default_platform(:ios)
 
@@ -12,6 +13,93 @@ APP_IDENTIFIER = "dev.matchgolf.app"
 SCHEME = "App"
 WORKSPACE = "App.xcworkspace"
 TEAM_ID = "YPMSN56J9D" # Apple Developer team (matches DEVELOPMENT_TEAM in project.pbxproj)
+
+# The Apple Watch app (scripts/ios/add-watch-target.rb adds the target), embedded in
+# App.app/Watch. Same version and build as the iPhone app; signed with it.
+WATCH_TARGET = "MatchWatch"
+WATCH_APP_IDENTIFIER = "dev.matchgolf.app.watchkitapp"
+WATCH_BUNDLE_ID_NAME = "MATCH Golf Watch" # name in Certificates, Identifiers & Profiles
+PROJECT_PATH = File.expand_path("../App.xcodeproj", __dir__)
+
+# True when the Xcode project has the watch target (so the IPA must carry it).
+def watch_target?
+  require "xcodeproj"
+  Xcodeproj::Project.open(PROJECT_PATH).targets.any? { |t| t.name == WATCH_TARGET }
+end
+
+# Registers dev.matchgolf.app.watchkitapp on the team if it isn't yet. Automatic
+# signing with an API key on a headless runner can't be relied on to register a new
+# App ID, so it is done here first. Idempotent: an existing ID is left alone.
+# Needs the Spaceship token that app_store_connect_api_key sets.
+def register_watch_bundle_id!
+  existing = Spaceship::ConnectAPI::BundleId.find(WATCH_APP_IDENTIFIER)
+  if existing
+    UI.message("Watch bundle ID #{WATCH_APP_IDENTIFIER} is registered (\"#{existing.name}\")")
+    return existing
+  end
+
+  UI.important("Registering the watch bundle ID #{WATCH_APP_IDENTIFIER} on team #{TEAM_ID}")
+  begin
+    created = Spaceship::ConnectAPI::BundleId.create(
+      name: WATCH_BUNDLE_ID_NAME,
+      platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS, # watchOS apps use iOS App IDs
+      identifier: WATCH_APP_IDENTIFIER
+    )
+  rescue StandardError => e
+    # Registered meanwhile (another run, or by hand): that's fine.
+    again = Spaceship::ConnectAPI::BundleId.find(WATCH_APP_IDENTIFIER)
+    return again if again
+
+    UI.user_error!(
+      "Could not register the watch bundle ID #{WATCH_APP_IDENTIFIER}: #{e.message}\n" \
+      "If Apple says the identifier is not available, another team has registered it. " \
+      "If it is a permissions error, the App Store Connect API key needs the Admin role. " \
+      "You can also register it by hand: developer.apple.com > Certificates, Identifiers & Profiles > " \
+      "Identifiers > + > App IDs > App, explicit Bundle ID #{WATCH_APP_IDENTIFIER}. See docs/testflight-ci.md."
+    )
+  end
+  UI.user_error!("Registering #{WATCH_APP_IDENTIFIER} returned nothing") unless created
+  UI.success("Registered #{WATCH_APP_IDENTIFIER}")
+  created
+end
+
+# Apple rejects an upload whose watch app has a different version or build from the
+# iPhone app. The project keeps them equal (add-watch-target.rb, checked in CI) and
+# increment_build_number updates every target; this makes sure on the runner, after
+# the build number is set, by copying App's Release values to the watch target.
+def sync_watch_versions!
+  require "xcodeproj"
+  project = Xcodeproj::Project.open(PROJECT_PATH)
+  app = project.targets.find { |t| t.name == "App" } or UI.user_error!("App target not found")
+  watch = project.targets.find { |t| t.name == WATCH_TARGET }
+  return unless watch
+
+  release = app.build_configurations.find { |c| c.name == "Release" }.build_settings
+  wanted = %w[MARKETING_VERSION CURRENT_PROJECT_VERSION].to_h { |key| [key, release[key]] }
+  changed = false
+  watch.build_configurations.each do |config|
+    wanted.each do |key, value|
+      next if config.build_settings[key] == value
+
+      UI.important("#{WATCH_TARGET} #{config.name} #{key} was #{config.build_settings[key].inspect}; set to #{value.inspect} (App's)")
+      config.build_settings[key] = value
+      changed = true
+    end
+  end
+  project.save if changed
+  UI.message("#{WATCH_TARGET} version #{wanted['MARKETING_VERSION']} (#{wanted['CURRENT_PROJECT_VERSION']}) = App's")
+end
+
+# Stops before upload if the exported IPA lacks the watch app, or its version, build,
+# WKApplication, companion ID or signature would fail App Store validation.
+def verify_watch_app_in_ipa!(ipa)
+  errors, warnings, summary = WatchIpaCheck.check(ipa, watch_bundle_id: WATCH_APP_IDENTIFIER)
+  warnings.each { |w| UI.important("Watch app: #{w}") }
+  unless errors.empty?
+    UI.user_error!("The IPA's Apple Watch app would fail App Store validation, so it was not uploaded:\n  - #{errors.join("\n  - ")}")
+  end
+  UI.success("IPA check: #{summary}")
+end
 
 platform :ios do
 
@@ -181,6 +269,10 @@ platform :ios do
   # The key must have the Admin role so Xcode can use Apple's cloud-managed
   # distribution certificate (nothing to export from a Mac Keychain).
   #
+  # With the Apple Watch target in the project, the lane also registers the watch
+  # bundle ID if needed, keeps its version/build equal to the App's, signs it with
+  # the App, and checks the IPA's Watch/MatchWatch.app before uploading.
+  #
   # Optional env:
   #   IOS_DIST_CERT_P12_BASE64 + IOS_DIST_CERT_PASSWORD  use your own .p12 instead of cloud signing
   #   TESTFLIGHT_CHANGELOG   "What to Test" text for TestFlight
@@ -217,6 +309,12 @@ platform :ios do
     next_build = [latest.to_i, current].max + 1
     increment_build_number(xcodeproj: "App.xcodeproj", build_number: next_build.to_s)
 
+    has_watch = watch_target?
+    if has_watch
+      sync_watch_versions!
+      register_watch_bundle_id!
+    end
+
     if ENV["IOS_DIST_CERT_P12_BASE64"].to_s.empty?
       # Cloud-managed signing: Xcode signs with automatic signing, authorised by the
       # API key. The distribution certificate lives with Apple; profiles are
@@ -230,9 +328,12 @@ platform :ios do
         "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID').shellescape}"
       ].join(" ")
 
+      # The watch target is Automatic in the committed project already; listing it
+      # makes the runner's settings explicit for both. Export needs no
+      # provisioningProfiles map: Xcode makes the managed profile for each bundle ID.
       update_code_signing_settings(
         path: "App.xcodeproj",
-        targets: ["App"],
+        targets: has_watch ? ["App", WATCH_TARGET] : ["App"],
         use_automatic_signing: true,
         team_id: TEAM_ID,
         build_configurations: ["Release"]
@@ -263,36 +364,47 @@ platform :ios do
         keychain_password: ENV["MATCH_KEYCHAIN_PASSWORD"] || ""
       )
 
-      get_provisioning_profile(
-        api_key: api_key,
-        app_identifier: APP_IDENTIFIER,
-        team_id: TEAM_ID,
-        force: false,
-        readonly: false
-      )
-      profile_name = lane_context[SharedValues::SIGH_NAME]
+      # One App Store profile per bundle ID: the iPhone app, and the watch app when
+      # the project has it (watchOS apps use iOS App Store profiles). Each target is
+      # switched to manual signing with its own profile, on the runner only.
+      profiles = {}
+      signed_targets = { APP_IDENTIFIER => "App" }
+      signed_targets[WATCH_APP_IDENTIFIER] = WATCH_TARGET if has_watch
+      signed_targets.each do |identifier, target|
+        get_provisioning_profile(
+          api_key: api_key,
+          app_identifier: identifier,
+          team_id: TEAM_ID,
+          force: false,
+          readonly: false
+        )
+        profiles[identifier] = lane_context[SharedValues::SIGH_NAME]
+        UI.user_error!("No App Store provisioning profile for #{identifier}") if profiles[identifier].to_s.empty?
 
-      update_code_signing_settings(
-        path: "App.xcodeproj",
-        targets: ["App"],
-        use_automatic_signing: false,
-        team_id: TEAM_ID,
-        code_sign_identity: "Apple Distribution",
-        profile_name: profile_name,
-        build_configurations: ["Release"]
-      )
+        update_code_signing_settings(
+          path: "App.xcodeproj",
+          targets: [target],
+          use_automatic_signing: false,
+          team_id: TEAM_ID,
+          code_sign_identity: "Apple Distribution",
+          profile_name: profiles[identifier],
+          build_configurations: ["Release"]
+        )
+      end
 
       build_app(
         workspace: WORKSPACE,
         scheme: SCHEME,
         configuration: "Release",
         export_method: "app-store",
-        export_options: { provisioningProfiles: { APP_IDENTIFIER => profile_name } },
+        export_options: { provisioningProfiles: profiles },
         output_directory: "./build",
         output_name: "MatchGolf.ipa",
         clean: true
       )
     end
+
+    verify_watch_app_in_ipa!(lane_context[SharedValues::IPA_OUTPUT_PATH]) if has_watch
 
     upload_to_testflight(
       api_key: api_key,
