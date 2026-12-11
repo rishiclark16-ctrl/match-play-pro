@@ -1,0 +1,17 @@
+appId: dev.matchgolf.app
+name: "Social - friends list"
+tags: [social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Social"
+- tapOn: "Friends.*"
+- waitForAnimationToEnd
+- takeScreenshot: 30-friends-tab
+- extendedWaitUntil:
+    visible: ".*Jack Turner.*"
+    timeout: 15000
+- assertVisible: ".*Michael Brooks.*"
+- takeScreenshot: 30-friends

@@ -1,0 +1,16 @@
+appId: dev.matchgolf.app
+name: "Profile and stats load"
+tags: [profile]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Stats"
+- waitForAnimationToEnd
+- takeScreenshot: 40-stats
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Sam Carter"
+    timeout: 15000
+- takeScreenshot: 40-profile

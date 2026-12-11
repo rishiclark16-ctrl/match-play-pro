@@ -232,7 +232,7 @@ export default function Onboarding() {
       }}
     >
       {/* Progress bar + skip */}
-      <header className={cn('flex-shrink-0 px-5 pb-3', keyboardOpen ? 'pt-3' : 'pt-safe-content')}>
+      <header className={cn('flex-shrink-0 px-5 pb-3', 'pt-safe-content')}>
         <div className="flex items-center justify-between gap-4 h-11">
           <OnboardingProgress total={total} current={currentStep} />
           {step !== 'name' && (

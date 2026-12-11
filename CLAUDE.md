@@ -33,7 +33,7 @@ MATCH Golf is a mobile-first React + Capacitor iOS app for real-time golf scorin
 - **Payments:** RevenueCat (native iOS in-app purchases)
 - **Error tracking:** Sentry
 - **Package manager:** Bun
-- **Testing:** Vitest (unit), Playwright (e2e)
+- **Testing:** Vitest (unit), Playwright (e2e + QA), Maestro (native iOS, `.maestro/`)
 
 ---
 
@@ -269,8 +269,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1722 pass, 0 fail** (1719 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1719 tests)
+**1725 pass, 0 fail** (1722 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1722 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -814,6 +814,18 @@ Phase P3.26 (Apple Watch: research, agent team, first real builds) — 2026-12-1
 - **`watch-api` v2 deployed** 2026-12-10 via the Supabase MCP (`verify_jwt` on). Downloaded back: `index.ts` byte-identical to the repo; `engine.bundle.js` identical apart from 12 emoji the deploy stores as literal characters instead of `\uD83C…` escapes (same JS strings). Check: 401 without auth, and the function's own `{"error":"unauthorized"}` with the anon key, so it boots and loads the bundle. Version 1 had gone out with the bun 1.4.4 bundle, which runs the same code.
 - **Xcode 26.3 build passed** (watchOS 26.2 SDK) with 422×514 screenshots, and again on the combined branch (`ff59e25`, all three agents merged). Not yet proven: a signed archive + TestFlight upload with the watch app, pairing on a real phone + watch (the server side is deployed).
 - Checks: **1719 unit + 3 page**, 36 Swift, 42 watch TS tests, typecheck 133, lint clean, `build-engine --check` and `add-watch-target.rb --check` pass.
+- **First TestFlight build with the watch (2026-12-11):** 3.4 is approved, so Apple closed its TestFlight train ("Invalid Pre-Release Train. The train version '3.4' is closed"; that is why `main`'s TestFlight run on `cbe84e7` failed). The watch branch merged `main` (PR #48) and is now **3.5** (App and MatchWatch, via `add-watch-target.rb`). After merge: 1722 unit + 3 page, typecheck 133, lint 0 errors. `testflight.yml` dispatched on `claude/apple-watch-app` (TestFlight only, no review submission). **Any release from `main` also needs a version bump past 3.4.**
+
+Phase P3.27 (Maestro native iOS tests; numbered P3.25 on `main`) — 2026-12-09, merged to `main` in PR #48 (`cbe84e7`):
+- **Plan:** `docs/testing/native-e2e-plan.md`. **Guide:** `.maestro/README.md`.
+- **Fake backend, never production:** `tests/qa/fixtures.ts` holds the QA data + PostgREST handling (`buildState`, `handleRequest`, `realtimeReply`), shared by the browser suite (`tests/qa/mockBackend.ts`, Playwright routes) and **`tests/native/server.ts`** (Bun HTTP + realtime WS on `127.0.0.1:54321`; `POST /__scenario` resets to a `BackendOptions` scenario, `GET /__writes` returns what the app saved; password `golf1234`). The test build uses `E2E_MOCK_BACKEND=1 VITE_SUPABASE_URL=http://127.0.0.1:54321` (a vite plugin adds the host to the CSP; CI fails if the bundle still contains the production URL) and CI adds `NSAllowsLocalNetworking` to Info.plist for that build only. Fixture join code is `FARE42` (join codes never contain I, O, 0 or 1).
+- **16 flows** in `.maestro/` (account, setup, scoring, money, social, profile), each starting with `subflows/start.yaml` (scenario + clean app) and signing in through the real form. **`.maestro/coverage.json`** maps every `App.tsx` route to flows or a written reason; `src/lib/maestroCoverage.test.ts` fails on a missing route or flow. 12 routes covered; Game Builder, groups, watch party chat, rounds list, dashboard, public profile are "todo".
+- **CI `ios-e2e.yml`** (macos-15, ~35 min): unsigned Debug simulator build, fake backend, Reduce Motion on, `MAESTRO_DRIVER_STARTUP_TIMEOUT=300000`, warm-up launch, then all flows. It prints the fake backend's request log and every screenshot (base64 JPEG) into the job log, because this cloud session can't download Actions artifacts (404); decode with `scripts/maestro-screens-from-log.sh job.log out/`.
+- **Agent review loop:** after each run a triage agent sorts failures (app / test / harness / environment) from screenshots + code, a second check verifies any "app bug" before it is reported, and a visual agent reviews passing screens.
+- **First app bugs found (by the visual review agent, verified in the screenshots, fixed):** with the keyboard open, onboarding's progress bar sat on the status-bar clock (header dropped `pt-safe-content`); the scorecard's "Watching this round live" / "View only" banner sat under the status bar (it rendered above `ScorecardHeader`; the banner stack now renders below the header, which owns the safe-area padding).
+- **Runs so far:** 1/3 → 0 (driver timeout) → 5/13 → 12/16 → 15/16 → 14/16 (games list below the fold; one missed "Sign in" tap, now retried) → 15/16 (review list scrolled past the team match line; now scrolls back up) → 14/16 (a missed "Set it up" tap, now retried) → cancelled at the 45-min job limit (raised to 75; the match line check was dropped: iOS exposes that row in a way no pattern matched, and the Sixes line plus the saved round cover it) → 14/16 (fake backend bug: POST never stored rows, so a just-created round read back as "Round not found"; inserts are now stored and returned like PostgREST). Before the two layout bugs, every failure was a test, harness or runner problem (wrong labels: the centre tab is "New round", onboarding's button is "Next"; iOS merges a row's text, so names need regex; cold-simulator driver timeout; no App Store products on the simulator so the paywall can't show prices; artifact upload rejects ":" in flow names).
+- **Results screen buttons sat on the home bar** (user report): `RoundCompleteActions` used `pb-safe`, which is 0 (legacy class). Now `pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)]`; the page's scroll padding is `pb-60` so the last card clears the footer. `JunkBetSheet`, `PaywallModal`, `AppTutorial`, `Auth` and `AppLayout` still use `pb-safe` (0): check them on a device.
+- Maestro web (Chromium) can't run in this container (ChromeDriver/Chrome version mismatch), so flows are checked on CI only.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
