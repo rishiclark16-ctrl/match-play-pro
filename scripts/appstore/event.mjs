@@ -40,6 +40,8 @@ export function loadEvent() {
     if (s.width !== w || s.height !== h) problems.push(`${key} is ${s.width}x${s.height} (needs ${w}x${h})`);
     cfg[`${key}Path`] = file;
   }
+  // Apple won't review an event without a link that opens it in the app.
+  if (!/^[a-z][a-z0-9+.-]*:\/\/./i.test(cfg.deepLink || '')) problems.push('deepLink is missing (e.g. matchgolf://play)');
   const days = cfg.days ?? 21;
   if (days < 1 || days > 31) problems.push(`days is ${days} (Apple allows up to 31)`);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -106,9 +108,8 @@ async function create(asc, appId, cfg) {
     purpose: cfg.purpose,
     priority: cfg.priority || 'HIGH',
     purchaseRequirement: 'NO_COST_ASSOCIATED',
-    // Apple refuses to review an event without one (409 "missing ... 'deepLink'").
-    deepLink: cfg.deepLink,
     primaryLocale: locale,
+    deepLink: cfg.deepLink,
     territorySchedules: [{ territories: await territories(asc, appId), ...when }],
   };
   if (ev) {
@@ -153,7 +154,6 @@ async function status(asc, appId) {
 async function main() {
   const [cmd = 'status'] = process.argv.slice(2);
   const cfg = loadEvent();
-  if (!/^https:\/\//.test(cfg.deepLink || '')) throw new Error('event.json needs deepLink (https URL): Apple will not review the event without one.');
   if (cmd === 'check') return console.log(`Event OK: "${cfg.name}", ${cfg.days} days.`);
   const asc = new Asc();
   const appId = await asc.appId(BUNDLE_ID);

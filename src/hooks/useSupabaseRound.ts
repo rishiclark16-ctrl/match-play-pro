@@ -65,6 +65,9 @@ async function queueOnPhone(roundId: string, playerId: string, holeNumber: numbe
   }
 }
 
+/** Holes already sent to the round funnel this session (per round). */
+const holesTracked = new Set<string>();
+
 export function useSupabaseRound(roundId: string | null) {
   const [round, setRound] = useState<Round | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -289,7 +292,13 @@ export function useSupabaseRound(roundId: string | null) {
         }
       );
       setIsOnline(true);
-      capture('score_entered', { hole_number: holeNumber });
+      capture('score_entered', { hole_number: holeNumber, round_id: roundId });
+      // Round funnel: one event per round per hole (created -> hole 1 -> hole 9 -> finished).
+      const key = `${roundId}:${holeNumber}`;
+      if (!holesTracked.has(key)) {
+        holesTracked.add(key);
+        capture('round_hole_scored', { round_id: roundId, hole_number: holeNumber });
+      }
     } catch (err) {
       console.error('Error saving score after retries:', err);
       setIsOnline(false);

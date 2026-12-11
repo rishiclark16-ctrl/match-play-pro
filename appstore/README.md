@@ -40,3 +40,25 @@ Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 `appstore/listing.json` holds the promotional text, subtitle and keywords. `listing.mjs promo` (App Store task `listing-promo`) sets the promotional text on the live version and any newer one, with no review. The subtitle and keywords go out with the next release via `submit --with-app`. Keywords: comma-separated, no spaces, 100 characters, and no words already in the name or subtitle.
 
 `appstore/nomination.json` is a featuring nomination for Apple's editors. Task `nominate` creates or updates the draft; `nominate-submit` sends it.
+
+## In-App Event
+
+`event/event.json` holds the event text (name ≤30, short description ≤50, long
+description ≤120), the badge, the purpose and how many days it runs (default
+21, Apple's maximum is 31) and `deepLink`, which Apple requires: the link that
+opens the event in the app. `matchgolf://play` opens say-it-and-play; the scheme
+is registered from 3.5 on (Info.plist `CFBundleURLTypes`), so an event using it
+must go to review with 3.5 or later. The images are `event-card-1920x1080.png` and
+`event-details-1080x1920.png`, built from `card.html` / `details.html`.
+
+- `node scripts/appstore/event.mjs check` validates the text, link and image sizes
+  (no network; also runs on App Store PRs).
+- App Store workflow task `event` creates the event as a draft, or updates the
+  draft with the same `referenceName`. It starts a day after it is created (so
+  review finishes first) in every territory the app is sold in.
+- `event-status` lists the app's events.
+
+Apple allows one open review submission per app, so the draft goes to App
+Review with the next `submit-release`, or on its own with `submit-pages` when
+no app version is waiting. If the event is incomplete, the run leaves it out
+and still submits the rest.
