@@ -16,7 +16,8 @@ tags: [groups, builder]
 - scrollUntilVisible:
     element: ".*Build your house game.*"
 - tapOn: ".*Build your house game.*"
-- tapOn: "Describe your game"
+# The box, not the "Describe your game" heading above it.
+- tapOn: ".*Describe your game however you want.*"
 - inputText: "Five dollar nassau, auto press when two down, birdies pay"
 - hideKeyboard
 - tapOn: ".*Build my game.*"

@@ -27,15 +27,21 @@ tags: [social, safety]
 - takeScreenshot: 24-watch-party
 - tapOn: "More options for Jack's message"
 - tapOn: "Report message"
-- tapOn: ".*Harassment or bullying.*"
-- tapOn: "Submit"
 - extendedWaitUntil:
-    visible: ".*review it within 24 hours.*"
+    visible: ".*Why are you reporting.*"
+    timeout: 10000
+- tapOn: ".*Harassment or bullying.*"
+- takeScreenshot: 24-report-sheet
+- tapOn:
+    text: "Submit"
+    index: -1
+# The thanks toast only shows for a few seconds; the saved report is the real check.
+- extendedWaitUntil:
+    notVisible: ".*Why are you reporting.*"
     timeout: 10000
 - takeScreenshot: 24-reported
-- tapOn:
-    text: "Close"
-    optional: true
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('content_reports') >= 0}
 - tapOn: "More options for Jack's message"
 - tapOn: "Block Jack"
 - extendedWaitUntil:

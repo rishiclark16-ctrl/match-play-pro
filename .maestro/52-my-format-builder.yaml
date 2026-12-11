@@ -11,9 +11,10 @@ tags: [builder]
     element: ".*Build your first AI game.*"
 - tapOn: ".*Build your first AI game.*"
 - extendedWaitUntil:
-    visible: "Describe your game"
+    visible: ".*Describe your game however you want.*"
     timeout: 15000
-- tapOn: "Describe your game"
+# The box, not the "Describe your game" heading above it.
+- tapOn: ".*Describe your game however you want.*"
 - inputText: "Five dollar nassau, auto press when two down, birdies pay"
 - hideKeyboard
 - tapOn: ".*Build my game.*"
