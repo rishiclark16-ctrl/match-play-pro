@@ -34,6 +34,8 @@ interface ScorecardModalsProps {
 
   // Share modal
   showShareModal: boolean;
+  /** Opens the invite-your-group sheet (host only, when there are guests). */
+  onInviteGroup?: () => void;
   joinCode: string;
   courseName: string;
   roundId: string;
@@ -70,6 +72,7 @@ export function ScorecardModals({
   onVoiceConfirm,
   onVoiceRetry,
   showShareModal,
+  onInviteGroup,
   joinCode,
   courseName,
   roundId,
@@ -119,6 +122,7 @@ export function ScorecardModals({
         joinCode={joinCode}
         courseName={courseName}
         roundId={roundId}
+        onInviteGroup={onInviteGroup}
       />
 
       {/* Playoff Winner Modal */}
