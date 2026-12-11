@@ -1,0 +1,60 @@
+appId: dev.matchgolf.app
+name: "Social - watch party chat: report a message, block its author"
+tags: [social, safety]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env:
+      SCENARIO: '{"signedIn":false,"watchMessages":[{"id":"wm-1","author_id":"u-jack","author_name":"Jack Turner","author_avatar":null,"body":"You owe me twenty, loser","is_post_reveal":false,"is_player":true,"created_at":"2026-11-23T16:00:00Z"},{"id":"wm-2","author_id":"u-james","author_name":"James Reid","author_avatar":null,"body":"Great match","is_post_reveal":false,"is_player":true,"created_at":"2026-11-23T16:00:00Z"}]}'
+- runFlow: subflows/home.yaml
+- scrollUntilVisible:
+    element:
+      text: "Sonoma GC.*"
+      index: -1
+- tapOn:
+    text: "Sonoma GC.*"
+    index: -1
+- extendedWaitUntil:
+    visible: ".*\\+\\$22.*"
+    timeout: 20000
+# Results show the Watch Party card when the round had chat.
+- scrollUntilVisible:
+    element: ".*Watch Party.*"
+- tapOn: ".*Watch Party.*"
+- extendedWaitUntil:
+    visible: ".*You owe me twenty, loser.*"
+    timeout: 15000
+- takeScreenshot: 24-watch-party
+- tapOn: "More options for Jack's message"
+- tapOn: "Report message"
+- extendedWaitUntil:
+    visible: ".*Why are you reporting.*"
+    timeout: 10000
+- tapOn: ".*Harassment or bullying.*"
+- takeScreenshot: 24-report-sheet
+- tapOn:
+    text: "Submit"
+    index: -1
+# The thanks toast only shows for a few seconds; the saved report is the real check.
+- extendedWaitUntil:
+    notVisible: ".*Why are you reporting.*"
+    timeout: 10000
+- takeScreenshot: 24-reported
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('content_reports') >= 0}
+- tapOn: "More options for Jack's message"
+- tapOn: "Block Jack"
+- extendedWaitUntil:
+    visible: ".*Block Jack\\?.*"
+    timeout: 10000
+- tapOn:
+    text: "Block"
+    index: -1
+- extendedWaitUntil:
+    notVisible: ".*You owe me twenty, loser.*"
+    timeout: 10000
+- assertVisible: ".*Great match.*"
+- takeScreenshot: 24-blocked
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('content_reports') >= 0}
+- assertTrue: ${output.tables.indexOf('user_blocks') >= 0}

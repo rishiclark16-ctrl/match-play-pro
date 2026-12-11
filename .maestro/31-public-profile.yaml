@@ -1,0 +1,19 @@
+appId: dev.matchgolf.app
+name: "Social - a friend's public profile"
+tags: [social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Social"
+- tapOn: "Friends.*"
+- extendedWaitUntil:
+    visible: ".*Jack Turner.*"
+    timeout: 15000
+- tapOn: ".*Jack Turner.*"
+- extendedWaitUntil:
+    visible: "Golfer"
+    timeout: 15000
+- assertVisible: ".*Jack Turner.*"
+- takeScreenshot: 31-public-profile

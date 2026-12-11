@@ -1,0 +1,22 @@
+appId: dev.matchgolf.app
+name: "Groups - edit a group's saved house game"
+tags: [groups, builder]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"groups":true,"houseGame":true}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Social"
+- tapOn: "Groups"
+- extendedWaitUntil:
+    visible: ".*Saturday Skins.*"
+    timeout: 15000
+- tapOn: ".*Saturday Skins.*"
+- scrollUntilVisible:
+    element: "Edit house game"
+- tapOn: "Edit house game"
+- extendedWaitUntil:
+    visible: "Edit Rules"
+    timeout: 15000
+- assertVisible: ".*Saturday Nassau.*"
+- takeScreenshot: 51-edit-house-game
