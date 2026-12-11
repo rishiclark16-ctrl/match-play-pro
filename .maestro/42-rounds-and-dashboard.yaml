@@ -1,0 +1,28 @@
+appId: dev.matchgolf.app
+name: "Rounds - all rounds list, then a finished round's scorecard"
+tags: [rounds]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Stats"
+- tapOn: "View all rounds"
+- extendedWaitUntil:
+    visible: "All rounds"
+    timeout: 15000
+- assertVisible: ".*Sonoma.*"
+- takeScreenshot: 42-rounds
+# The finished round opens its results; "View scorecard" is the dashboard.
+- tapOn:
+    text: ".*Sonoma.*"
+    index: -1
+- extendedWaitUntil:
+    visible: ".*\\+\\$22.*"
+    timeout: 20000
+- tapOn: "View scorecard"
+- extendedWaitUntil:
+    visible: ".*Sonoma.*"
+    timeout: 15000
+- assertVisible: ".*Jack.*"
+- takeScreenshot: 42-dashboard

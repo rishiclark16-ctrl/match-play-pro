@@ -1,0 +1,32 @@
+appId: dev.matchgolf.app
+name: "Groups - open a group and build its house game with the AI builder"
+tags: [groups, builder]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"groups":true}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Social"
+- tapOn: "Groups"
+- extendedWaitUntil:
+    visible: ".*Saturday Skins.*"
+    timeout: 15000
+- takeScreenshot: 50-groups
+- tapOn: ".*Saturday Skins.*"
+- scrollUntilVisible:
+    element: ".*Build your house game.*"
+- tapOn: ".*Build your house game.*"
+- tapOn: "Describe your game"
+- inputText: "Five dollar nassau, auto press when two down, birdies pay"
+- hideKeyboard
+- tapOn: ".*Build my game.*"
+# The fake parser answers a $5 Nassau with an auto-press.
+- extendedWaitUntil:
+    visible: ".*Nassau.*"
+    timeout: 20000
+- takeScreenshot: 50-confirm
+- tapOn:
+    text: ".*Save.*"
+    index: -1
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('house_games') >= 0}

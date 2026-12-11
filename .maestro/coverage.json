@@ -46,19 +46,42 @@
     "/round/:id/complete": [
       "22-settle-up.yaml"
     ],
-    "/round/:id/dashboard": "todo: next wave",
-    "/rounds": "todo: next wave",
-    "/join": "todo: deep-link join (Home's code entry is covered by 23-watch-by-code.yaml)",
-    "/watch/:roundId": "todo: next wave, report and block",
-    "/profile/:profileId": "todo: next wave",
-    "/groups": "todo: next wave",
-    "/groups/:groupId/house-game/new": "todo: AI game builder (calls the parser; needs a mocked reply)",
-    "/groups/:groupId/house-game/edit": "todo: AI game builder",
-    "/groups/:groupId/house-game/confirm": "todo: AI game builder",
-    "/my-formats": "todo: next wave",
-    "/my-formats/new": "todo: AI game builder",
-    "/my-formats/:formatId/edit": "todo: AI game builder",
-    "/my-formats/confirm": "todo: AI game builder",
+    "/round/:id/dashboard": [
+      "42-rounds-and-dashboard.yaml"
+    ],
+    "/rounds": [
+      "42-rounds-and-dashboard.yaml"
+    ],
+    "/join": "only reachable from a link or QR scan; the iOS app registers no URL scheme. Home's code entry is covered by 23-watch-by-code.yaml",
+    "/watch/:roundId": [
+      "24-watch-party-report-block.yaml"
+    ],
+    "/profile/:profileId": [
+      "31-public-profile.yaml"
+    ],
+    "/groups": [
+      "50-group-house-game.yaml",
+      "51-group-house-game-edit.yaml"
+    ],
+    "/groups/:groupId/house-game/new": [
+      "50-group-house-game.yaml"
+    ],
+    "/groups/:groupId/house-game/edit": [
+      "51-group-house-game-edit.yaml"
+    ],
+    "/groups/:groupId/house-game/confirm": [
+      "50-group-house-game.yaml"
+    ],
+    "/my-formats": "no button opens it on iPhone (Profile links straight to build/edit): browser QA only",
+    "/my-formats/new": [
+      "52-my-format-builder.yaml"
+    ],
+    "/my-formats/:formatId/edit": [
+      "53-my-format-edit.yaml"
+    ],
+    "/my-formats/confirm": [
+      "52-my-format-builder.yaml"
+    ],
     "/privacy-policy": "static page: browser QA only",
     "/terms-of-service": "static page: browser QA only",
     "/support": "static page: browser QA only",

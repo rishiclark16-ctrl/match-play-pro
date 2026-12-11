@@ -1,0 +1,28 @@
+appId: dev.matchgolf.app
+name: "Builder - build and save a personal game format from Profile"
+tags: [builder]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: ".*Build your first AI game.*"
+- tapOn: ".*Build your first AI game.*"
+- extendedWaitUntil:
+    visible: "Describe your game"
+    timeout: 15000
+- tapOn: "Describe your game"
+- inputText: "Five dollar nassau, auto press when two down, birdies pay"
+- hideKeyboard
+- tapOn: ".*Build my game.*"
+- extendedWaitUntil:
+    visible: ".*Nassau.*"
+    timeout: 20000
+- takeScreenshot: 52-confirm
+- tapOn:
+    text: ".*Save.*"
+    index: -1
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('personal_game_formats') >= 0}
