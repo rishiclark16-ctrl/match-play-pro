@@ -798,6 +798,9 @@ Phase P3.25 (Maestro native iOS tests) — 2026-12-09, PR #48 (`claude/confident
 - **Results screen buttons sat on the home bar** (user report): `RoundCompleteActions` used `pb-safe`, which is 0 (legacy class). Now `pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)]`; the page's scroll padding is `pb-60` so the last card clears the footer. `JunkBetSheet`, `PaywallModal`, `AppTutorial`, `Auth` and `AppLayout` still use `pb-safe` (0): check them on a device.
 - Maestro web (Chromium) can't run in this container (ChromeDriver/Chrome version mismatch), so flows are checked on CI only.
 
+Phase P3.28 (version 3.5 on `main`) — 2026-12-11:
+- Apple approved 3.4 and closed its TestFlight train, so every 3.4 upload is refused ("Invalid Pre-Release Train. The train version '3.4' is closed"; `main`'s TestFlight run on `cbe84e7` failed this way). **`MARKETING_VERSION` 3.5** on `main` (owner's request). The Apple Watch branch (`claude/apple-watch-app`) is also 3.5, so its TestFlight builds share the 3.5 train; `ci_beta` picks the next free build number, so both can upload.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
