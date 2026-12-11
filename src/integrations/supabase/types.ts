@@ -1346,6 +1346,11 @@ export type Database = {
         Returns: boolean
       }
       finish_round: { Args: { p_round_id: string }; Returns: boolean }
+      list_open_seats: {
+        Args: { code: string }
+        Returns: { round_id: string; player_id: string; name: string }[]
+      }
+      claim_guest_seat: { Args: { code: string; seat: string }; Returns: string }
       mark_tutorial_seen: { Args: { p_key: string }; Returns: undefined }
       get_friend_count:{ Args: { check_user_id: string }; Returns: number }
       get_group_count: { Args: { check_user_id: string }; Returns: number }

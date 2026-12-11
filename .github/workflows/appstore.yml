@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit, event, event-status]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -64,6 +64,7 @@ jobs:
         with: { node-version: '22' }
       - run: node scripts/appstore/product-pages.mjs sync --dry-run
       - run: node scripts/appstore/listing.mjs check
+      - run: node scripts/appstore/event.mjs check
 
   screenshots:
     if: github.event_name == 'push' || inputs.task == 'screenshots'
@@ -159,3 +160,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node scripts/appstore/listing.mjs ${{ inputs.task == 'listing-promo' && 'promo' || (inputs.task == 'nominate' && 'nominate') || (inputs.task == 'nominate-submit' && 'nominate --submit') || 'show' }}
+
+  event:
+    # event: create/update the In-App Event in appstore/event/ as a draft.
+    # It goes to App Review with the next submit-release (one submission per app).
+    if: inputs.task == 'event' || inputs.task == 'event-status'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/appstore/event.mjs ${{ inputs.task == 'event' && 'create' || 'status' }}

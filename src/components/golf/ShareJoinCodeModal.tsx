@@ -12,9 +12,11 @@ interface ShareJoinCodeModalProps {
   joinCode: string;
   courseName: string;
   roundId?: string;
+  /** When set, "Invite Player" opens the per-player invite sheet instead. */
+  onInviteGroup?: () => void;
 }
 
-export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roundId }: ShareJoinCodeModalProps) {
+export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roundId, onInviteGroup }: ShareJoinCodeModalProps) {
   const [copied, setCopied] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const navigate = useNavigate();
@@ -35,7 +37,8 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
   };
 
   const handleShareAsPlayer = async () => {
-    const shareText = `Join my golf round on MATCH!\n\n📍 ${courseName}\n🔑 Code: ${joinCode}\n\nOpen the MATCH app and enter this code to join as a player.`;
+    if (onInviteGroup) { onInviteGroup(); return; }
+    const shareText = `Join my golf round on MATCH!\n\n📍 ${courseName}\n🔑 Code: ${joinCode}\n\nGet MATCH: https://apps.apple.com/app/match-golf/id6758272932\nThen tap Join, enter the code and pick your name.`;
 
     try {
       if (navigator.share) {
