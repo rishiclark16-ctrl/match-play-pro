@@ -15,6 +15,10 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      # App Store listing tooling doesn't change the app.
+      - 'appstore/**'
+      - 'scripts/appstore/**'
+      - '.github/workflows/appstore.yml'
   workflow_dispatch:
     inputs:
       changelog:

@@ -269,6 +269,14 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       });
     }
   }
+  // Draft in-app events (scripts/appstore/event.mjs create) go in the same
+  // submission: with the app on a release, or on their own (submit-pages)
+  // when the release has already gone to review.
+  for (const e of await asc.all(`/v1/apps/${appId}/appEvents`).catch(() => [])) {
+    if (['DRAFT', 'READY_FOR_REVIEW'].includes(e.attributes.eventState)) {
+      items.push({ appEvent: { data: { type: 'appEvents', id: e.id } }, label: `Event "${e.attributes.referenceName}"` });
+    }
+  }
   const open = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[state]=READY_FOR_REVIEW&filter[platform]=IOS`);
   if (!items.length) {
     // Items from an earlier, interrupted run can sit in an unsent submission.
@@ -305,6 +313,10 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       else if (rel.appCustomProductPageVersion && /screenshot missing/i.test(e.message)) {
         console.log(`  ! ${label} left out: it has no screenshots yet. Add them, then submit it on its own.`);
         skipped++;
+      } else if (rel.appEvent) {
+        // An incomplete event must never hold up the app release.
+        console.log(`  ! ${label} left out: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
+        skipped++;
       } else throw e;
     }
   }
@@ -332,6 +344,9 @@ async function status(asc, appId) {
   for (const v of versions) console.log(`App ${v.attributes.versionString}: ${v.attributes.appStoreState}`);
   const subs = await asc.all(`/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5`);
   for (const s of subs.slice(0, 5)) console.log(`Review submission ${s.id}: ${s.attributes.state} (submitted ${s.attributes.submittedDate ?? '-'})`);
+  for (const e of await asc.all(`/v1/apps/${appId}/appEvents`).catch(() => [])) {
+    console.log(`Event "${e.attributes.referenceName}": ${e.attributes.eventState}`);
+  }
   const pages = await listPages(asc, appId);
   if (!pages.length) return console.log('No custom product pages yet.');
   for (const p of pages) {
