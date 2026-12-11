@@ -313,6 +313,12 @@ async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
       else if (rel.appCustomProductPageVersion && /screenshot missing/i.test(e.message)) {
         console.log(`  ! ${label} left out: it has no screenshots yet. Add them, then submit it on its own.`);
         skipped++;
+      } else if (rel.appCustomProductPageVersion && /being processed|upload is in progress|not in valid state/i.test(e.message)) {
+        // A screenshot still processing, or stuck "upload in progress", must
+        // not hold up the app or an event. Re-upload it (product-pages) and
+        // submit the page on its own later.
+        console.log(`  ! ${label} left out: a screenshot is still processing or stuck uploading. Run product-pages, then submit-pages.`);
+        skipped++;
       } else if (rel.appEvent) {
         // An incomplete event must never hold up the app release.
         console.log(`  ! ${label} left out: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
