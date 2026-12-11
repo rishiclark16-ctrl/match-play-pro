@@ -1,0 +1,20 @@
+appId: dev.matchgolf.app
+name: "Account - onboarding Continue stays above the keyboard"
+tags: [account, native]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"onboarded":false,"tutorialsSeen":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible: "What's your name?"
+    timeout: 30000
+- tapOn: "Your name"
+- eraseText: 40
+- inputText: "Sam Carter"
+- takeScreenshot: 05-onboarding-keyboard
+# Tap Next WITHOUT hiding the keyboard: it must sit above it.
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Add a profile photo"
+    timeout: 10000

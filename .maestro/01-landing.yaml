@@ -1,0 +1,13 @@
+appId: dev.matchgolf.app
+name: "Account - opening screen"
+tags: [account, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- extendedWaitUntil:
+    visible: "Continue with Apple"
+    timeout: 60000
+- assertVisible: "Sign up with email"
+- assertVisible: "Already have an account?.*"
+- takeScreenshot: 01-landing

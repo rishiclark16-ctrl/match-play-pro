@@ -14,7 +14,7 @@ interface ScorecardBannersProps {
 }
 
 /**
- * Pre-Header banner stack for the scorecard:
+ * Banner stack shown under the header (the header owns the safe-area padding) for the scorecard:
  *  - SpectatorBanner when the viewer is read-only.
  *  - Preferred-lies "in effect" yellow strip with dismiss button.
  *

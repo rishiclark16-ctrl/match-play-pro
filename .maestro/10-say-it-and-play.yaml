@@ -1,0 +1,35 @@
+appId: dev.matchgolf.app
+name: "Setup - say it and play, review, tee off"
+tags: [setup, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- tapOn: "New round"
+- tapOn: "Describe your round"
+- inputText: "Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point"
+- hideKeyboard
+- tapOn: "Set it up"
+- extendedWaitUntil:
+    visible: "Tee off"
+    timeout: 25000
+- assertVisible: ".*James Reid.*"
+# The games list sits below the fold, behind the Tee off footer.
+- scrollUntilVisible:
+    element: ".*2 a point.*"
+    direction: DOWN
+- assertVisible: ".*2 a point.*"
+- takeScreenshot: 10-review
+- scrollUntilVisible:
+    element: "Tee off"
+- tapOn: "Tee off"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Hole 1"
+    timeout: 20000
+- takeScreenshot: 10-scorecard
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('rounds') >= 0 && output.tables.indexOf('players') >= 0}

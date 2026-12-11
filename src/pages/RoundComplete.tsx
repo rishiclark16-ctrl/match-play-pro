@@ -286,7 +286,7 @@ export default function RoundComplete() {
 
       {/* Scrollable Content */}
       <main
-        className="flex-1 overflow-y-auto overscroll-y-contain relative z-10 px-5 pt-1 pb-48"
+        className="flex-1 overflow-y-auto overscroll-y-contain relative z-10 px-5 pt-1 pb-60"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {winner && (

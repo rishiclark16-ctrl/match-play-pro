@@ -1,0 +1,7 @@
+# Fresh app + backend scenario. Pass SCENARIO (JSON) via env.
+appId: dev.matchgolf.app
+---
+- runScript: ../scripts/scenario.js
+- launchApp:
+    clearState: true
+    clearKeychain: true

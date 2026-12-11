@@ -1,0 +1,19 @@
+appId: dev.matchgolf.app
+name: "Account - sign in reaches Home, sign out returns to the opening screen"
+tags: [account, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- assertVisible: "Social"
+- assertVisible: "Stats"
+- takeScreenshot: 03-home
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Sam Carter"
+    timeout: 15000
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Continue with Apple"
+    timeout: 15000
