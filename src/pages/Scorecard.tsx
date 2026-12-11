@@ -43,6 +43,9 @@ import { useBirdiePress } from '@/hooks/useBirdiePress';
 import { useFinishRound } from '@/hooks/useFinishRound';
 import { ScorecardLoading, ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useAuth } from '@/hooks/useAuth';
+import { capture } from '@/lib/posthog';
+import { InviteGroupSheet } from '@/components/golf/InviteGroupSheet';
+import { guestSeats, invitePrompted, markInvitePrompted } from '@/lib/roundInvite';
 import { useHouseGameDerivations } from '@/hooks/useHouseGameDerivations';
 import { setStatusBarDefault } from '@/lib/statusBar';
 import { broadcastWatchPartyNotification } from '@/lib/watchPartyNotification';
@@ -113,6 +116,7 @@ export default function Scorecard() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showHandicapSheet, setShowHandicapSheet] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [preferredLiesDismissed, setPreferredLiesDismissed] = useState(false);
 
   // Tutorial refs
@@ -142,6 +146,22 @@ export default function Scorecard() {
     markTutorialSeen('scorecard');
     updateSettings({ tutorialViewCount: settings.tutorialViewCount + 1, tutorialDismissed: true });
   }, [settings.tutorialViewCount, updateSettings]);
+
+  // Invite your group: once per round, for the host, after the tour. Guests the
+  // host typed in by name get a link to claim their seat on the card.
+  const inviteGuests = guestSeats(supabasePlayers);
+  const inviteReady = !!supabaseRound && isCreator && !isSpectator && !showTutorial
+    && supabaseRound.status !== 'complete' && inviteGuests.length > 0;
+  useEffect(() => {
+    if (!inviteReady || !id || invitePrompted(id) || !hasSeenTutorial('scorecard')) return;
+    const timer = setTimeout(() => {
+      markInvitePrompted(id);
+      setShowInvite(true);
+      capture('round_invite_shown', { round_id: id, guests: inviteGuests.length });
+    }, 900);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- show once when ready
+  }, [inviteReady, id]);
 
   // Get scores - prefer Supabase data
   const roundScores = supabaseScores.length > 0 ? supabaseScores : getScoresForRound(round?.id || '');
@@ -641,6 +661,17 @@ export default function Scorecard() {
         showEndDialog={showEndDialog}
         onSetShowEndDialog={setShowEndDialog}
         onFinishRound={handleFinishRound}
+        onInviteGroup={inviteGuests.length > 0 && isCreator ? () => { setShowShareModal(false); setShowInvite(true); } : undefined}
+      />
+
+      <InviteGroupSheet
+        open={showInvite}
+        onClose={() => setShowInvite(false)}
+        guests={inviteGuests}
+        hostName={supabasePlayers.find(p => p.profileId === user?.id)?.name}
+        courseName={round.courseName}
+        joinCode={round.joinCode}
+        roundId={round.id}
       />
     </div>
   );

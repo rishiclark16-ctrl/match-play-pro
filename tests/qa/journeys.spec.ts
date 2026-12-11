@@ -423,3 +423,23 @@ test('scorecard tour: shows once, closing it counts', async ({ page }) => {
   await page.waitForTimeout(1500);
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0);
 });
+
+// Invite loop: the host is offered to invite guests; a guest claims their seat by code.
+test('invite: host sees the invite sheet for guests', async ({ page }) => {
+  await mockBackend(page, { guestTim: true });
+  await page.goto(`/round/${R_LIVE}`);
+  await expect(page.getByTestId('invite-group-list')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('invite-group-list').getByText(/Tim/)).toBeVisible();
+});
+
+test('invite: join by code and claim a seat', async ({ page }) => {
+  const backend = await mockBackend(page, { guestTim: true });
+  await page.goto('/join');
+  await page.getByRole('textbox').first().fill('FARE42');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const picker = page.getByTestId('seat-picker');
+  await expect(picker).toBeVisible({ timeout: 10_000 });
+  await picker.getByRole('button', { name: /Tim Shaw/ }).click();
+  await expect.poll(() => backend.writes.some(w => w.table === 'rpc/claim_guest_seat')).toBe(true);
+  await expect(page).toHaveURL(new RegExp(`/round/${R_LIVE}`));
+});
