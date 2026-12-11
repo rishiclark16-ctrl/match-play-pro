@@ -272,6 +272,8 @@ export function useCreateSupabaseRound() {
       };
 
       capture('round_created', {
+        round_id: round.id,
+        guests: input.players.filter((p, i) => i > 0 && !p.profileId && !p.isGhost).length,
         course_name: input.courseName,
         holes: input.holes,
         player_count: input.players.length,

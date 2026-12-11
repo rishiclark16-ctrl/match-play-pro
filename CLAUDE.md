@@ -263,12 +263,12 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap
-- **Migrations:** 48 files in `supabase/migrations/`
+- **Migrations:** 49 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1688 pass, 0 fail** (1685 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1685 tests)
+**1695 pass, 0 fail** (1692 unit + 3 page tests). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1692 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -800,6 +800,15 @@ Phase P3.25 (Maestro native iOS tests) — 2026-12-09, PR #48 (`claude/confident
 
 Phase P3.28 (version 3.5 on `main`) — 2026-12-11:
 - Apple approved 3.4 and closed its TestFlight train, so every 3.4 upload is refused ("Invalid Pre-Release Train. The train version '3.4' is closed"; `main`'s TestFlight run on `cbe84e7` failed this way). **`MARKETING_VERSION` 3.5** on `main` (owner's request). The Apple Watch branch (`claude/apple-watch-app`) is also 3.5, so its TestFlight builds share the 3.5 train; `ci_beta` picks the next free build number, so both can upload.
+
+Phase P3.29 (invite loop + round funnel) — 2026-12-11:
+- **Why:** prod data showed 92% of rounds have one app user; guests added by name never get the app. 
+- **Claim a seat:** migration `20261211000000_claim_guest_seat` (**applied to prod**): `list_open_seats(code)` (unclaimed, non-ghost players of a not-complete round) and `claim_guest_seat(code, seat)` (sets `players.profile_id = auth.uid()` if still empty, else raises `seat taken`; already-in returns the round). Both SECURITY DEFINER, authenticated only.
+- **Host:** `InviteGroupSheet` opens once per round (after the scorecard tour) for the creator when the card has guests; one Invite per guest shares a personal text (`lib/roundInvite.ts`: App Store link + code + "pick <name>"). Also reachable from Share code → Invite Player.
+- **Guest:** `/join` → Continue → "Which one are you?" seat picker (or "just watch") → `/round/:id`.
+- **PostHog events:** `round_created` (+ `round_id`, `guests`), `round_hole_scored` (once per hole per round), `round_invite_shown` / `round_invite_sent` / `round_invite_closed`, `round_seat_claimed`. Funnels must be built in PostHog by hand (not connected here).
+- Promo text in `appstore/listing.json` now advertises the invite flow; push it (App Store task `listing-promo`) only once 3.5 is live, or it describes a feature users can't get yet.
+- QA: `mockBackend({ guestTim: true })` + RPC mocks; journeys "invite: host sees the invite sheet", "invite: join by code and claim a seat".
 
 ## V2 Feature Status
 | Feature | Status | Notes |

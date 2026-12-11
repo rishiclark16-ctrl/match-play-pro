@@ -85,6 +85,8 @@ export interface BackendOptions {
   onboarded?: boolean;
   /** false: this phone and profile have seen no tutorials, so they show. */
   tutorialsSeen?: boolean;
+  /** Tim Shaw is a guest (added by name, no account) in the live round. */
+  guestTim?: boolean;
   /** Password the sign-in form must use (native suite). Default golf1234. */
   password?: string;
 }
@@ -137,7 +139,7 @@ export function buildState(opts: BackendOptions = {}) {
       const g = opts.games ?? (opts.match ? games.map(x => (x.type === 'match' ? { ...x, ...opts.match } : x)) : games);
       return [round(R_LIVE, 'active', g), round(R_DONE, 'complete', g)];
     })(),
-    players: [...playersFor(R_LIVE), ...playersFor(R_DONE)],
+    players: [...playersFor(R_LIVE).map(p => (opts.guestTim && p.id === 'p4' ? { ...p, profile_id: null } : p)), ...playersFor(R_DONE)],
     scores: [...scoresFor(R_LIVE, 12), ...scoresFor(R_DONE, 18)],
     profiles: [profile, ...friendProfiles],
     friendships: friendProfiles.map(f => ({ id: `fs-${f.id}`, user_id: UID, friend_id: f.id, status: 'accepted', created_at: now, accepted_at: now })),
@@ -181,6 +183,17 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     const code = String((req.body as { code?: string } | null)?.code ?? '').toUpperCase();
     const r = tables.rounds.find(x => x.id === R_LIVE);
     return ok(code === 'FARE42' && r ? [{ id: r.id, course_name: r.course_name, status: r.status }] : []);
+  }
+  if (u.includes('/rest/v1/rpc/list_open_seats')) {
+    const open = tables.players.filter(p => p.round_id === R_LIVE && !p.profile_id && !p.is_ghost);
+    return ok(open.map(p => ({ round_id: R_LIVE, player_id: p.id, name: p.name })));
+  }
+  if (u.includes('/rest/v1/rpc/claim_guest_seat')) {
+    state.writes.push({ table: 'rpc/claim_guest_seat', method, body: req.body });
+    const seat = tables.players.find(p => p.id === (req.body as { seat?: string } | null)?.seat);
+    if (!seat || seat.profile_id) return ok({ message: 'seat taken' }, 400);
+    seat.profile_id = UID;
+    return ok(R_LIVE);
   }
   if (u.includes('/rest/v1/rpc/') && method === 'POST') {
     state.writes.push({ table: `rpc/${u.split('/rpc/')[1].split('?')[0]}`, method, body: req.body });
