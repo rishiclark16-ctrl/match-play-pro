@@ -64,11 +64,12 @@ iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+
 
 ## Before the first release with the watch app
 
-1. ~~Deploy `watch-api`~~ Done: v2, 2026-12-10 (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on; redeploy the same way after a bundle rebuild). Next, check pairing end to end on a real phone + watch: the `generateLink` → `/auth/v1/verify` exchange has only been tested against a fake server.
+1. ~~Deploy `watch-api`~~ Done: v2, 2026-12-10 (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on; redeploy the same way after a bundle rebuild). Pairing on a real iPhone + Apple Watch **works** (owner, 2026-12-16, TestFlight 3.5 (10)): the watch signed in through the `generateLink` → `/auth/v1/verify` exchange and showed the live round's scores.
 2. ~~Bundle ID and signing~~ Done: `ci_beta` registered `dev.matchgolf.app.watchkitapp` and cloud signing signed both targets in the first TestFlight build with the watch, **3.5 (10)**, 2026-12-11 (dispatched on the watch branch). See [Building and shipping](#building-and-shipping).
 3. **App Store Connect requires Apple Watch screenshots** for a version that contains a watch app: see [App Store screenshots](#app-store-screenshots).
 4. App Review sees a watch app that says "Open MATCH on your iPhone to connect": that is expected for a companion app, but mention it in the review notes.
 5. **Check the connection design on real hardware** (`transferUserInfo` and background delivery don't work in the Simulator):
+   - ~~First pairing and live scores~~ Done 2026-12-16 (3.5 (10)). Still to try: scoring on the watch (Digital Crown → Save shows on the phone) and the money sheet against the phone's money.
    - Pair with the phone app closed and the watch app closed: the token should arrive and be redeemed in the background.
    - Make a token stale (pair, then put the watch in airplane mode, sign in again on the phone so a newer token is sent, wait), then reconnect: the watch should ask for and get a fresh token without opening the phone app.
    - Kill the iPhone app, open the watch app signed out: the ask should wake the phone app and pair, or pair the next time the phone app is opened.
