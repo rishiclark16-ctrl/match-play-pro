@@ -808,7 +808,7 @@ Phase P3.29 (invite loop + round funnel) — 2026-12-11:
 - **Host:** `InviteGroupSheet` opens once per round (after the scorecard tour) for the creator when the card has guests; one Invite per guest shares a personal text (`lib/roundInvite.ts`: App Store link + code + "pick <name>"). Also reachable from Share code → Invite Player.
 - **Guest:** `/join` → Continue → "Which one are you?" seat picker (or "just watch") → `/round/:id`.
 - **PostHog events:** `round_created` (+ `round_id`, `guests`), `round_hole_scored` (once per hole per round), `round_invite_shown` / `round_invite_sent` / `round_invite_closed`, `round_seat_claimed`. Funnels must be built in PostHog by hand (not connected here).
-- Promo text in `appstore/listing.json` now advertises the invite flow; push it (App Store task `listing-promo`) only once 3.5 is live, or it describes a feature users can't get yet.
+- **Shipped:** merged to `main` in PR #54 (`7d358fc`); 3.5 (11) uploaded. **3.5 (12)** (from `a6ff76d`, includes this work) was submitted on 2026-12-11 (another session) and is live. Invite promo text from `appstore/listing.json` was published on 3.5 on 2026-12-16 (App Store task `listing-promo`; that run's later "Custom product pages" step failed separately).
 - QA: `mockBackend({ guestTim: true })` + RPC mocks; journeys "invite: host sees the invite sheet", "invite: join by code and claim a seat".
 
 Phase P3.30 (a deep link for the In-App Event, in 3.5) — 2026-12-11:
