@@ -33,6 +33,8 @@ Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 
 ## App description
 
+**`submit-release`** runs three steps: `product-pages.mjs prepare` (opens the version, or creates `app_version` when the last one is live, and attaches `build_number`), `fastlane ci_screenshots` (uploads every screenshot in `ios/App/fastlane/screenshots/en-US`, Apple Watch included, to that version), then `product-pages.mjs submit --with-app`. A merge to `main` that changes screenshots uploads them only if a version is open for editing; otherwise it skips with a notice.
+
 `appstore/description.txt` is the App Store description. `product-pages.mjs submit --with-app` sets it on every language of the version being submitted. Apple only accepts a description change on a version open for editing, so edits go live with the next release. Write paragraphs as single lines: App Store Connect keeps every line break.
 
 ## Listing text and featuring nomination

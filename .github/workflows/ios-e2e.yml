@@ -64,11 +64,17 @@ jobs:
 
       - name: Build for simulator (unsigned)
         working-directory: ios/App
+        # No -sdk: it would force every target onto the iPhone simulator SDK,
+        # including the embedded Apple Watch app (its asset catalog then fails).
+        # The destination lets Xcode build MatchWatch for the watchOS simulator.
         run: |
+          set -o pipefail
           xcodebuild -workspace App.xcworkspace -scheme App \
-            -configuration Debug -sdk iphonesimulator \
+            -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 30
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -E "(error|fatal error): " build.log | sort -u | head -50; tail -n 60 build.log; exit 1; }
+          tail -n 15 build.log
 
       - name: Boot simulator
         run: |
