@@ -826,6 +826,7 @@ Phase P3.31 (tournaments) — 2026-12-16, on `claude/tender-galileo-4h8wv5` (not
 - **Code:** `src/lib/tournament/` (`leaderboard.ts`, `fromBoard.ts`, `api.ts`, `share.ts`, 13 tests), `hooks/useTournament.ts` (20 s polling), pages `NewTournament.tsx` ("Start one" / "I have a code" + pick your live round) and `Tournament.tsx` (code, pot, leaderboard, share). Home row "Tournament"; round Leaderboard shows a trophy button when `Round.tournamentId`; deep link `matchgolf://tournament/ID`; BottomNav hidden on `/tournament/new` (it covered Create). PostHog: `tournament_created`, `tournament_round_added`, `tournament_invite_shared`.
 - **Migration `20261216000000_tournaments`** (NOT applied): `tournaments` table (RLS: members read, creator writes), `rounds.tournament_id`, `is_tournament_member`, `lookup_tournament(code)`, `set_round_tournament(round, code)` (round creator only), `get_tournament_board(t)` (members only; rounds without join codes, non-ghost players, scores).
 - QA: mock RPCs in `tests/qa/fixtures.ts`, journey "tournament: start one…". Full QA 133/133. Maestro coverage lists both routes as browser-QA only for now.
+- **Version 3.6** (3.5 approved and live 2026-12-16, its train is closed).
 - **Not done:** apply the migration; native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
 
 ## V2 Feature Status
