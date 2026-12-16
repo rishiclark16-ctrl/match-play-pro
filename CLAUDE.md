@@ -817,6 +817,7 @@ Phase P3.30 (a deep link for the In-App Event, in 3.5) — 2026-12-11:
 - **`useDeepLinks.ts`:** new `routeForDeepLink(url)` (tested in `useDeepLinks.test.ts`) and a `matchgolf://play` route to `/play`. Two bugs fixed: a custom-scheme link lost its first segment (iOS puts it in the host: `matchgolf://round/ID` became `/ID`, unhandled), and `…/join?code=X` opened the join screen with the code "join".
 - **Event:** `appstore/event/event.json` `deepLink: "matchgolf://play"`; `event.mjs` sends it and `check` requires one. It must go to review with 3.5 or later. Run the App Store task `event` just before `submit-release` for 3.5 (that re-dates the draft to start a day later), and `submit-release` adds the draft event to the same submission.
 - `product-pages.mjs submit` no longer tries to send a submission when every item was left out (Apple: "does not have any items").
+- **Product pages sync fix (2026-12-16):** `sync` failed with 409 "Too many screenshots" (Betting games' iPhone set held 10 leftovers from a stopped upload that per-screenshot deletes didn't clear). `syncScreenshots` now deletes the whole screenshot set and creates a fresh one. The `product-pages` job in `appstore.yml` now runs only on push, `status` and `product-pages` (it was also running on `listing-promo`, `nominate`, `event`, etc.).
 
 ## V2 Feature Status
 | Feature | Status | Notes |
