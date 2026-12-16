@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { isSoloRound } from '@/lib/soloRound';
-import { ArrowLeft, RefreshCw, Target, Sparkles } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Target, Sparkles, Trophy } from 'lucide-react';
 import { useRounds } from '@/hooks/useRounds';
 import { ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useSupabaseRound } from '@/hooks/useSupabaseRound';
@@ -287,6 +287,17 @@ export default function Leaderboard() {
               <ConnectionStatus isOnline={isOnline} />
             </div>
           </div>
+
+          {round.tournamentId && (
+            <motion.button
+              whileTap={{ scale: 0.9 }}
+              onClick={() => { hapticLight(); navigate(`/tournament/${round.tournamentId}`); }}
+              className={iconButton}
+              aria-label="Tournament leaderboard"
+            >
+              <Trophy className="w-5 h-5 text-[#0F1F17]" />
+            </motion.button>
+          )}
 
           <motion.button
             whileTap={{ scale: 0.9 }}

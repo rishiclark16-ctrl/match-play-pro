@@ -3,7 +3,7 @@ import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AppTutorial } from '@/components/onboarding/AppTutorial';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, Flag } from 'lucide-react';
+import { Eye, Flag, Trophy } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { RoundListSkeleton } from '@/components/ui/round-list-skeleton';
@@ -211,6 +211,13 @@ export default function Home() {
                 icon={<Eye className="h-[19px] w-[19px]" />}
                 title="Watch a round"
                 subtitle="Follow a friend's card with a code"
+              />
+              <HomeActionRow
+                onClick={() => { hapticLight(); navigate('/tournament/new'); }}
+                ariaLabel="Tournament"
+                icon={<Trophy className="h-[19px] w-[19px]" />}
+                title="Tournament"
+                subtitle="Several groups, one leaderboard"
               />
               <InviteFriendsRow name={profile?.full_name} friendCode={profile?.friend_code} />
             </div>

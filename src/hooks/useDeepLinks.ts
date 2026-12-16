@@ -78,6 +78,12 @@ function parseDeepLinkPath(path: string, params: URLSearchParams): string | null
   // Clean up the path
   const cleanPath = path.replace(/^\/+/, '').toLowerCase();
   
+  // Tournament leaderboard - matchgolf://tournament/ID
+  if (cleanPath.startsWith('tournament/')) {
+    const id = cleanPath.slice('tournament/'.length);
+    if (id) return `/tournament/${id}`;
+  }
+
   // Round deep links - matchgolf://round/ABC123 or /round/ABC123
   if (cleanPath.startsWith('round/')) {
     const roundId = cleanPath.replace('round/', '');

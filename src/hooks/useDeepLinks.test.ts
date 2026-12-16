@@ -22,4 +22,8 @@ describe('routeForDeepLink', () => {
     expect(routeForDeepLink('matchgolf://nope')).toBeNull();
     expect(routeForDeepLink('not a url')).toBeNull();
   });
+
+  it('opens a tournament leaderboard', () => {
+    expect(routeForDeepLink('matchgolf://tournament/t-1')).toBe('/tournament/t-1');
+  });
 });

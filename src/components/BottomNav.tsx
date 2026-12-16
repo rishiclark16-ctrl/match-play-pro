@@ -14,7 +14,7 @@ const navItems = [
 ];
 
 // Routes where bottom nav should be hidden
-const HIDDEN_ROUTES = ['/new-round', '/play', '/auth', '/onboarding', '/my-formats/confirm'];
+const HIDDEN_ROUTES = ['/new-round', '/play', '/auth', '/onboarding', '/my-formats/confirm', '/tournament/new'];
 
 export function BottomNav() {
   const location = useLocation();
