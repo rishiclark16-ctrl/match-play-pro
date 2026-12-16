@@ -135,9 +135,12 @@ async function syncScreenshots(asc, locId, page) {
   for (const [type, files] of Object.entries(page.files)) {
     let set = sets.find((s) => s.attributes.screenshotDisplayType === type);
     if (set) {
-      const old = await asc.all(`/v1/appScreenshotSets/${set.id}/appScreenshots`);
-      for (const s of old) await asc.del(`/v1/appScreenshots/${s.id}`);
-    } else {
+      // Delete the whole set rather than its screenshots one by one: a stopped
+      // upload can leave screenshots Apple won't list or delete, and the set
+      // then hits the 10-screenshot limit (409 "Too many screenshots").
+      await asc.del(`/v1/appScreenshotSets/${set.id}`);
+    }
+    {
       set = (
         await asc.post('/v1/appScreenshotSets', {
           data: {
