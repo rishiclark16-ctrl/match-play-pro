@@ -1,0 +1,16 @@
+appId: dev.matchgolf.app
+name: "Builder - edit a saved personal format"
+tags: [builder]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"formats":true}' }
+- runFlow: subflows/home.yaml
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: ".*Saturday Nassau.*"
+- tapOn: ".*Saturday Nassau.*"
+- extendedWaitUntil:
+    visible: "Edit Rules"
+    timeout: 15000
+- takeScreenshot: 53-edit-format

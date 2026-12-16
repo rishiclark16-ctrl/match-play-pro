@@ -40,6 +40,8 @@ export function loadEvent() {
     if (s.width !== w || s.height !== h) problems.push(`${key} is ${s.width}x${s.height} (needs ${w}x${h})`);
     cfg[`${key}Path`] = file;
   }
+  // Apple won't review an event without a link that opens it in the app.
+  if (!/^[a-z][a-z0-9+.-]*:\/\/./i.test(cfg.deepLink || '')) problems.push('deepLink is missing (e.g. matchgolf://play)');
   const days = cfg.days ?? 21;
   if (days < 1 || days > 31) problems.push(`days is ${days} (Apple allows up to 31)`);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -107,6 +109,7 @@ async function create(asc, appId, cfg) {
     priority: cfg.priority || 'HIGH',
     purchaseRequirement: 'NO_COST_ASSOCIATED',
     primaryLocale: locale,
+    deepLink: cfg.deepLink,
     territorySchedules: [{ territories: await territories(asc, appId), ...when }],
   };
   if (ev) {

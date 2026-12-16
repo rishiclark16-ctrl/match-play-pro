@@ -494,7 +494,14 @@ platform :ios do
     # Upload them to the locales the editable version already has.
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     edit = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
-    UI.user_error!("No App Store version is open for editing (Prepare for Submission).") unless edit
+    unless edit
+      if ENV["SCREENSHOTS_ONLY_IF_OPEN"] == "true"
+        UI.important("No App Store version is open for editing, so no screenshots were uploaded. " \
+                     "The App Store task submit-release uploads them to the next version before submitting.")
+        next
+      end
+      UI.user_error!("No App Store version is open for editing (Prepare for Submission).")
+    end
     locales = edit.get_app_store_version_localizations.map(&:locale)
     UI.message("Editable version #{edit.version_string}; listing locales: #{locales.join(', ')}")
     staged = File.join(Dir.tmpdir, "match-screenshots")

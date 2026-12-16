@@ -11,6 +11,9 @@ import { App, URLOpenListenerEvent } from '@capacitor/app';
  * - matchgolf://join/ABC123 → Joins round with code
  * - matchgolf://profile → Opens profile
  * - matchgolf://friends → Opens friends list
+ * - matchgolf://play → Opens say-it-and-play (the In-App Event's link)
+ * 
+ * The scheme is registered in ios/App/App/Info.plist (CFBundleURLTypes).
  * 
  * Universal Links (https://matchgolf.app):
  * - https://matchgolf.app/round/ABC123 → Opens/joins round
@@ -26,11 +29,7 @@ export function useDeepLinks() {
 
     const handleDeepLink = (event: URLOpenListenerEvent) => {
       try {
-        const url = new URL(event.url);
-        const path = url.pathname || url.host; // Custom schemes put path in host
-
-        // Parse the path and navigate
-        const route = parseDeepLinkPath(path, url.searchParams);
+        const route = routeForDeepLink(event.url);
 
         if (route) {
           navigate(route);
@@ -57,6 +56,22 @@ export function useDeepLinks() {
 }
 
 /**
+ * The app route for a deep link URL, or null if it isn't one we handle.
+ * A custom scheme puts the first segment in the host
+ * (matchgolf://round/ABC → host "round", path "/ABC"), so join them.
+ */
+export function routeForDeepLink(link: string): string | null {
+  try {
+    const url = new URL(link);
+    const web = url.protocol === 'http:' || url.protocol === 'https:';
+    const path = web ? url.pathname : `${url.host}${url.pathname}`;
+    return parseDeepLinkPath(path, url.searchParams);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Parse deep link path and return the app route
  */
 function parseDeepLinkPath(path: string, params: URLSearchParams): string | null {
@@ -73,7 +88,7 @@ function parseDeepLinkPath(path: string, params: URLSearchParams): string | null
   
   // Join round - matchgolf://join/ABC123 or /join?code=ABC123
   if (cleanPath.startsWith('join')) {
-    const code = cleanPath.replace('join/', '') || params.get('code');
+    const code = (cleanPath.startsWith('join/') ? cleanPath.slice('join/'.length) : '') || params.get('code');
     if (code) {
       // Navigate to join page with the code pre-filled
       return `/join?code=${code}`;
@@ -101,6 +116,11 @@ function parseDeepLinkPath(path: string, params: URLSearchParams): string | null
     return '/stats';
   }
   
+  // Say it and play
+  if (cleanPath === 'play') {
+    return '/play';
+  }
+
   // New round
   if (cleanPath === 'new' || cleanPath === 'new-round') {
     return '/new-round';

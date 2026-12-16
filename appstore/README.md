@@ -33,6 +33,8 @@ Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 
 ## App description
 
+**`submit-release`** runs three steps: `product-pages.mjs prepare` (opens the version, or creates `app_version` when the last one is live, and attaches `build_number`), `fastlane ci_screenshots` (uploads every screenshot in `ios/App/fastlane/screenshots/en-US`, Apple Watch included, to that version), then `product-pages.mjs submit --with-app`. A merge to `main` that changes screenshots uploads them only if a version is open for editing; otherwise it skips with a notice.
+
 `appstore/description.txt` is the App Store description. `product-pages.mjs submit --with-app` sets it on every language of the version being submitted. Apple only accepts a description change on a version open for editing, so edits go live with the next release. Write paragraphs as single lines: App Store Connect keeps every line break.
 
 ## Listing text and featuring nomination
@@ -45,10 +47,13 @@ Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 
 `event/event.json` holds the event text (name ≤30, short description ≤50, long
 description ≤120), the badge, the purpose and how many days it runs (default
-21, Apple's maximum is 31). The images are `event-card-1920x1080.png` and
+21, Apple's maximum is 31) and `deepLink`, which Apple requires: the link that
+opens the event in the app. `matchgolf://play` opens say-it-and-play; the scheme
+is registered from 3.5 on (Info.plist `CFBundleURLTypes`), so an event using it
+must go to review with 3.5 or later. The images are `event-card-1920x1080.png` and
 `event-details-1080x1920.png`, built from `card.html` / `details.html`.
 
-- `node scripts/appstore/event.mjs check` validates the text and image sizes
+- `node scripts/appstore/event.mjs check` validates the text, link and image sizes
   (no network; also runs on App Store PRs).
 - App Store workflow task `event` creates the event as a draft, or updates the
   draft with the same `referenceName`. It starts a day after it is created (so
