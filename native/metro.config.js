@@ -10,6 +10,9 @@ const config = getDefaultConfig(__dirname);
 
 const SHIMS = {
   '@/lib/logger': path.resolve(__dirname, 'src/shims/logger.ts'),
+  // For @/lib/watchBridge (Apple Watch pairing logic): see src/watch/shims.
+  '@/integrations/supabase/client': path.resolve(__dirname, 'src/watch/shims/supabase-client.ts'),
+  '@capacitor/core': path.resolve(__dirname, 'src/watch/shims/capacitor-core.ts'),
 };
 
 config.watchFolders = [path.resolve(root, 'src')];
