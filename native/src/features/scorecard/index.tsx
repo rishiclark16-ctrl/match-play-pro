@@ -3,12 +3,13 @@
  * every number from the pure model (model.ts) and the shared money engine.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import type { RoundData, UseRound } from '../../data/contracts';
 import { color, font, moneyColor, radius, space, touch } from '../../theme/tokens';
-import { computeRoundMoney, formatMoney } from '../../engine';
+import { computeRoundMoney } from '../../engine';
+import { Button, HeroCard, Money, Sheet } from '../../ui';
 import { holeView, liveMoney, openingHole, shortName, stepScore, totalHolesOf, type LiveMoney } from './model';
 import { Card, PlayerScoreRow, styles as s } from './parts';
 import { useDemoRound } from './useDemoRound';
@@ -32,9 +33,7 @@ function Body({ roundId, useRoundHook }: { roundId: string; useRoundHook: (id: s
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: color.ground }}>
         <Text style={{ fontSize: 20, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>Couldn't load this round</Text>
         <Text style={{ fontSize: 16, color: color.mutedText, marginTop: 8, textAlign: 'center' }}>{state.message}</Text>
-        <Pressable onPress={state.retry} accessibilityRole="button" style={{ marginTop: 20, minHeight: touch.min, paddingHorizontal: 24, justifyContent: 'center', borderRadius: radius.button, backgroundColor: color.forest }}>
-          <Text style={{ color: color.onForest, fontSize: 17, fontFamily: font.semibold, fontWeight: '600' }}>Try again</Text>
-        </Pressable>
+        <Button label="Try again" variant="forest" onPress={state.retry} style={{ marginTop: 20 }} />
       </View>
     );
   }
@@ -67,7 +66,7 @@ function Card_({ data, stale, pendingCount, setScore, insets }: {
   const onStep = (playerId: string, d: 1 | -1) => {
     const row = view.rows.find(r => r.id === playerId)!;
     const next = stepScore(row.score, d, view.par, row.strokes);
-    if (next === row.score) return;
+    if (next === row.score) return;  // null → null: nothing to clear
     setScore(playerId, hole, next);
     tick();
   };
@@ -95,8 +94,11 @@ function Card_({ data, stale, pendingCount, setScore, insets }: {
 
         <Hero hole={hole} total={total} par={view.par} yards={view.yards} si={view.si} onPrev={() => go(hole - 1)} onNext={() => go(hole + 1)} />
 
-        <Card style={{ marginTop: space.section }}>
-          {view.rows.map(r => <PlayerScoreRow key={r.id} row={r} canScore={canScore} onStep={d => onStep(r.id, d)} />)}
+        <Card style={{ marginTop: space.section, padding: 0, gap: 0, overflow: 'hidden' }}>
+          {view.rows.map(r => (
+            <PlayerScoreRow key={r.id} row={r} par={view.par} canScore={canScore}
+              onStep={d => onStep(r.id, d)} onClear={() => { setScore(r.id, hole, null); tick(); }} />
+          ))}
         </Card>
 
         <MoneyStrip money={money} onPress={() => setSheet(true)} />
@@ -112,7 +114,7 @@ function Card_({ data, stale, pendingCount, setScore, insets }: {
         </Pressable>
       </View>
 
-      <BreakdownSheet visible={sheet} money={money} onClose={() => setSheet(false)} bottom={insets.bottom} />
+      <BreakdownSheet visible={sheet} money={money} onClose={() => setSheet(false)} />
     </View>
   );
 }
@@ -134,10 +136,10 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
     </View>
   );
   return (
-    <View style={{ backgroundColor: color.forest, borderRadius: radius.hero, padding: 20 }}>
+    <HeroCard style={{ gap: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <NavButton label="Previous hole" glyph="‹" onPress={onPrev} disabled={hole <= 1} />
-        <View style={{ flex: 1, alignItems: 'center' }} accessible accessibilityRole="header" accessibilityLabel={`Hole ${hole} of ${total}`}>
+        <View style={{ flex: 1, alignItems: 'center' }} accessible accessibilityRole="header" accessibilityLabel={`Hole ${hole} of ${total}`} testID={`scorecard-hole-${hole}`}>
           <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>Hole</Text>
           <Text style={[s.num, { color: color.lime, fontSize: 72, lineHeight: 80, fontFamily: font.extrabold, fontWeight: '800' }]}>{hole}</Text>
           <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>of {total}</Text>
@@ -147,7 +149,7 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
       <View style={{ flexDirection: 'row', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.15)' }}>
         {stat('Par', par)}{stat('Yards', yards ?? '—')}{stat('Stroke index', si ?? '—')}
       </View>
-    </View>
+    </HeroCard>
   );
 }
 
@@ -165,7 +167,7 @@ function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void 
             {money.players.map(p => (
               <View key={p.id} style={{ width: '50%', paddingRight: 8 }}>
                 <Text style={{ fontSize: 14, color: color.mutedText }} numberOfLines={1}>{shortName(p.name)}</Text>
-                <Text style={[s.num, { fontSize: 24, color: moneyColor(p.total) }]}>{p.label}</Text>
+                <Money amount={p.total} variant="score" style={{ fontSize: 24, lineHeight: 30 }} />
               </View>
             ))}
           </View>
@@ -175,39 +177,26 @@ function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void 
   );
 }
 
-function BreakdownSheet({ visible, money, onClose, bottom }: { visible: boolean; money: LiveMoney; onClose: () => void; bottom: number }) {
+function BreakdownSheet({ visible, money, onClose }: { visible: boolean; money: LiveMoney; onClose: () => void }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(15,31,23,0.4)' }} onPress={onClose} accessibilityLabel="Close" />
-      <View style={{ backgroundColor: color.ground, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, padding: space.gutter, paddingBottom: Math.max(bottom, 20), maxHeight: '80%' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-          <Text style={{ flex: 1, fontSize: 22, fontFamily: font.bold, fontWeight: '700', color: color.ink }} accessibilityRole="header">
-            Money {money.final ? '· final' : `thru ${money.throughHole}`}
-          </Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close"
-            style={{ width: touch.min, height: touch.min, borderRadius: 999, backgroundColor: color.muted, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 20, color: color.ink }}>✕</Text>
-          </Pressable>
-        </View>
-        <ScrollView>
-          {money.players.map(p => (
-            <Card key={p.id} style={{ padding: 16, marginTop: 10 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ fontSize: 18, fontFamily: font.semibold, fontWeight: '600', color: color.ink, flexShrink: 1 }} numberOfLines={1}>{p.name}</Text>
-                <Text style={[s.num, { fontSize: 22, color: moneyColor(p.total) }]}>{p.label}</Text>
-              </View>
-              {p.lines.length === 0 ? <Text style={{ fontSize: 15, color: color.mutedText, marginTop: 6 }}>Even in every game</Text> :
-                p.lines.map(l => (
-                  <View key={l.game} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                    <Text style={{ fontSize: 15, color: color.mutedText }}>{l.game}</Text>
-                    <Text style={[s.num, { fontSize: 15, color: moneyColor(l.amount) }]}>{formatMoney(l.amount)}</Text>
-                  </View>
-                ))}
-            </Card>
-          ))}
-        </ScrollView>
-      </View>
-    </Modal>
+    <Sheet visible={visible} onClose={onClose} title={`Money ${money.final ? '· final' : `thru ${money.throughHole}`}`}>
+      <ScrollView style={{ maxHeight: 480 }}>
+        {money.players.map(p => (
+          <Card key={p.id} style={{ marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Text style={{ fontSize: 18, fontFamily: font.semibold, fontWeight: '600', color: color.ink, flexShrink: 1 }} numberOfLines={1}>{p.name}</Text>
+              <Money amount={p.total} variant="score" style={{ fontSize: 22, lineHeight: 28 }} />
+            </View>
+            {p.lines.length === 0 ? <Text style={{ fontSize: 15, color: color.mutedText, marginTop: 6 }}>Even in every game</Text> :
+              p.lines.map(l => (
+                <View key={l.game} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                  <Text style={{ fontSize: 15, color: color.mutedText }}>{l.game}</Text>
+                  <Money amount={l.amount} style={{ fontSize: 15 }} />
+                </View>
+              ))}
+          </Card>
+        ))}
+      </ScrollView>
+    </Sheet>
   );
 }
-

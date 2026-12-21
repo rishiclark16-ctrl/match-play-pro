@@ -7,18 +7,19 @@ interface Props {
   onDecrement: () => void; onIncrement: () => void;
   decrementLabel?: string; incrementLabel?: string;
   disableDecrement?: boolean; disableIncrement?: boolean;
+  decrementTestID?: string; incrementTestID?: string;
 }
 
 /** "−" (muted) and "+" (forest), 46pt each, radius 14. */
-export function Stepper({ onDecrement, onIncrement, decrementLabel = 'Decrease', incrementLabel = 'Increase', disableDecrement, disableIncrement }: Props) {
+export function Stepper({ onDecrement, onIncrement, decrementLabel = 'Decrease', incrementLabel = 'Increase', disableDecrement, disableIncrement, decrementTestID, incrementTestID }: Props) {
   const tap = (fn: () => void) => () => { Haptics.selectionAsync().catch(() => {}); fn(); };
   return (
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel={decrementLabel} disabled={disableDecrement} onPress={tap(onDecrement)}
+      <Pressable testID={decrementTestID} accessibilityRole="button" accessibilityLabel={decrementLabel} disabled={disableDecrement} onPress={tap(onDecrement)}
         style={({ pressed }) => [styles.btn, { backgroundColor: color.muted }, pressed && { opacity: 0.7 }, disableDecrement && { opacity: 0.4 }]}>
         <Text style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.ink }}>−</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={incrementLabel} disabled={disableIncrement} onPress={tap(onIncrement)}
+      <Pressable testID={incrementTestID} accessibilityRole="button" accessibilityLabel={incrementLabel} disabled={disableIncrement} onPress={tap(onIncrement)}
         style={({ pressed }) => [styles.btn, { backgroundColor: color.forest }, pressed && { opacity: 0.8 }, disableIncrement && { opacity: 0.4 }]}>
         <Text style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.onForest }}>+</Text>
       </Pressable>

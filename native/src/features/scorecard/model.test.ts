@@ -17,9 +17,10 @@ describe('scorecard model', () => {
   });
   test('stepper starts at net par, then steps and clamps', () => {
     expect(firstScore(4, 1)).toBe(5);
-    expect(stepScore(null, -1, 3, 0)).toBe(3);
+    expect(stepScore(null, 1, 3, 0)).toBe(3);
+    expect(stepScore(null, -1, 3, 0)).toBeNull();
     expect(stepScore(4, 1, 4, 0)).toBe(5);
-    expect(stepScore(1, -1, 4, 0)).toBe(1);
+    expect(stepScore(1, -1, 4, 0)).toBeNull(); // below 1 clears
     expect(stepScore(15, 1, 4, 0)).toBe(15);
   });
   test('hole view: par, yards, SI, strokes received', () => {

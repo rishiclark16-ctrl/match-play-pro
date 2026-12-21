@@ -46,10 +46,14 @@ export function firstScore(par: number, strokesReceived: number): number {
   return Math.min(MAX_STROKES, par + strokesReceived);
 }
 
-/** Stepper: empty + any tap = net par; otherwise step and clamp. */
-export function stepScore(current: number | null, delta: 1 | -1, par: number, strokesReceived: number): number {
-  if (current == null) return firstScore(par, strokesReceived);
-  return Math.max(MIN_STROKES, Math.min(MAX_STROKES, current + delta));
+/**
+ * Stepper: empty + "+" = net par; empty + "−" stays empty; "−" below 1 clears the score.
+ * Returns null for "no score".
+ */
+export function stepScore(current: number | null, delta: 1 | -1, par: number, strokesReceived: number): number | null {
+  if (current == null) return delta === 1 ? firstScore(par, strokesReceived) : null;
+  if (delta === -1 && current <= MIN_STROKES) return null;
+  return Math.min(MAX_STROKES, current + delta);
 }
 
 export function holeView(data: RoundData, hole: number, players?: PlayerWithScores[]): HoleView {
