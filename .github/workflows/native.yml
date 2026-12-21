@@ -117,7 +117,7 @@ jobs:
 
       - name: Pod install
         working-directory: native/ios
-        run: pod install
+        run: pod install --repo-update
 
       - name: Build for simulator (unsigned Release, JS embedded)
         working-directory: native/ios
