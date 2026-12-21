@@ -42,6 +42,8 @@ export function loadEvent() {
   }
   // Apple won't review an event without a link that opens it in the app.
   if (!/^[a-z][a-z0-9+.-]*:\/\/./i.test(cfg.deepLink || '')) problems.push('deepLink is missing (e.g. matchgolf://play)');
+  const BADGES = ['LIVE_EVENT', 'PREMIERE', 'CHALLENGE', 'COMPETITION', 'NEW_SEASON', 'MAJOR_UPDATE', 'SPECIAL_EVENT', 'IN_GAME_OFFER', 'TRY_BEFORE_YOU_BUY_OFFER', 'NOW_ON_SALE_OFFER'];
+  if (!BADGES.includes(cfg.badge)) problems.push(`badge must be one of ${BADGES.join(', ')}`);
   const days = cfg.days ?? 21;
   if (days < 1 || days > 31) problems.push(`days is ${days} (Apple allows up to 31)`);
   if (problems.length) throw new Error(problems.join('\n'));
