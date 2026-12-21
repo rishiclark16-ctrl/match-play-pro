@@ -217,6 +217,27 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     const r = tables.rounds.find(x => x.id === R_LIVE);
     return ok(code === 'FARE42' && r ? [{ id: r.id, course_name: r.course_name, status: r.status }] : []);
   }
+  // Tournaments (P3.31): link a round by code, and the board across linked rounds.
+  if (u.includes('/rest/v1/rpc/lookup_tournament') || u.includes('/rest/v1/rpc/set_round_tournament')) {
+    const b = (req.body ?? {}) as { code?: string; p_round?: string };
+    const t = (tables.tournaments ?? []).find(x => x.join_code === String(b.code ?? '').toUpperCase());
+    if (u.includes('lookup_tournament')) return ok(t ? [t] : []);
+    state.writes.push({ table: 'rpc/set_round_tournament', method, body: req.body });
+    const r = tables.rounds.find(x => x.id === b.p_round);
+    if (!t || !r) return ok({ message: 'tournament not found' }, 400);
+    r.tournament_id = t.id;
+    return ok(t.id);
+  }
+  if (u.includes('/rest/v1/rpc/get_tournament_board')) {
+    const id = ((req.body ?? {}) as { t?: string }).t;
+    const t = (tables.tournaments ?? []).find(x => x.id === id);
+    if (!t) return ok(null);
+    const rounds = tables.rounds.filter(r => r.tournament_id === id);
+    const ids = new Set(rounds.map(r => r.id));
+    const players = tables.players.filter(p => ids.has(p.round_id as string));
+    const pids = new Set(players.map(p => p.id));
+    return ok({ tournament: t, rounds, players, scores: tables.scores.filter(x => pids.has(x.player_id as string)) });
+  }
   if (u.includes('/rest/v1/rpc/list_open_seats')) {
     const open = tables.players.filter(p => p.round_id === R_LIVE && !p.profile_id && !p.is_ghost);
     return ok(open.map(p => ({ round_id: R_LIVE, player_id: p.id, name: p.name })));

@@ -47,6 +47,8 @@ const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const Support = lazy(() => import("./pages/Support"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
 const WatchParty = lazy(() => import("./pages/WatchParty"));
+const Tournament = lazy(() => import("./pages/Tournament"));
+const NewTournament = lazy(() => import("./pages/NewTournament"));
 
 const queryClient = new QueryClient();
 
@@ -172,6 +174,26 @@ function AppContent() {
             <AuthGuard>
               <Suspense fallback={<PageSkeleton variant="scorecard" />}>
                 <Scorecard />
+              </Suspense>
+            </AuthGuard>
+          }
+        />
+        <Route
+          path="/tournament/new"
+          element={
+            <AuthGuard>
+              <Suspense fallback={<PageSkeleton variant="default" />}>
+                <NewTournament />
+              </Suspense>
+            </AuthGuard>
+          }
+        />
+        <Route
+          path="/tournament/:id"
+          element={
+            <AuthGuard>
+              <Suspense fallback={<PageSkeleton variant="list" />}>
+                <Tournament />
               </Suspense>
             </AuthGuard>
           }

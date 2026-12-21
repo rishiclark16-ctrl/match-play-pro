@@ -100,6 +100,8 @@ supabase/
 /social                 Feed, upcoming, friends (/friends redirects here)
 /round/:id/dashboard    Finished round scorecard (from results)
 /watch/:roundId         Watch party
+/tournament/new         Start a tournament, or add your group with a code
+/tournament/:id         Tournament leaderboard across groups
 /profile/:id            Public profile
 /onboarding             First-run setup
 /my-formats/*, /groups/:gid/house-game/*   AI Game Builder (house games, saved formats)
@@ -269,8 +271,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1733 pass, 0 fail** (1730 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1730 tests)
+**1747 pass, 0 fail** (1744 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1744 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -860,6 +862,16 @@ Phase P3.30 (a deep link for the In-App Event, in 3.5) — 2026-12-11:
 
 Phase P3.31 (version 3.6 on `main`) — 2026-12-21:
 - 3.5 was approved (P3.30), so Apple closed the 3.5 TestFlight train. The owner asked for `main` to go to **3.6**; the Apple Watch PR (#49) had already set `MARKETING_VERSION` 3.6 when it merged, so PR #59 only carries these notes. Next TestFlight uploads from `main` are 3.6.
+
+Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (PR to `main` opened 2026-12-21; **migration applied to prod 2026-12-21**):
+- **Why:** owner asked for tournaments. Other sessions confirmed nothing was decided or promised before (the AI builder still answers "tournament" with "start one round per group": `golf_games.ts` ROUND_TERMS big-field entry).
+- **Model:** a tournament links ordinary rounds (one per group, any number of days) via `rounds.tournament_id`. Each group keeps its own games, scorekeeper and settle-up; the tournament only reads scores. Formats: net (full playing handicap, no match differentials), gross, Stableford (net points). Entry fee × entrants = pot; paid places from field size (`defaultPayouts`: 1 / 60-40 / 50-30-20 / 40-30-20-10); ties split the prizes of the places they cover; unreached places go to the leaders; cents, always the whole pot. Same entrant across days = profile id, else name.
+- **Code:** `src/lib/tournament/` (`leaderboard.ts`, `fromBoard.ts`, `api.ts`, `share.ts`, 13 tests), `hooks/useTournament.ts` (20 s polling), pages `NewTournament.tsx` ("Start one" / "I have a code" + pick your live round) and `Tournament.tsx` (code, pot, leaderboard, share). Home row "Tournament"; round Leaderboard shows a trophy button when the round has a tournament (`useRoundTournamentId`, its own query: `transformRound` is unchanged because the Apple Watch money bundle imports it and CI checks that bundle); deep link `matchgolf://tournament/ID`; BottomNav hidden on `/tournament/new` (it covered Create). PostHog: `tournament_created`, `tournament_round_added`, `tournament_invite_shared`.
+- **Migration `20261216000000_tournaments`** (**applied to prod 2026-12-21**, MCP name `tournaments`; verified: column, RLS on, 4 policies, 4 functions, `anon` can't execute): `tournaments` table (RLS: members read, creator writes), `rounds.tournament_id`, `is_tournament_member`, `lookup_tournament(code)`, `set_round_tournament(round, code)` (round creator only), `get_tournament_board(t)` (members only; rounds without join codes, non-ghost players, scores).
+- QA: mock RPCs in `tests/qa/fixtures.ts`, journey "tournament: start one…". Full QA 133/133. Maestro coverage lists both routes as browser-QA only for now.
+- **Version 3.6** (3.5 approved and live 2026-12-16; `main` is already 3.6 after the Watch merge, PR #49).
+- Checks after merging `main` (Watch app): 1744 unit + 3 page, typecheck 133, lint 0 errors, Watch bundle up to date, QA 133/133.
+- **Not done:** native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

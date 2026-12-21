@@ -443,3 +443,17 @@ test('invite: join by code and claim a seat', async ({ page }) => {
   await expect.poll(() => backend.writes.some(w => w.table === 'rpc/claim_guest_seat')).toBe(true);
   await expect(page).toHaveURL(new RegExp(`/round/${R_LIVE}`));
 });
+
+test('tournament: start one with my group and see the combined leaderboard', async ({ page }) => {
+  const backend = await mockBackend(page);
+  await page.goto('/tournament/new');
+  await page.getByPlaceholder(/Member-guest/).fill('Saturday Cup');
+  await page.getByRole('radio').first().click();
+  await page.getByRole('button', { name: 'Create tournament' }).click();
+  await expect(page).toHaveURL(/\/tournament\/[0-9a-f-]+$/, { timeout: 10_000 });
+  await expect.poll(() => backend.writes.some(w => w.table === 'rpc/set_round_tournament')).toBe(true);
+  const board = page.getByRole('list', { name: 'Leaderboard' });
+  await expect(board).toBeVisible({ timeout: 10_000 });
+  await expect(board.getByText(/Thru \d+/).first()).toBeVisible();
+  await expect(page.getByText('Saturday Cup')).toBeVisible();
+});
