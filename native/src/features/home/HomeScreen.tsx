@@ -1,3 +1,4 @@
+import { unregisterDeviceToken } from '../push';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +44,7 @@ export function HomeScreen() {
         contentContainerStyle={{ padding: space.gutter, paddingTop: Math.max(insets.top, 20) + 8, gap: space.row, paddingBottom: 32 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Rounds</Text>
-          <Pressable testID="sign-out" accessibilityRole="button" accessibilityLabel="Sign out" onPress={signOut}
+          <Pressable testID="sign-out" accessibilityRole="button" accessibilityLabel="Sign out" onPress={async () => { await unregisterDeviceToken(); await signOut(); }}
             style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
             <Text variant="label" tone={color.forest}>Sign out</Text>
           </Pressable>
