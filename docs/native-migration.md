@@ -1,0 +1,77 @@
+# Native migration: Capacitor to Expo / React Native
+
+Branch `claude/friendly-davinci-nu41nj`, code in `native/`. The Capacitor app (`src/`, `ios/`) stays the shipping app until every switch gate below is met.
+
+## Plan
+
+- **Scorecard first**, then screens in usage order (sign-in, home, scorecard, results, play builder, the rest).
+- **One engine.** `native/` imports the pure game/money code from `../src/lib` through tsconfig/Metro aliases (`@/*` → `../src/*`; `@/lib/logger` is shimmed). `native/src/engine/goldenRounds.ts` runs the golden money rounds on the native import. Never copy engine code.
+- Same Supabase project, same bundle id `dev.matchgolf.app`, so the native build ships as an update to the existing app.
+- The existing web/Capacitor app and its CI are untouched while this runs.
+
+## Switch gates (all required)
+
+1. Every Maestro flow in `native/.maestro` is green on CI, and there is a flow for each route in `.maestro/coverage.json`.
+2. Golden money identical: `bun scripts/check-engine.ts` (10/10) and the on-device engine-check flow.
+3. An offline round tested on a real course (score queue, resume, sync).
+4. A TestFlight period on the native build with real rounds.
+5. Same bundle id `dev.matchgolf.app`, and the Apple Watch blockers below are done.
+
+## Apple Watch: switch blockers (from the Watch session)
+
+1. Keep the iPhone bundle id `dev.matchgolf.app`.
+2. The `MatchWatch` target (`dev.matchgolf.app.watchkitapp`, `WKCompanionAppBundleIdentifier` = `dev.matchgolf.app`, sources `ios/App/MatchWatch/{App,Core}`) must be embedded through the **"Embed Watch Content"** build phase (`dstSubfolderSpec` 16, `$(CONTENTS_FOLDER_PATH)/Watch`) plus a target dependency. `expo prebuild` regenerates `ios/`, so we need a **config plugin** (or `@bacons/apple-targets`) that ports `scripts/ios/add-watch-target.rb`, is idempotent and has a `--check` mode for CI.
+3. `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` must be equal on the app and watch targets. Keep fastlane `ci_beta`'s `sync_watch_versions!`, `register_watch_bundle_id!` and `watch_ipa_check`, or reproduce them in EAS.
+4. Phone side of pairing: a **local Expo Module (Swift)**. Copy `WatchSessionHub` from `ios/App/App/WatchBridgePlugin.swift` unchanged and activate it early from an `AppDelegateSubscriber`. Same JS API as today: `status()`, `sendPairing({tokenHash, userId})`, `signOut()`, events `needsPairing` and `statusChanged`; emit the pending ask on `OnStartObserving`. Then `src/lib/watchBridge.ts` swaps `registerPlugin` for the module.
+5. In `xcodebuild` never pass `-sdk iphonesimulator`; use `-destination 'generic/platform=iOS Simulator'` (the flag breaks the embedded watch build). `native.yml` follows this.
+6. Do not change `testflight.yml` or `appstore.yml` (the 3.6 release with the watch is pending). `native.yml` is separate and pins Xcode 26.3 like them.
+
+`native.yml` does not build the watch yet: its prebuild has no MatchWatch target until blocker 2 is done.
+
+### Deep links (must keep working)
+
+- `matchgolf://play` must open say-it-and-play: it is the live In-App Event link.
+- Port `routeForDeepLink(url)` (`src/hooks/useDeepLinks.ts`) with its tests. iOS puts the first path segment in the **host** (`matchgolf://round/ID` → host `round`), and `…/join?code=X` must pass the code. Also `matchgolf://tournament/ID`.
+- Register the `matchgolf` scheme (already in `app.json`). `matchgolf://engine-check` opens the engine-check screen (flow 01).
+
+## How to run
+
+| What | Command |
+|---|---|
+| Golden rounds | `cd native && bun scripts/check-engine.ts` |
+| Typecheck | `cd native && npx tsc --noEmit` (the one known error is `../src/lib/houseGame/engine.ts`; CI fails on anything else) |
+| JS bundle | `cd native && npx expo export --platform ios` |
+| Fake backend | `bun tests/native/server.ts` (127.0.0.1:54321; shared with the Capacitor suite; password `golf1234`, user `sam@example.com`) |
+| Simulator build | `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 npx expo prebuild --platform ios --clean`, add `NSAllowsLocalNetworking` to the generated Info.plist, `pod install`, `xcodebuild ... -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` (see `native.yml`) |
+| Flows | `maestro test native/.maestro` (macOS only; scenario via `subflows/start.yaml`, saved data via `scripts/writes.js`) |
+| EAS (later) | `npx eas-cli build --profile development|preview|production` (`native/eas.json`) |
+
+CI: `.github/workflows/native.yml` (job `check` on Linux; job `maestro` on macos-15 for PRs/main/manual).
+
+## testIDs the screens must provide (Maestro flows depend on them)
+
+Use `testID` (becomes the iOS accessibility identifier) and keep an accessible label for VoiceOver.
+
+| testID | Where | Used by |
+|---|---|---|
+| `engine-check-screen` | Engine check, reachable at `matchgolf://engine-check`; shows the text `N/N golden rounds match` | 01 |
+| `auth-email`, `auth-password`, `auth-submit` | Email sign-in fields and button | 02, 03 |
+| `home-screen` | Home root, visible once signed in | 02, 03 |
+| `round-card-live` | Home card for a live round (first one = the QA live round) | 03 |
+| `scorecard-hole-13` (pattern `scorecard-hole-N`) | Scorecard header showing the current hole; the QA live round resumes on hole 13 | 03 |
+| `score-increase` | The per-player "increase score" control (one per player row; flows use index) | 03 |
+
+More are added with each flow (settle-up, play builder, paywall). Flow files must only reference ids in this table.
+
+## Open issues
+
+- **Watch pairing**: needs the config plugin and Swift Expo Module above (the Capacitor plugin `WatchBridgePlugin.swift` doesn't exist in the prebuild project).
+- **RevenueCat**: `react-native-purchases` (replaces `RevenueCatPlugin.swift`); entitlement `Pro`, same products.
+- **Push**: `expo-notifications` or native APNs with the existing `send-push` function; token registration to replace the Capacitor plugin.
+- **Sentry**: `@sentry/react-native` (replaces the lazy web SDK facade).
+- **Apple Sign-In**: `expo-apple-authentication` with `signInWithIdToken`; the iPad presentation patch may not be needed. Not automatable in Maestro (flows use email).
+- **Offline queue**: IndexedDB (`offlineDb.ts`) → AsyncStorage/SQLite with the same per-hole latest-wins replay.
+- **Voice scoring**: audio capture (`expo-audio`) to the `speech-to-text` edge function.
+- **Other Capacitor plugins to replace**: haptics, keep-awake, contacts, app-launcher, in-app-review, status bar, QR scanning (camera).
+- **Typecheck**: `../src/lib/houseGame/engine.ts(127,75)` TS2345 (PrimitiveValue null) is a shared-code error; fix it in `src/` and then tighten the CI filter.
+- **`native.yml` Maestro job** hasn't run yet: the macOS steps (prebuild, ATS plist step, xcodebuild output path, Maestro) are modelled on `ios-e2e.yml` but only provable on CI. The Debug build loads JS from Metro unless a bundle is embedded; if the first run shows a red screen, switch to `--configuration Release` or run `expo export:embed` in a build phase.

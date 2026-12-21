@@ -1,0 +1,13 @@
+appId: dev.matchgolf.app
+name: "Sign in with the fake backend user"
+tags: [auth, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- takeScreenshot: 02-home
