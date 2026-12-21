@@ -1,0 +1,35 @@
+# Clearing a score deletes the row on the server (fake backend /__writes).
+appId: dev.matchgolf.app
+name: "Scoring - clear a score, the server row is deleted"
+tags: [scoring]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-13"
+    timeout: 20000
+# Score Sam on the open hole, then clear it with a long press on the score mark
+# (its accessibility label is "<name> <strokes>").
+- tapOn:
+    id: "score-increase"
+    index: 0
+- extendedWaitUntil:
+    visible: "Sam Carter [0-9]+"
+    timeout: 5000
+- longPressOn: "Sam Carter [0-9]+"
+- extendedWaitUntil:
+    visible: "Sam Carter no score"
+    timeout: 5000
+- takeScreenshot: 05-score-cleared
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('scores:DELETE') >= 0}

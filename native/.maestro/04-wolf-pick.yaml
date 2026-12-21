@@ -1,0 +1,50 @@
+# Wolf pick bar on the offline demo round (no backend, no sign-in).
+# Tim is the wolf on hole 4. Picking Lone wolf, then scoring the hole with the wolf
+# losing, must change the live money.
+appId: dev.matchgolf.app
+name: "Wolf - pick lone wolf on the demo round, the money changes"
+tags: [scoring, wolf]
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- openLink: matchgolf://round/demo-wolf
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-4"
+    timeout: 60000
+- assertVisible:
+    id: "wolf-name"
+- assertVisible: ".*Tim is the wolf.*"
+- takeScreenshot: 04-wolf-before-pick
+- copyTextFrom:
+    id: "money-strip"
+- evalScript: ${output.moneyBefore = maestro.copiedText}
+- tapOn:
+    id: "wolf-lone"
+- extendedWaitUntil:
+    visible:
+      id: "wolf-pick"
+    timeout: 10000
+- assertVisible: ".*Tim lone wolf.*"
+# Everyone makes par; the wolf (4th row) takes a bogey, so the lone wolf loses the hole.
+- tapOn:
+    id: "score-increase"
+    index: 0
+- tapOn:
+    id: "score-increase"
+    index: 1
+- tapOn:
+    id: "score-increase"
+    index: 2
+- tapOn:
+    id: "score-increase"
+    index: 3
+- tapOn:
+    id: "score-increase"
+    index: 3
+- copyTextFrom:
+    id: "money-strip"
+- evalScript: ${output.moneyAfter = maestro.copiedText}
+- assertTrue: ${output.moneyBefore != output.moneyAfter}
+- takeScreenshot: 04-wolf-after-pick
