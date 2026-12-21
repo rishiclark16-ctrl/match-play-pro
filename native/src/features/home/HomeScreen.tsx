@@ -1,0 +1,84 @@
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth, useRoundList, type RoundSummary } from '../../data';
+import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
+import { color, space } from '../../theme/tokens';
+import { splitHome, roundMeta } from './homeModel';
+
+export function HomeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { signOut } = useAuth();
+  const list = useRoundList();
+  const open = (id: string) => router.push({ pathname: '/round/[id]', params: { id } });
+
+  let body: React.ReactNode;
+  if (list.status === 'loading') body = <LoadingState />;
+  else if (list.status === 'error') body = <EmptyState title="Couldn't load rounds" body={list.message} actionLabel="Try again" onAction={list.retry} />;
+  else {
+    const { live, recent } = splitHome(list.data);
+    body = (
+      <>
+        {list.stale ? <Text variant="caption" muted>Offline · showing saved rounds</Text> : null}
+        {live ? <LiveHero round={live} onPress={() => open(live.id)} /> : null}
+        {recent.length ? <Text variant="label" style={{ marginTop: 8 }}>Recent</Text> : null}
+        {recent.map(r => (
+          <View key={r.id} testID={r.status === 'active' ? 'round-card-live' : 'round-card'}>
+            <Card onPress={() => open(r.id)} accessibilityLabel={`Open ${r.courseName}`}>
+              <Text variant="body">{r.courseName}</Text>
+              <Text variant="caption" muted>{roundMeta(r)}</Text>
+            </Card>
+          </View>
+        ))}
+        {!live && !recent.length ? <EmptyState title="No rounds yet" body="Start a round on the web app for now; it shows up here." /> : null}
+      </>
+    );
+  }
+
+  return (
+    <View testID="home-screen" style={{ flex: 1, backgroundColor: color.ground }}>
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={false} onRefresh={list.refresh} tintColor={color.forest} />}
+        contentContainerStyle={{ padding: space.gutter, paddingTop: Math.max(insets.top, 20) + 8, gap: space.row, paddingBottom: 32 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Rounds</Text>
+          <Pressable testID="sign-out" accessibilityRole="button" accessibilityLabel="Sign out" onPress={signOut}
+            style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
+            <Text variant="label" tone={color.forest}>Sign out</Text>
+          </Pressable>
+        </View>
+        {body}
+        {__DEV__ ? (
+          <View style={{ gap: space.row, marginTop: 16 }}>
+            <Button label="Demo round" variant="muted" onPress={() => open('demo')} />
+            <Button label="Engine check" variant="muted" onPress={() => router.push('/engine-check')} />
+            <Button label="UI kit" variant="muted" onPress={() => router.push('/dev/ui')} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+function LiveHero({ round, onPress }: { round: RoundSummary; onPress: () => void }) {
+  return (
+    <Pressable testID="round-card-live" accessibilityRole="button" accessibilityLabel={`Open live round at ${round.courseName}`}
+      onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.9 }}>
+      <HeroCard>
+        <Text variant="label" tone={color.lime}>Live round</Text>
+        <Text variant="title" tone={color.onForest} numberOfLines={1}>{round.courseName}</Text>
+        <Text variant="caption" tone={color.onForestMuted} numberOfLines={1}>{round.playerNames.join(', ')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <HeroTile lime>
+            <Text variant="label" tone={color.forest}>Thru</Text>
+            <Text variant="score" tone={color.forest}>{round.thru}</Text>
+          </HeroTile>
+          <HeroTile style={{ flex: 1, justifyContent: 'center' }}>
+            <Text variant="body" tone={color.onForest}>Keep scoring ›</Text>
+          </HeroTile>
+        </View>
+      </HeroCard>
+    </Pressable>
+  );
+}
