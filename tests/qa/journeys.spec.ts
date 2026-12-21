@@ -3,7 +3,7 @@
  * checked as well as what it shows. Phone sizes only (iPad uses the same flows).
  */
 import { test, expect } from '@playwright/test';
-import { mockBackend, R_DONE, R_LIVE, SENTENCE, UID } from './mockBackend';
+import { mockBackend, R_DONE, R_LIVE, SENTENCE, UID, T_ID } from './mockBackend';
 import { PRESETS } from '../../src/lib/games/custom/presets';
 import { planFromSpec } from '../../src/lib/roundPlan/customPlan';
 
@@ -179,6 +179,11 @@ test('scorecard: entering a score saves it', async ({ page }) => {
   await expect(page.getByText('Hole 13').first()).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Increase score' }).first().click();
   await expect.poll(() => backend.writes.some(w => w.table === 'scores'), { timeout: 10_000 }).toBe(true);
+  // The first + on an empty hole records par (hole 13 is a par 5), not a bogey.
+  const saved = backend.writes.find(w => w.table === 'scores')!.body;
+  const row = (Array.isArray(saved) ? saved[0] : saved) as { strokes?: number; hole_number?: number };
+  expect(row.hole_number).toBe(13);
+  expect(row.strokes).toBe(5);
 });
 
 // A failed save used to live only in memory and was lost if the app closed.
@@ -456,4 +461,30 @@ test('tournament: start one with my group and see the combined leaderboard', asy
   await expect(board).toBeVisible({ timeout: 10_000 });
   await expect(board.getByText(/Thru \d+/).first()).toBeVisible();
   await expect(page.getByText('Saturday Cup')).toBeVisible();
+});
+
+test('tournament: another group scores and the board updates live', async ({ page }) => {
+  const backend = await mockBackend(page, { tournament: true });
+  await page.goto(`/tournament/${T_ID}`);
+  const board = page.getByRole('list', { name: 'Leaderboard' });
+  await expect(board).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('status', { name: /Live/ })).toBeVisible({ timeout: 10_000 });
+  const eli = board.getByRole('button', { name: /^Eli Park/ });
+  await expect(eli).toContainText('Thru 11');
+  // Eli birdies 12. The polling fallback is 20 s; the live push must land well inside that.
+  await expect.poll(() => backend.pushScore({ player_id: 'q4', hole_number: 12, strokes: 2 })).toBeGreaterThan(0);
+  await expect(eli).toContainText('Thru 12', { timeout: 5_000 });
+  // The player card opens with their hole-by-hole scores.
+  await eli.click();
+  await expect(page.getByRole('dialog').getByText('Eli Park')).toBeVisible();
+});
+
+test('tournament: Home and the scorecard both lead to the board', async ({ page }) => {
+  await mockBackend(page, { tournament: true });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Open Saturday Cup leaderboard/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/tournament/${T_ID}`));
+  await page.goto(`/round/${R_LIVE}`);
+  await page.getByRole('button', { name: /Saturday Cup leaderboard/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/tournament/${T_ID}`));
 });

@@ -1,0 +1,33 @@
+appId: dev.matchgolf.app
+name: "Tournament - start one with my group"
+tags: [tournament]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/home.yaml
+- scrollUntilVisible:
+    element: "Tournament"
+- tapOn: "Tournament"
+- extendedWaitUntil:
+    visible: "Start one"
+    timeout: 15000
+- tapOn: ".*Member-guest.*"
+- inputText: "Saturday Cup"
+- hideKeyboard
+- tapOn: "Stableford"
+- scrollUntilVisible:
+    element: ".*Sonoma.*"
+- tapOn: ".*Sonoma.*"
+- takeScreenshot: 61-setup
+- tapOn: "Create tournament"
+- extendedWaitUntil:
+    visible: ".*Saturday Cup.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*Sam Carter.*"
+    timeout: 15000
+- takeScreenshot: 61-board
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('tournaments') >= 0}
+- assertTrue: ${output.tables.indexOf('rpc/set_round_tournament') >= 0}

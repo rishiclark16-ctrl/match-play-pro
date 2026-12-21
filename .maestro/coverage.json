@@ -72,8 +72,13 @@
     "/groups/:groupId/house-game/confirm": [
       "50-group-house-game.yaml"
     ],
-    "/tournament/new": "new in P3.31: browser QA journey only until a native flow is added",
-    "/tournament/:id": "new in P3.31: browser QA journey only until a native flow is added",
+    "/tournament/new": [
+      "61-tournament-create.yaml"
+    ],
+    "/tournament/:id": [
+      "60-tournament-live.yaml",
+      "61-tournament-create.yaml"
+    ],
     "/my-formats": "no button opens it on iPhone (Profile links straight to build/edit): browser QA only",
     "/my-formats/new": [
       "52-my-format-builder.yaml"

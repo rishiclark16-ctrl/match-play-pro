@@ -9,6 +9,8 @@ import { GamesSection } from '@/components/golf/GamesSection';
 import { HoleSummary } from '@/components/golf/HoleSummary';
 import { LiveLeaderboard } from '@/components/golf/LiveLeaderboard';
 import { ScorecardBanners } from '@/components/golf/ScorecardBanners';
+import { TournamentStrip } from '@/components/tournament/TournamentStrip';
+import { useRoundTournamentId } from '@/hooks/useTournament';
 import { MoneyTracker } from '@/components/golf/MoneyTracker';
 import { useResumeHole } from '@/hooks/useResumeHole';
 import { ScorecardBody } from '@/components/golf/scorecard/ScorecardBody';
@@ -52,6 +54,7 @@ import { broadcastWatchPartyNotification } from '@/lib/watchPartyNotification';
 
 export default function Scorecard() {
   const { id } = useParams<{ id: string }>();
+  const tournamentId = useRoundTournamentId(id);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -464,6 +467,7 @@ export default function Scorecard() {
         preferredLiesDismissed={preferredLiesDismissed}
         onDismissPreferredLies={() => setPreferredLiesDismissed(true)}
       />
+      {tournamentId && <TournamentStrip tournamentId={tournamentId} variant="scorecard" />}
 
       {/* Hole Navigator — hide during playoff */}
       {playoffHole === 0 && (

@@ -3,14 +3,16 @@
  * The data and request handling live in fixtures.ts (shared with the native suite).
  */
 import type { Page, Route } from '@playwright/test';
-import { buildState, handleRequest, realtimeReply, type BackendOptions, type Write } from './fixtures';
+import { buildState, handleRequest, realtimeReply, saveOtherGroupScore, parsePhx, type BackendOptions, type Write } from './fixtures';
 
-export { UID, R_LIVE, R_DONE, SENTENCE, holeInfo } from './fixtures';
+export { UID, R_LIVE, R_DONE, SENTENCE, holeInfo, T_ID, T_CODE } from './fixtures';
 export type { BackendOptions } from './fixtures';
 
 export interface Backend {
   /** Every POST/PATCH/upsert the app sent, by table. */
   writes: Write[];
+  /** Another group saves a score; pushes the tournament's live broadcast to the open socket. */
+  pushScore: (b: { player_id: string; hole_number: number; strokes: number }) => number;
 }
 
 export async function mockBackend(page: Page, opts: BackendOptions = {}): Promise<Backend> {
@@ -35,11 +37,25 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
     return r.fulfill({ status: res.status, json: res.json, headers: res.headers });
   });
   // Realtime: answer the Phoenix handshake so live screens show "Live" every run.
+  const sockets: { ws: { send: (m: string) => void }; topics: Set<string>; arrays: boolean }[] = [];
   await page.routeWebSocket(/supabase\.co\/realtime/, ws => {
-    ws.onMessage(raw => { const reply = realtimeReply(String(raw)); if (reply) ws.send(reply); });
+    const entry = { ws, topics: new Set<string>(), arrays: true };
+    sockets.push(entry);
+    ws.onMessage(raw => {
+      const p = parsePhx(String(raw));
+      if (p) { entry.arrays = p.arrays; if (p.msg.event === 'phx_join' && p.msg.topic) entry.topics.add(p.msg.topic); }
+      const reply = realtimeReply(String(raw)); if (reply) ws.send(reply);
+    });
   });
 
   // External analytics only: the app's own bundled sentry/posthog modules must still load.
   await page.route(/^https:\/\/[^/]*(sentry\.io|posthog\.com)/, r => r.abort());
-  return { writes: state.writes };
+  const pushScore: Backend['pushScore'] = b => {
+    const saved = saveOtherGroupScore(state, b);
+    if (!saved.ok || !saved.topic || !saved.frame) return 0;
+    const to = sockets.filter(x => x.topics.has(saved.topic!));
+    to.forEach(x => x.ws.send(saved.frame!(x.arrays)));
+    return to.length;
+  };
+  return { writes: state.writes, pushScore };
 }

@@ -8,6 +8,10 @@
 export const UID = 'u-sam';
 export const R_LIVE = '11111111-1111-1111-1111-111111111111';
 export const R_DONE = '22222222-2222-2222-2222-222222222222';
+/** Tournament fixture (BackendOptions.tournament): Sam's live round + a second group. */
+export const T_ID = '55555555-5555-5555-5555-555555555555';
+export const R_T2 = '66666666-6666-6666-6666-666666666666';
+export const T_CODE = 'CUP427';
 const now = new Date('2026-11-23T15:00:00Z').toISOString();
 
 const pars = [4, 5, 4, 3, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -43,6 +47,31 @@ const playersFor = (rid: string) => people.map((p, i) => ({
   id: p.pid, name: p.name, handicap: p.hcp, profile_id: p.profile, order_index: i, round_id: rid,
   is_ghost: false, manual_strokes: null, team_id: null, tee_set_id: null, created_at: now, profiles: { avatar_url: null },
 }));
+/** The other group in the tournament fixture: four players, eleven holes in. */
+const group2 = [
+  { pid: 'q1', name: 'Ben Ortiz', hcp: 4.2 },
+  { pid: 'q2', name: 'Chris Lee', hcp: 10.5 },
+  { pid: 'q3', name: 'Dan Moss', hcp: 14.0 },
+  { pid: 'q4', name: 'Eli Park', hcp: 2.1 },
+];
+const gross2: Record<string, number[]> = {
+  q1: [4, 5, 4, 3, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5],
+  q2: [5, 6, 4, 3, 5, 5, 3, 5, 5, 4, 5, 3, 6, 4, 5, 3, 4, 6],
+  q3: [5, 6, 5, 4, 5, 5, 4, 6, 5, 5, 4, 4, 6, 5, 5, 4, 5, 6],
+  q4: [4, 4, 4, 3, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5],
+};
+export function tournamentTables(nowIso: string) {
+  return {
+    tournament: { id: T_ID, name: 'Saturday Cup', created_by: UID, format: 'net', entry_fee: 20, payouts: [0.5, 0.3, 0.2],
+      join_code: T_CODE, status: 'active', created_at: nowIso },
+    round: { ...round(R_T2, 'active', []), join_code: 'GRN734', created_by: 'u-ben', scorekeeper_ids: ['u-ben'], tournament_id: T_ID },
+    players: group2.map((p, i) => ({ id: p.pid, name: p.name, handicap: p.hcp, profile_id: null, order_index: i, round_id: R_T2,
+      is_ghost: false, manual_strokes: null, team_id: null, tee_set_id: null, created_at: now, profiles: { avatar_url: null } })),
+    scores: Object.entries(gross2).flatMap(([pid, arr]) => arr.slice(0, 11).map((strokes, i) => ({
+      id: `${R_T2}-${pid}-${i + 1}`, player_id: pid, round_id: R_T2, hole_number: i + 1, strokes, created_at: now, updated_at: now,
+    }))),
+  };
+}
 const scoresFor = (rid: string, through: number) => Object.entries(gross).flatMap(([pid, arr]) => arr.slice(0, through).map((strokes, i) => ({
   id: `${rid}-${pid}-${i + 1}`, player_id: pid, round_id: rid, hole_number: i + 1, strokes, created_at: now, updated_at: now,
 })));
@@ -95,6 +124,8 @@ export interface BackendOptions {
   houseGame?: boolean;
   /** true: Sam has one saved AI game format ("Saturday Nassau"). */
   formats?: boolean;
+  /** true: the live round is in "Saturday Cup" (net, $20 entry) with a second group of four. */
+  tournament?: boolean;
 }
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
@@ -171,8 +202,17 @@ export function buildState(opts: BackendOptions = {}) {
       ? [{ id: FORMAT_ID, owner_id: UID, name: 'Saturday Nassau', description: '$5 Nassau, auto press when 2 down',
           active_primitives: HOUSE_GAME_PRIMITIVES.slice(0, 3).map(p => ({ id: p.id, value: p.value })), is_public: false, version: 1, created_at: now, updated_at: now }]
       : [],
+    tournaments: [],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
+  if (opts.tournament) {
+    const t = tournamentTables(new Date().toISOString());
+    tables.tournaments = [t.tournament];
+    tables.rounds[0].tournament_id = T_ID;
+    tables.rounds.push(t.round);
+    tables.players.push(...t.players);
+    tables.scores.push(...t.scores);
+  }
   return { opts, tier, user, session, tables, writes: [] as Write[] };
 }
 export type MockState = ReturnType<typeof buildState>;
@@ -236,7 +276,8 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     const ids = new Set(rounds.map(r => r.id));
     const players = tables.players.filter(p => ids.has(p.round_id as string));
     const pids = new Set(players.map(p => p.id));
-    return ok({ tournament: t, rounds, players, scores: tables.scores.filter(x => pids.has(x.player_id as string)) });
+    const rids = new Set(rounds.map(r => r.id));
+    return ok({ tournament: t, rounds, players, scores: tables.scores.filter(x => pids.has(x.player_id as string) && rids.has(x.round_id)) });
   }
   if (u.includes('/rest/v1/rpc/list_open_seats')) {
     const open = tables.players.filter(p => p.round_id === R_LIVE && !p.profile_id && !p.is_ghost);
@@ -287,14 +328,57 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
   return ok({});
 }
 
+/**
+ * Another group saves a score (the native /__score endpoint, the browser pushScore).
+ * Returns the tournament topic and frame to push, like the production trigger
+ * (migration 20261221000000), or null when the round isn't in a tournament.
+ */
+export function saveOtherGroupScore(state: MockState, b: { player_id?: string; hole_number?: number; strokes?: number }):
+  { ok: false } | { ok: true; topic: string | null; frame: ((arrays: boolean) => string) | null } {
+  const player = state.tables.players.find(p => p.id === b.player_id);
+  if (!player || !b.hole_number || !b.strokes) return { ok: false };
+  const roundId = player.round_id as string;
+  const id = `${roundId}-${b.player_id}-${b.hole_number}`;
+  const at = new Date().toISOString();
+  const existing = state.tables.scores.find(x => x.id === id);
+  if (existing) existing.strokes = b.strokes;
+  else state.tables.scores.push({ id, player_id: b.player_id, round_id: roundId, hole_number: b.hole_number, strokes: b.strokes, created_at: at, updated_at: at });
+  const t = state.tables.rounds.find(r => r.id === roundId)?.tournament_id as string | undefined;
+  if (!t) return { ok: true, topic: null, frame: null };
+  const topic = `realtime:tournament:${t}`;
+  const payload = { type: 'broadcast', event: 'scores', payload: { round_id: roundId } };
+  return { ok: true, topic, frame: (arrays: boolean) => phxFrame(arrays, { topic, event: 'broadcast', payload }) };
+}
+
 /** Phoenix (Realtime) reply to a client message, or null when none is due. */
+type PhxMsg = { topic?: string; event?: string; ref?: string | null; join_ref?: string | null; payload?: { config?: { postgres_changes?: Record<string, unknown>[] } } };
+
+/** Reads a Phoenix frame: realtime-js 2.x sends arrays [join_ref, ref, topic, event, payload] (vsn 2.0.0), older ones objects. */
+export function parsePhx(raw: string): { msg: PhxMsg; arrays: boolean } | null {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (Array.isArray(v)) {
+    const [join_ref, ref, topic, event, payload] = v as [string | null, string | null, string, string, PhxMsg['payload']];
+    return { msg: { join_ref, ref, topic, event, payload }, arrays: true };
+  }
+  return v && typeof v === 'object' ? { msg: v as PhxMsg, arrays: false } : null;
+}
+
+/** A server frame in the client's format. */
+export function phxFrame(arrays: boolean, f: { topic: string; event: string; ref?: string | null; join_ref?: string | null; payload: unknown }): string {
+  return arrays
+    ? JSON.stringify([f.join_ref ?? null, f.ref ?? null, f.topic, f.event, f.payload])
+    : JSON.stringify({ topic: f.topic, event: f.event, ref: f.ref ?? null, join_ref: f.join_ref ?? null, payload: f.payload });
+}
+
 export function realtimeReply(raw: string): string | null {
-  let msg: { topic?: string; event?: string; ref?: string; join_ref?: string; payload?: { config?: { postgres_changes?: Record<string, unknown>[] } } };
-  try { msg = JSON.parse(raw); } catch { return null; }
+  const parsed = parsePhx(raw);
+  if (!parsed) return null;
+  const { msg, arrays } = parsed;
   if (msg.event !== 'phx_join' && msg.event !== 'heartbeat' && msg.event !== 'access_token') return null;
   const changes = (msg.payload?.config?.postgres_changes ?? []).map((c, i) => ({ ...c, id: i + 1 }));
-  return JSON.stringify({
-    topic: msg.topic, event: 'phx_reply', ref: msg.ref, join_ref: msg.join_ref,
+  return phxFrame(arrays, {
+    topic: msg.topic ?? '', event: 'phx_reply', ref: msg.ref, join_ref: msg.join_ref,
     payload: { status: 'ok', response: msg.event === 'phx_join' ? { postgres_changes: changes } : {} },
   });
 }

@@ -271,8 +271,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1747 pass, 0 fail** (1744 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1744 tests)
+**1752 pass, 0 fail** (1749 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1749 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -872,6 +872,14 @@ Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (
 - **Version 3.6** (3.5 approved and live 2026-12-16; `main` is already 3.6 after the Watch merge, PR #49).
 - Checks after merging `main` (Watch app): 1744 unit + 3 page, typecheck 133, lint 0 errors, Watch bundle up to date, QA 133/133.
 - **Not done:** native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
+
+Phase P3.32 (tournaments v2: live board, where it lives, + = par) — 2026-12-21, on `claude/tender-galileo-4h8wv5`:
+- **Live updates:** scores are RLS-limited to a round's players, so other groups' rows can't be subscribed to. Migration **`20261221000000_tournament_live` (applied to prod)**: a trigger on every `scores` write (and `rounds.tournament_id`/`status` updates) sends a private Realtime broadcast `scores` to `tournament:<id>`; `realtime.messages` policy lets only members (`tournament_topic_member`, anon revoked) receive it. A failed broadcast never blocks a score save. Client `useTournamentLive` refetches the board (400 ms debounce); 20 s poll + resume refetch stay as fallback. Badge: Live / Updating / Final.
+- **Where it lives:** Home card under the live round (`TournamentStrip variant=home`: your place, gap to lead, leader), a slim strip on the scorecard ("1st · −7 net"), "Your tournaments" on `/tournament/new`, the trophy on the round leaderboard.
+- **Board UI** (`components/tournament/`): hero with your position and "in line for $X", copy code, prize ladder, animated rows with move arrows (under par in red), winner card when final, hole-by-hole player card sheet. Logic in `lib/tournament/live.ts` (5 tests).
+- **App-wide: the first + on an empty hole records par** (was par + 1), `PlayerCard.tsx`.
+- Test mocks speak Realtime vsn 2.0 array frames (`parsePhx`/`phxFrame`); `Backend.pushScore`, native server `POST /__score`. QA screens `home-tournament`, `tournament`, `tournament-player-card`, `scorecard-tournament`; journeys for the live update and Home/scorecard entry points. Maestro flows `60-tournament-live`, `61-tournament-create` (not yet run on CI).
+- Checks: 1749 unit + 3 page, typecheck 133, lint 0 errors, watch bundle fresh, QA 149/149.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

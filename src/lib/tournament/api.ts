@@ -17,6 +17,7 @@ export interface Tournament {
   payouts: number[];
   joinCode: string;
   status: 'active' | 'complete';
+  createdAt: string;
 }
 
 export interface TournamentBoard {
@@ -47,6 +48,7 @@ function toTournament(row: any): Tournament {
     payouts: Array.isArray(row.payouts) ? row.payouts.map(Number) : [1],
     joinCode: row.join_code,
     status: row.status,
+    createdAt: row.created_at ?? '',
   };
 }
 
@@ -103,4 +105,11 @@ export async function fetchTournamentBoard(id: string): Promise<TournamentBoard 
 export async function fetchRoundTournamentId(roundId: string): Promise<string | null> {
   const { data } = await db.from('rounds').select('tournament_id').eq('id', roundId).maybeSingle();
   return data?.tournament_id ?? null;
+}
+
+/** Tournaments the user created or plays in, newest first (RLS limits the rows to members). */
+export async function fetchMyTournaments(limit = 20): Promise<Tournament[]> {
+  const { data, error } = await db.from('tournaments').select('*').order('created_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []).map(toTournament);
 }

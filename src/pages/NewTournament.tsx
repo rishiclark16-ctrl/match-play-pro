@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { MyTournamentsList } from '@/components/tournament/MyTournamentsList';
 import { MyRoundPicker } from '@/components/tournament/MyRoundPicker';
 import { useGoBack } from '@/hooks/useGoBack';
 import { createTournament, defaultPayouts, lookupTournament, setRoundTournament } from '@/lib/tournament/api';
@@ -141,6 +142,7 @@ export default function NewTournament() {
             </section>
           </>
         )}
+        <MyTournamentsList />
       </main>
       <footer className="fixed bottom-0 inset-x-0 px-5 pt-3 pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)] bg-background border-t border-border">
         <button

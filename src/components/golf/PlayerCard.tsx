@@ -101,7 +101,8 @@ export function PlayerCard({
     e.stopPropagation();
     if (!onQuickScore) return;
     hapticLight();
-    onQuickScore(Math.min(12, displayScore + 1));
+    // First tap on an empty hole records par; after that, + adds a stroke.
+    onQuickScore(currentHoleScore === undefined ? currentHolePar : Math.min(12, displayScore + 1));
     triggerAnimation();
   };
 
