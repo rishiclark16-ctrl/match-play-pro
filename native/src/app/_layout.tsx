@@ -4,6 +4,7 @@ import { useFonts, Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bo
 import { Providers } from '../ui/Providers';
 import { LoadingState } from '../ui/LoadingState';
 import { color } from '../theme/tokens';
+import { AuthGate } from '../features/auth/AuthGate';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold, Sora_800ExtraBold });
@@ -16,10 +17,4 @@ export default function RootLayout() {
       </AuthGate>
     </Providers>
   );
-}
-
-/** Placeholder: will redirect signed-out users to /sign-in using useAuth from the data layer. */
-function AuthGate({ children }: { children: React.ReactNode }) {
-  // TODO(data agent): const { user, loading } = useAuth(); redirect to /sign-in when !user.
-  return <>{children}</>;
 }
