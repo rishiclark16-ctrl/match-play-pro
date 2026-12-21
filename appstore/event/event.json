@@ -1,12 +1,12 @@
 {
-  "referenceName": "3.3 custom games",
-  "badge": "MAJOR_UPDATE",
+  "referenceName": "3.5 invite your group",
+  "badge": "NEW_FEATURE",
   "purpose": "ATTRACT_NEW_USERS",
-  "name": "Make up your own game",
-  "shortDescription": "Daytona, Acey Deucey, low total: say it, play it",
-  "longDescription": "Say the game your group plays and MATCH sets it up, scores every hole and settles the money. Wolf is back too.",
+  "name": "Bring the whole group",
+  "shortDescription": "Text each player a code. They pick their name.",
+  "longDescription": "Invite everyone in your round. They pick their name and follow live scores, the bets and who owes who.",
   "deepLink": "matchgolf://play",
-  "cardImage": "event-card-1920x1080.png",
-  "detailsImage": "event-details-1080x1920.png",
-  "note": "Needs 3.5 or later (first build that registers matchgolf://). Run the event task just before submit-release so it goes to review with 3.5; it starts a day after the event task runs and lasts ~3 weeks."
+  "cardImage": "invite-card-1920x1080.png",
+  "detailsImage": "invite-details-1080x1920.png",
+  "note": "Invite feature (3.5). The earlier '3.3 custom games' event is published; its art (card.html, details.html, event-*.png) is kept for history. Submit with submit-pages once no other review submission is open."
 }
