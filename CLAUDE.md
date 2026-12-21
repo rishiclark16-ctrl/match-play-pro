@@ -880,7 +880,12 @@ Phase P3.32 (React Native migration, in progress) — 2026-12-21, on `claude/fri
 - **Contracts:** `native/src/data/contracts.ts` (`UseRound`, `RoundData`, `AuthState`, `RoundSummary`) between the data layer and screens; `native/src/theme/tokens.ts` (Fairway Day).
 - **Rule for every session:** new logic goes in pure `src/lib` modules (not components or hooks) so both apps share it. Other MATCH sessions were told on 2026-12-21.
 - `npx tsc --noEmit` in `native/` reports one pre-existing web error (`src/lib/houseGame/engine.ts:127`).
-- **Wave 1 agents:** data layer (auth, `useRound` with realtime + offline queue, round list), shell + UI kit (Expo Router, Sora, primitives), scorecard screen, CI + Maestro (`.github/workflows/native.yml`, `docs/native-migration.md`).
+- **Wave 1 merged** (draft PR #64), all four agents (Opus: data, scorecard; Sonnet: shell/UI, CI):
+  - `native/src/data/`: `AuthProvider`/`useAuth` (email + Apple with nonce; Apple name → `profiles.full_name` when null; 6 s launch grace; 15 s `/auth/v1/` timeout via `makeAuthTimeoutFetch` in `native/src/supabase.ts`), `useRound` (web queries + transformers + `withWolfResults`, realtime with unique channels, optimistic `setScore` → AsyncStorage queue first, upsert on `player_id,hole_number`, clear = delete scoped to round, replay on NetInfo reconnect + foreground, 42501 dropped, cached round with `stale`), `useRoundList`. Pure helpers tested (`bun test ./src` in `native/`: 13).
+  - `native/src/app/` (Expo Router): `(tabs)/index`, `round/[id]` (`/round/demo` = offline QA foursome, else `useRound`), `engine-check`, `sign-in` (placeholder), `dev/ui`. `native/src/ui/` kit (Sora, Button, HeroCard, ScoreMark, Money, Stepper, Sheet…), tokens only.
+  - `native/src/features/scorecard/`: screen + pure `model.ts` (money strip = `computeRoundMoney` through `liveMoneyThroughHole`; tests incl. Sam +$22 final). Hides steppers when `!canScore`.
+  - `.github/workflows/native.yml`: Linux (golden rounds, tsc allowing only the known error, iOS export) + macOS-15/Xcode 26.3 (prebuild with fake-backend URL, unsigned **Release** simulator build, Maestro `native/.maestro`). `native/eas.json`. Plan + switch blockers: `docs/native-migration.md`.
+- **Open:** sign-in screen + AuthGate redirect; Home on `useRoundList`; scorecard uses its local parts (swap to `src/ui`), no finish round (`finish_round` RPC), Wolf picks, clear score, money strip below the fold on SE; watch pairing Expo module + watch-target config plugin; RevenueCat, push, Sentry RN; analytics events. Maestro flows 02/03 need testIDs listed in `docs/native-migration.md`.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

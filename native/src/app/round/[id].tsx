@@ -1,7 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ScorecardScreen } from '../../features/scorecard';
+import { ScorecardScreen, useDemoRound } from '../../features/scorecard';
+import { useRound } from '../../data';
 
+/** /round/demo shows the QA foursome offline; any other id loads the real round. */
 export default function RoundRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <ScorecardScreen roundId={id} />;
+  return <ScorecardScreen roundId={id} useRoundHook={id === 'demo' ? useDemoRound : useRound} />;
 }
