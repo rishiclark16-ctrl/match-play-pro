@@ -114,7 +114,7 @@ jobs:
         working-directory: native/ios
         run: pod install
 
-      - name: Build for simulator (unsigned Debug)
+      - name: Build for simulator (unsigned Release, JS embedded)
         working-directory: native/ios
         env:
           EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -124,12 +124,12 @@ jobs:
           set -o pipefail
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" \
-            -configuration Debug \
+            -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
             || { grep -E "(error|fatal error): " build.log | sort -u | head -50; tail -n 60 build.log; exit 1; }
           tail -n 15 build.log
-          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
           echo "APP_PATH=$PWD/$APP" >> $GITHUB_ENV
           ls "$APP" | head -30
 
