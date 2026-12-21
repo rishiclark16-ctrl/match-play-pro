@@ -12,6 +12,7 @@ import { Capacitor } from '@capacitor/core';
 import { setStatusBarDefault } from '@/lib/statusBar';
 import { useDeepLinks } from '@/hooks/useDeepLinks';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { useWatchPairing } from '@/hooks/useWatchPairing';
 import { useSentryContext } from '@/hooks/useSentryContext';
 import { useProfile } from '@/hooks/useProfile';
 import NotFound from "./pages/NotFound";
@@ -93,6 +94,8 @@ function AppContent() {
   useDeepLinks();
   // Register for push notifications and handle taps
   usePushNotifications();
+  // Keep the Apple Watch app signed in as this user (iPhone only)
+  useWatchPairing();
   // Sync route + subscription tier to Sentry tags
   useSentryContext();
 

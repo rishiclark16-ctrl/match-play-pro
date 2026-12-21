@@ -8,6 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Configure RevenueCat on app launch (synchronous to avoid race conditions with JS bridge)
         RevenueCatManager.shared.configure()
+        // Start WatchConnectivity before the web view loads, so a watch asking for
+        // pairing while this app is woken in the background is received (WatchBridgePlugin).
+        WatchSessionHub.shared.activate()
         return true
     }
 
