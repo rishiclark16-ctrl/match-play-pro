@@ -138,8 +138,9 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <NavButton label="Previous hole" glyph="‹" onPress={onPrev} disabled={hole <= 1} />
         <View style={{ flex: 1, alignItems: 'center' }} accessible accessibilityRole="header" accessibilityLabel={`Hole ${hole} of ${total}`}>
-          <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>Hole · of {total}</Text>
+          <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>Hole</Text>
           <Text style={[s.num, { color: color.lime, fontSize: 72, lineHeight: 80, fontFamily: font.extrabold, fontWeight: '800' }]}>{hole}</Text>
+          <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>of {total}</Text>
         </View>
         <NavButton label="Next hole" glyph="›" onPress={onNext} disabled={hole >= total} />
       </View>
