@@ -19,11 +19,11 @@ export { useDemoRound } from './useDemoRound';
 
 const tick = () => { Haptics.selectionAsync().catch(() => {}); };
 
-export function ScorecardScreen({ roundId, useRoundHook = useDemoRound }: { roundId: string; useRoundHook?: (id: string) => UseRound }) {
-  return <SafeAreaProvider><Body roundId={roundId} useRoundHook={useRoundHook} /></SafeAreaProvider>;
+export function ScorecardScreen({ roundId, useRoundHook = useDemoRound, onFinished }: { roundId: string; useRoundHook?: (id: string) => UseRound; onFinished?: () => void }) {
+  return <SafeAreaProvider><Body roundId={roundId} useRoundHook={useRoundHook} onFinished={onFinished} /></SafeAreaProvider>;
 }
 
-function Body({ roundId, useRoundHook }: { roundId: string; useRoundHook: (id: string) => UseRound }) {
+function Body({ roundId, useRoundHook, onFinished }: { roundId: string; useRoundHook: (id: string) => UseRound; onFinished?: () => void }) {
   const { state, setScore, pendingCount, finishRound, saveGames } = useRoundHook(roundId);
   const insets = useSafeAreaInsets();
   if (state.status === 'loading') {
@@ -38,10 +38,11 @@ function Body({ roundId, useRoundHook }: { roundId: string; useRoundHook: (id: s
       </View>
     );
   }
-  return <Card_ data={state.data} stale={state.stale} pendingCount={pendingCount} setScore={setScore} finishRound={finishRound} saveGames={saveGames} insets={insets} />;
+  return <Card_ data={state.data} stale={state.stale} pendingCount={pendingCount} setScore={setScore} finishRound={finishRound} saveGames={saveGames} insets={insets} onFinished={onFinished} />;
 }
 
-function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, insets }: {
+function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, insets, onFinished }: {
+  onFinished?: () => void;
   data: RoundData; stale: boolean; pendingCount: number; insets: { top: number; bottom: number };
   setScore: UseRound['setScore']; finishRound: UseRound['finishRound']; saveGames: UseRound['saveGames'];
 }) {
@@ -52,7 +53,7 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
     setFinishing(true); setFinishError(null);
     const res = await finishRound();
     setFinishing(false);
-    if (res.ok) { setConfirmFinish(false); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }
+    if (res.ok) { setConfirmFinish(false); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); onFinished?.(); }
     else setFinishError(res.message);
   };
   const total = totalHolesOf(data);
