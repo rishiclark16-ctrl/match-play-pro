@@ -873,6 +873,15 @@ Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (
 - Checks after merging `main` (Watch app): 1744 unit + 3 page, typecheck 133, lint 0 errors, Watch bundle up to date, QA 133/133.
 - **Not done:** native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
 
+Phase P3.32 (React Native migration, in progress) — 2026-12-21, on `claude/friendly-davinci-nu41nj`:
+- **Decision (owner, 2026-12-21):** move the iPhone app from the Capacitor web view to **React Native (Expo SDK 58, RN 0.88)**, not Swift: same TypeScript money engine, Android kept. Comparison: artifact "MATCH: React Native vs Swift" (https://claude.ai/artifact/9RXXZUss6SpMPbPC3rX9br). Top priority; Claude writes all the code, run as an agent team with this session orchestrating.
+- **`native/`** (Expo app, bundle id `dev.matchgolf.app`, scheme `matchgolf`). `metro.config.js` resolves `@/…` to `../src` **read-only**, with web-only modules shimmed (`@/lib/logger` → `native/src/shims/logger.ts`); `tsconfig.json` paths mirror it, so bun runs the same imports. `native/src/engine/index.ts` re-exports the engine (`computeRoundMoney`, `formatMoney`, transformers, `resumeHole`).
+- **Gate passed:** `native/src/engine/goldenRounds.ts` (the 10 golden rounds of `roundMoney.golden.test.ts`, keep in step) → `bun native/scripts/check-engine.ts` 10/10; also an in-app engine-check screen so it runs under Hermes on a phone. `npx expo export --platform ios` compiles to Hermes bytecode (1.7 MB).
+- **Contracts:** `native/src/data/contracts.ts` (`UseRound`, `RoundData`, `AuthState`, `RoundSummary`) between the data layer and screens; `native/src/theme/tokens.ts` (Fairway Day).
+- **Rule for every session:** new logic goes in pure `src/lib` modules (not components or hooks) so both apps share it. Other MATCH sessions were told on 2026-12-21.
+- `npx tsc --noEmit` in `native/` reports one pre-existing web error (`src/lib/houseGame/engine.ts:127`).
+- **Wave 1 agents:** data layer (auth, `useRound` with realtime + offline queue, round list), shell + UI kit (Expo Router, Sora, primitives), scorecard screen, CI + Maestro (`.github/workflows/native.yml`, `docs/native-migration.md`).
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
