@@ -82,7 +82,7 @@ export function useRound(roundId: string): UseRound {
 
   const send = useCallback(async (e: QueuedScore) => {
     const q = e.strokes == null
-      ? supabase.from('scores').delete().eq('player_id', e.playerId).eq('hole_number', e.holeNumber)
+      ? supabase.from('scores').delete().eq('round_id', e.roundId).eq('player_id', e.playerId).eq('hole_number', e.holeNumber)
       : supabase.from('scores').upsert({
           round_id: e.roundId, player_id: e.playerId, hole_number: e.holeNumber, strokes: e.strokes,
           updated_at: new Date().toISOString(),

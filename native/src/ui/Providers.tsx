@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native';
+import { AuthProvider } from '../data';
 
 /** App-wide providers. */
 export function Providers({ children }: { children: ReactNode }) {
-  // TODO(data agent): wrap children in <AuthProvider> (and QueryClient if used) here.
   return (
     <GestureHandlerRootView style={styles.fill}>
-      <SafeAreaProvider>{children}</SafeAreaProvider>
+      <SafeAreaProvider><AuthProvider>{children}</AuthProvider></SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
