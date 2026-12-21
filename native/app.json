@@ -36,7 +36,8 @@
         {
           "mode": "production"
         }
-      ]
+      ],
+      "./plugins/withWatchApp"
     ],
     "experiments": {
       "typedRoutes": true
