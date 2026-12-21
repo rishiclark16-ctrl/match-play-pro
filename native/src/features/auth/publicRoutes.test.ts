@@ -3,9 +3,9 @@ import { isPublicRoute } from './publicRoutes';
 
 describe('isPublicRoute', () => {
   test('public', () => {
-    for (const p of ['/engine-check', '/round/demo', '/sign-in', '/dev/ui', '/round/demo/']) expect(isPublicRoute(p)).toBe(true);
+    for (const p of ['/engine-check', '/round/demo', '/sign-in', '/dev/ui', '/round/demo/', '/round/demo-wolf']) expect(isPublicRoute(p)).toBe(true);
   });
   test('private', () => {
-    for (const p of ['/', '/round/abc', '/round/demo-x']) expect(isPublicRoute(p)).toBe(false);
+    for (const p of ['/', '/round/abc', '/round/demo-x', '/round/demo-wolf/x']) expect(isPublicRoute(p)).toBe(false);
   });
 });

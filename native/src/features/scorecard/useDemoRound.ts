@@ -3,10 +3,11 @@ import type { RoundData, UseRound, WriteResult } from '../../data/contracts';
 import type { GameConfig } from '../../engine';
 import { withWolfResults } from '../../engine';
 import { demoRoundData } from './demo';
+import { DEMO_WOLF_ROUND_ID, demoWolfRoundData } from './demoWolf';
 
 /** In-memory round with the UseRound contract. Optimistic like the real one; never offline. */
-export function useDemoRound(_roundId: string): UseRound {
-  const [data, setData] = useState<RoundData>(() => demoRoundData());
+export function useDemoRound(roundId: string): UseRound {
+  const [data, setData] = useState<RoundData>(() => (roundId === DEMO_WOLF_ROUND_ID ? demoWolfRoundData() : demoRoundData()));
   const setScore = useCallback((playerId: string, holeNumber: number, strokes: number | null) => {
     setData(d => {
       const rest = d.scores.filter(s => !(s.playerId === playerId && s.holeNumber === holeNumber));
