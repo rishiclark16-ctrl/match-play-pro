@@ -862,6 +862,7 @@ Phase P3.30 (a deep link for the In-App Event, in 3.5) — 2026-12-11:
 
 Phase P3.31 (version 3.6 on `main`) — 2026-12-21:
 - 3.5 was approved (P3.30), so Apple closed the 3.5 TestFlight train. The owner asked for `main` to go to **3.6**; the Apple Watch PR (#49) had already set `MARKETING_VERSION` 3.6 when it merged, so PR #59 only carries these notes. Next TestFlight uploads from `main` are 3.6.
+- **3.6 is in TestFlight (2026-12-21):** 3.6 (9) from the watch merge (run 50789778605, `7efec1f`) and **3.6 (10)** from the tournaments merge (PR #62, run 50792477669, `541f9fa`), both processed by Apple. Build 10 embeds the watch app 3.6 (10). Submit build 10 (or later) for 3.6, not 9.
 
 Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (PR to `main` opened 2026-12-21; **migration applied to prod 2026-12-21**):
 - **Why:** owner asked for tournaments. Other sessions confirmed nothing was decided or promised before (the AI builder still answers "tournament" with "start one round per group": `golf_games.ts` ROUND_TERMS big-field entry).
