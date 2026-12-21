@@ -11,6 +11,7 @@ export default function TabsLayout() {
       tabBarStyle: { backgroundColor: color.surface, borderTopColor: color.hairline },
     }}>
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
