@@ -57,7 +57,7 @@ jobs:
   maestro:
     name: iOS simulator + Maestro
     needs: check
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 75
     # macOS minutes cost 10x: PRs, pushes to main and by hand only.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -73,11 +73,16 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
 
-      # Same Xcode as testflight.yml / watch.yml (26.3; 26.2 breaks watch export, FB21322904).
+      # Expo SDK 58's ExpoModulesJSI is built from source in Swift 6 mode and fails
+      # under Xcode 26.3's compiler ("sending 'slot' risks causing data races").
+      # The native app uses the newest Xcode on the runner; the Capacitor app and
+      # watch stay on 26.3 (testflight.yml / watch.yml) until the switch.
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.3'
+          xcode-version: latest-stable
+      - name: Show toolchain
+        run: xcodebuild -version && swift --version && ls /Applications | grep -i xcode
 
       - name: Install dependencies
         working-directory: native
