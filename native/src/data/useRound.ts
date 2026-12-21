@@ -12,7 +12,10 @@ import {
   transformRound, transformPlayer, transformScore, transformPress, withWolfResults,
   type DbScore, type DbPlayer, type PropBet,
 } from '../engine';
-import type { RoundData, UseRound, LoadState } from './contracts';
+import type { RoundData, UseRound, LoadState, WriteResult } from './contracts';
+import type { GameConfig } from '../engine';
+import { finishRoundOnServer, type FinishClient } from './finishRound';
+import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import { useAuth } from './auth';
 import { applyRealtime, applyScore, canScoreFor, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
 import { addToQueue, readCache, readQueue, removeFromQueue, writeCache } from './storage';
@@ -151,6 +154,22 @@ export function useRound(roundId: string): UseRound {
     addToQueue(e).then(q => { setPendingCount(q.length); return flush(); }).catch(() => setStale(true));
   }, [roundId, flush]);
 
+  const finishRound = useCallback(async (): Promise<WriteResult> => {
+    const res = await finishRoundOnServer(supabase as unknown as FinishClient, roundId);
+    if (!res.ok) return { ok: false, message: res.message };
+    setRaw(prev => prev && { ...prev, round: { ...prev.round, status: 'complete' } });
+    return { ok: true };
+  }, [roundId]);
+
+  const saveGames = useCallback(async (games: GameConfig[]): Promise<WriteResult> => {
+    let before: GameConfig[] | undefined;
+    setRaw(prev => { before = prev?.round.games; return prev && { ...prev, round: { ...prev.round, games } }; });
+    const res = await saveRoundGames(supabase as unknown as SaveGamesClient, roundId, games);
+    if (res.ok) return { ok: true };
+    setRaw(prev => prev && before ? { ...prev, round: { ...prev.round, games: before } } : prev);
+    return { ok: false, message: res.message };
+  }, [roundId]);
+
   const state: LoadState<RoundData> = useMemo(() => {
     if (raw) {
       const round = withWolfResults(raw.round, raw.players, raw.scores);
@@ -166,5 +185,5 @@ export function useRound(roundId: string): UseRound {
     return { status: 'loading' };
   }, [raw, stale, error, userId, load]);
 
-  return { state, setScore, pendingCount };
+  return { state, setScore, pendingCount, finishRound, saveGames };
 }

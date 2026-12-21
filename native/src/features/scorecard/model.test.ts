@@ -15,9 +15,10 @@ describe('scorecard model', () => {
     expect(openingHole(demoRoundData())).toBe(12);
     expect(openingHole(demoCompleteData())).toBe(18);
   });
-  test('stepper starts at net par, then steps and clamps', () => {
+  test('stepper starts at par, then steps and clamps', () => {
     expect(firstScore(4, 1)).toBe(5);
     expect(stepScore(null, 1, 3, 0)).toBe(3);
+    expect(stepScore(null, 1, 4, 1)).toBe(4); // first + on an empty hole = par, even with a stroke
     expect(stepScore(null, -1, 3, 0)).toBeNull();
     expect(stepScore(4, 1, 4, 0)).toBe(5);
     expect(stepScore(1, -1, 4, 0)).toBeNull(); // below 1 clears

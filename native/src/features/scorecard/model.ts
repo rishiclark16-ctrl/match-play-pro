@@ -47,11 +47,12 @@ export function firstScore(par: number, strokesReceived: number): number {
 }
 
 /**
- * Stepper: empty + "+" = net par; empty + "−" stays empty; "−" below 1 clears the score.
+ * Stepper: empty + "+" = par (gross, like web PlayerCard); empty + "−" stays empty; "−" below 1 clears the score.
  * Returns null for "no score".
  */
 export function stepScore(current: number | null, delta: 1 | -1, par: number, strokesReceived: number): number | null {
-  if (current == null) return delta === 1 ? firstScore(par, strokesReceived) : null;
+  void strokesReceived; // kept in the signature; first tap is gross par
+  if (current == null) return delta === 1 ? Math.min(MAX_STROKES, par) : null;
   if (delta === -1 && current <= MIN_STROKES) return null;
   return Math.min(MAX_STROKES, current + delta);
 }

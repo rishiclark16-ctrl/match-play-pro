@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import { enqueue, latestPerHole, removeSent, withPending, applyScore, applyRealtime, canScoreFor } from './scoreQueue';
 import { buildRoundSummaries } from './roundSummary';
+import { finishRoundOnServer, NOT_SCOREKEEPER_MESSAGE } from './finishRound';
 import { makeAuthTimeoutFetch, authErrorMessage } from './authTimeout';
 
 const q = (p: string, h: number, s: number | null, at: number, r = 'r1') => ({ roundId: r, playerId: p, holeNumber: h, strokes: s, at });
@@ -73,5 +74,20 @@ describe('auth timeout', () => {
     const ok = (async () => new Response('ok')) as unknown as typeof fetch;
     expect(await (await makeAuthTimeoutFetch(ok, 10)('https://x/rest/v1/rounds')).text()).toBe('ok');
     expect(authErrorMessage(new Error('aborted'))).toContain("Can't reach");
+  });
+});
+
+describe('finishRoundOnServer', () => {
+  const client = (rpcErr: { code?: string; message?: string } | null, rows: { id: string }[] | null = []) => ({
+    rpc: async () => ({ error: rpcErr }),
+    from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: rows, error: null }) }) }) }),
+  });
+  it('rpc ok', async () => { expect(await finishRoundOnServer(client(null), 'r')).toEqual({ ok: true }); });
+  it('42501 = not scorekeeper', async () => {
+    expect(await finishRoundOnServer(client({ code: '42501' }), 'r')).toEqual({ ok: false, message: NOT_SCOREKEEPER_MESSAGE });
+  });
+  it('missing function falls back; zero rows = refused', async () => {
+    expect(await finishRoundOnServer(client({ code: 'PGRST202' }, []), 'r')).toEqual({ ok: false, message: NOT_SCOREKEEPER_MESSAGE });
+    expect(await finishRoundOnServer(client({ code: 'PGRST202' }, [{ id: 'r' }]), 'r')).toEqual({ ok: true });
   });
 });
