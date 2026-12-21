@@ -851,6 +851,7 @@ Phase P3.30 (a deep link for the In-App Event, in 3.5) — 2026-12-11:
 - **Event:** `appstore/event/event.json` `deepLink: "matchgolf://play"`; `event.mjs` sends it and `check` requires one. It must go to review with 3.5 or later. Run the App Store task `event` just before `submit-release` for 3.5 (that re-dates the draft to start a day later), and `submit-release` adds the draft event to the same submission.
 - `product-pages.mjs submit` no longer tries to send a submission when every item was left out (Apple: "does not have any items").
 - **Product pages sync fix (2026-12-16):** `sync` failed with 409 "Too many screenshots" (Betting games' iPhone set held 10 leftovers from a stopped upload that per-screenshot deletes didn't clear). `syncScreenshots` now deletes every screenshot set of that type (Settle up had a duplicate set) and creates a fresh one, and clears a new set if Apple hands it back non-empty (PRs #56, #57). Verified: the `product-pages` task synced all five pages (6 + 6 screenshots each). The `product-pages` job in `appstore.yml` now runs only on push, `status` and `product-pages` (it was also running on `listing-promo`, `nominate`, `event`, etc.).
+- **Product pages submitted 2026-12-21 11:23 UTC** (App Store task `submit-pages`, submission `6738b638`, WAITING_FOR_REVIEW): all five pages (Say it and play, Betting games, Voice scoring, Settle up, MATCH GOLF). The "3.3 custom games" event shows PUBLISHED.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
