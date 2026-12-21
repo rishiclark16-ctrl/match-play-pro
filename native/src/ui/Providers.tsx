@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '../data';
 import { usePushNotifications } from '../features/push';
+import { useWatchPairing } from '../watch/useWatchPairing';
 import { SubscriptionProvider } from '../features/subscription';
 
 /** App-wide providers. */
@@ -18,6 +19,7 @@ export function Providers({ children }: { children: ReactNode }) {
 function PushBridge() {
   const { userId } = useAuth();
   usePushNotifications(userId);
+  useWatchPairing();
   return null;
 }
 const styles = StyleSheet.create({ fill: { flex: 1 } });
