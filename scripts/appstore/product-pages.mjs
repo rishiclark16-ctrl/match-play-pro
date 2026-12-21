@@ -133,11 +133,15 @@ async function localization(asc, cfg, versionId, promotionalText) {
 async function syncScreenshots(asc, locId, page) {
   const sets = await asc.all(`/v1/appCustomProductPageLocalizations/${locId}/appScreenshotSets`);
   for (const [type, files] of Object.entries(page.files)) {
-    let set = sets.find((s) => s.attributes.screenshotDisplayType === type);
-    if (set) {
-      const old = await asc.all(`/v1/appScreenshotSets/${set.id}/appScreenshots`);
-      for (const s of old) await asc.del(`/v1/appScreenshots/${s.id}`);
-    } else {
+    let set;
+    // A page can hold more than one set of a type (left by stopped uploads).
+    for (const old of sets.filter((s) => s.attributes.screenshotDisplayType === type)) {
+      // Delete the whole set rather than its screenshots one by one: a stopped
+      // upload can leave screenshots Apple won't list or delete, and the set
+      // then hits the 10-screenshot limit (409 "Too many screenshots").
+      await asc.del(`/v1/appScreenshotSets/${old.id}`);
+    }
+    {
       set = (
         await asc.post('/v1/appScreenshotSets', {
           data: {
@@ -149,6 +153,12 @@ async function syncScreenshots(asc, locId, page) {
           },
         })
       ).data;
+    }
+    // Apple can hand back a set that already holds screenshots; clear it.
+    const left = await asc.all(`/v1/appScreenshotSets/${set.id}/appScreenshots`);
+    if (left.length) {
+      console.log(`    ${type}: set ${set.id} came back with ${left.length} screenshots; deleting them`);
+      for (const s of left) await asc.del(`/v1/appScreenshots/${s.id}`);
     }
     for (const f of files) await asc.uploadScreenshot(set.id, f);
     console.log(`    ${type}: ${files.length} screenshots`);

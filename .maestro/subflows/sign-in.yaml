@@ -5,6 +5,17 @@ appId: dev.matchgolf.app
 - extendedWaitUntil:
     visible: "Continue with Apple"
     timeout: 60000
+    optional: true
+# The first launch of a run has come up as a blank web view (run 48772008427): relaunch once.
+- runFlow:
+    when:
+      notVisible: "Continue with Apple"
+    commands:
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Continue with Apple"
+          timeout: 60000
 - tapOn:
     text: "Sign in"
     index: 0

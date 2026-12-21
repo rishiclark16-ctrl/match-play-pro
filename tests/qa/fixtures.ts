@@ -89,7 +89,23 @@ export interface BackendOptions {
   guestTim?: boolean;
   /** Password the sign-in form must use (native suite). Default golf1234. */
   password?: string;
+  /** true: Sam owns a golf group ("Saturday Skins") with the foursome in it. */
+  groups?: boolean;
+  /** true (with groups): the group already has a house game ("Saturday Nassau"). */
+  houseGame?: boolean;
+  /** true: Sam has one saved AI game format ("Saturday Nassau"). */
+  formats?: boolean;
 }
+
+/** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
+export const HOUSE_GAME_PRIMITIVES = [
+  { id: 'format_nassau', value: null, confidence: 'high' },
+  { id: 'settlement_unit_value', value: 5, confidence: 'high' },
+  { id: 'press_auto_x_down', value: 2, confidence: 'high' },
+  { id: 'bonus_birdie_unit', value: null, confidence: 'medium' },
+];
+export const GROUP_ID = '33333333-3333-3333-3333-333333333333';
+export const FORMAT_ID = '44444444-4444-4444-4444-444444444444';
 
 
 function filterRows(rows: Record<string, unknown>[], url: string) {
@@ -143,6 +159,18 @@ export function buildState(opts: BackendOptions = {}) {
     scores: [...scoresFor(R_LIVE, 12), ...scoresFor(R_DONE, 18)],
     profiles: [profile, ...friendProfiles],
     friendships: friendProfiles.map(f => ({ id: `fs-${f.id}`, user_id: UID, friend_id: f.id, status: 'accepted', created_at: now, accepted_at: now })),
+    golf_groups: opts.groups ? [{ id: GROUP_ID, name: 'Saturday Skins', description: null, owner_id: UID, created_at: now, updated_at: now }] : [],
+    group_members: opts.groups
+      ? [UID, 'u-jack', 'u-james', 'u-tim'].map((pid, i) => ({ id: `gm-${i}`, group_id: GROUP_ID, profile_id: pid, guest_name: null, guest_handicap: null, order_index: i, created_at: now }))
+      : [],
+    house_games: opts.groups && opts.houseGame
+      ? [{ id: 'hg-1', group_id: GROUP_ID, owner_id: UID, name: 'Saturday Nassau', description: '$5 Nassau, auto press when 2 down',
+          active_primitives: HOUSE_GAME_PRIMITIVES.slice(0, 3).map(p => ({ id: p.id, value: p.value })), version: 1, created_at: now, updated_at: now }]
+      : [],
+    personal_game_formats: opts.formats
+      ? [{ id: FORMAT_ID, owner_id: UID, name: 'Saturday Nassau', description: '$5 Nassau, auto press when 2 down',
+          active_primitives: HOUSE_GAME_PRIMITIVES.slice(0, 3).map(p => ({ id: p.id, value: p.value })), is_public: false, version: 1, created_at: now, updated_at: now }]
+      : [],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
   return { opts, tier, user, session, tables, writes: [] as Write[] };
@@ -177,7 +205,12 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     if (q.get('action') === 'details') return ok({ course: { ...SONOMA, tees: { male: tees } } });
     return ok({ courses: (q.get('query') || '').toLowerCase() === 'sonoma' ? [SONOMA] : [] });
   }
+  if (u.includes('/functions/v1/parse-house-game')) return ok({ primitives: HOUSE_GAME_PRIMITIVES });
   if (u.includes('/functions/v1/')) return ok({});
+  if (u.includes('/rest/v1/rpc/get_watch_party_stats')) {
+    const m = opts.watchMessages ?? [];
+    return ok(m.length ? [{ spectator_count: 2, message_count: m.length, first_message_body: m[0].body ?? null, first_message_author: m[0].author_name ?? null }] : []);
+  }
   if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return ok(opts.watchMessages ?? []);
   if (u.includes('/rest/v1/rpc/lookup_round_by_join_code')) {
     const code = String((req.body as { code?: string } | null)?.code ?? '').toUpperCase();

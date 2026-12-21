@@ -471,9 +471,11 @@
     padding-bottom: 110px;
   }
 
-  /* Legacy classes kept for compatibility - all set to 0 */
+  /* Legacy classes kept for compatibility - set to 0, except pb-safe */
   .pt-safe { padding-top: 0px; }
-  .pb-safe { padding-bottom: 0px; }
+  /* Clears the home bar: the web view draws under it (contentInset 'never', viewport-fit=cover).
+     Was 0, which put the paywall CTA, junk-bet sheet, tour and sign-in form on the home bar. */
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 16px); }
   .mt-safe { margin-top: 0px; }
   .mb-safe { margin-bottom: 0px; }
 

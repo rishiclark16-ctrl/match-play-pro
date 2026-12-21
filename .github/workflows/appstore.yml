@@ -97,9 +97,8 @@ jobs:
     needs: [screenshots]
     if: >-
       always() && needs.screenshots.result != 'failure' &&
-      github.event_name != 'pull_request' && inputs.task != 'screenshots' &&
-      inputs.task != 'certificates' && inputs.task != 'revoke-ci-certificates' &&
-      inputs.task != 'submit-release'
+      (github.event_name == 'push' || inputs.task == 'status' ||
+       inputs.task == 'product-pages')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

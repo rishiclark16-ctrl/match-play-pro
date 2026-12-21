@@ -83,7 +83,7 @@ export interface UseSubscriptionReturn {
 }
 
 export function useSubscription(): UseSubscriptionReturn {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [nativeIsPro, setNativeIsPro] = useState(false);
@@ -93,7 +93,10 @@ export function useSubscription(): UseSubscriptionReturn {
   const fetchSubscription = useCallback(async () => {
     if (!user) {
       setSubscription(null);
-      setIsLoading(false);
+      // Each useAuth() reads the session itself, so a freshly mounted screen starts with no
+      // user. Reporting "loaded, not Pro" then made the group AI builder show the paywall to
+      // Pro users. Stay loading until auth has finished.
+      if (!authLoading) setIsLoading(false);
       return;
     }
 
@@ -116,7 +119,7 @@ export function useSubscription(): UseSubscriptionReturn {
     } finally {
       setIsLoading(false);
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   // Check RevenueCat native status as fallback (iOS only)
   const checkNativeStatus = useCallback(async () => {
