@@ -98,3 +98,9 @@ export async function fetchTournamentBoard(id: string): Promise<TournamentBoard 
     scores: transformScores(data.scores ?? []),
   };
 }
+
+/** The tournament a round belongs to, if any (kept out of the shared round transform the watch uses). */
+export async function fetchRoundTournamentId(roundId: string): Promise<string | null> {
+  const { data } = await db.from('rounds').select('tournament_id').eq('id', roundId).maybeSingle();
+  return data?.tournament_id ?? null;
+}

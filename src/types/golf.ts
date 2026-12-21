@@ -145,8 +145,6 @@ export interface HoleInfo {
 
 export interface Round {
   id: string;
-  /** Set when this group's round is part of a tournament (lib/tournament). */
-  tournamentId?: string;
   courseId: string;
   courseName: string;
   holes: 9 | 18;

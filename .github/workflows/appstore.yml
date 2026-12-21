@@ -72,6 +72,9 @@ jobs:
     timeout-minutes: 30
     env:
       APP_VERSION: ${{ inputs.app_version }}
+      # On a merge, no version may be open for editing (the last one is live):
+      # skip with a notice; submit-release uploads the screenshots to the new one.
+      SCREENSHOTS_ONLY_IF_OPEN: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -97,9 +100,8 @@ jobs:
     needs: [screenshots]
     if: >-
       always() && needs.screenshots.result != 'failure' &&
-      github.event_name != 'pull_request' && inputs.task != 'screenshots' &&
-      inputs.task != 'certificates' && inputs.task != 'revoke-ci-certificates' &&
-      inputs.task != 'submit-release'
+      (github.event_name == 'push' || inputs.task == 'status' ||
+       inputs.task == 'product-pages')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -127,6 +129,8 @@ jobs:
 
   submit-release:
     # Submits an already-uploaded build plus every draft product page to App Review.
+    # First opens (or creates) the version and uploads the committed screenshots to
+    # it, so a new version has them all (Apple Watch included) before it is submitted.
     if: inputs.task == 'submit-release'
     runs-on: ubuntu-24.04
     env:
@@ -138,7 +142,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node scripts/appstore/product-pages.mjs submit --with-app
+      - name: Open the version and attach the build
+        run: node scripts/appstore/product-pages.mjs prepare
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: ios/App
+      - name: Upload screenshots to that version
+        working-directory: ios/App
+        run: bundle exec fastlane ci_screenshots
+      - name: Submit
+        run: node scripts/appstore/product-pages.mjs submit --with-app
 
   submit-pages:
     # Submits every draft product page as it is now (no screenshot upload, no app version).

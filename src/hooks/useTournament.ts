@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchTournamentBoard } from '@/lib/tournament/api';
+import { fetchRoundTournamentId, fetchTournamentBoard } from '@/lib/tournament/api';
 import { cardsFromRounds } from '@/lib/tournament/fromBoard';
 import { buildLeaderboard } from '@/lib/tournament/leaderboard';
 
@@ -22,4 +22,15 @@ export function useTournament(id: string | undefined) {
     });
   }, [board]);
   return { board, standings, isLoading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+/** The tournament this round is part of, for a link from the round's leaderboard. */
+export function useRoundTournamentId(roundId: string | undefined) {
+  const { data } = useQuery({
+    queryKey: ['round-tournament', roundId],
+    queryFn: () => fetchRoundTournamentId(roundId!),
+    enabled: !!roundId,
+    staleTime: 60_000,
+  });
+  return data ?? null;
 }

@@ -27,7 +27,6 @@ export interface DbRound {
   created_at: string | null;
   tee_sets?: unknown | null;
   mixed_tees?: boolean | null;
-  tournament_id?: string | null;
 }
 
 export interface DbPlayer {
@@ -84,7 +83,6 @@ export function transformRound(db: DbRound): Round {
     presses: [],
     teeSets: (db.tee_sets as TeeSet[] | undefined) ?? undefined,
     mixedTees: db.mixed_tees ?? false,
-    tournamentId: db.tournament_id ?? undefined,
   };
 }
 

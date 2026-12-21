@@ -22,9 +22,11 @@ import { Button } from '@/components/ui/button';
 import { ConnectionStatus } from '@/components/golf/ConnectionStatus';
 import { hapticLight } from '@/lib/haptics';
 import { LeaderHeroCard, StandingRow, RoundMixCard } from '@/components/golf/scorecard/LeaderboardParts';
+import { useRoundTournamentId } from '@/hooks/useTournament';
 
 export default function Leaderboard() {
   const { id } = useParams<{ id: string }>();
+  const tournamentId = useRoundTournamentId(id);
   const navigate = useNavigate();
 
   const {
@@ -288,10 +290,10 @@ export default function Leaderboard() {
             </div>
           </div>
 
-          {round.tournamentId && (
+          {tournamentId && (
             <motion.button
               whileTap={{ scale: 0.9 }}
-              onClick={() => { hapticLight(); navigate(`/tournament/${round.tournamentId}`); }}
+              onClick={() => { hapticLight(); navigate(`/tournament/${tournamentId}`); }}
               className={iconButton}
               aria-label="Tournament leaderboard"
             >

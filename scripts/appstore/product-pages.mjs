@@ -7,6 +7,8 @@ import fs from 'node:fs';
 //   node scripts/appstore/product-pages.mjs sync --submit    ...then send every draft page to App Review
 //   node scripts/appstore/product-pages.mjs submit [--with-app]  one submission: all draft pages (+ the app
 //                                                    version, with APP_BUILD_NUMBER attached)
+//   node scripts/appstore/product-pages.mjs prepare       open (or create) APP_VERSION and attach
+//                                                    APP_BUILD_NUMBER, without submitting
 //
 // Pages are matched by name. A page whose current version is already live or in
 // review gets a new draft version; it is never edited in place.
@@ -133,11 +135,15 @@ async function localization(asc, cfg, versionId, promotionalText) {
 async function syncScreenshots(asc, locId, page) {
   const sets = await asc.all(`/v1/appCustomProductPageLocalizations/${locId}/appScreenshotSets`);
   for (const [type, files] of Object.entries(page.files)) {
-    let set = sets.find((s) => s.attributes.screenshotDisplayType === type);
-    if (set) {
-      const old = await asc.all(`/v1/appScreenshotSets/${set.id}/appScreenshots`);
-      for (const s of old) await asc.del(`/v1/appScreenshots/${s.id}`);
-    } else {
+    let set;
+    // A page can hold more than one set of a type (left by stopped uploads).
+    for (const old of sets.filter((s) => s.attributes.screenshotDisplayType === type)) {
+      // Delete the whole set rather than its screenshots one by one: a stopped
+      // upload can leave screenshots Apple won't list or delete, and the set
+      // then hits the 10-screenshot limit (409 "Too many screenshots").
+      await asc.del(`/v1/appScreenshotSets/${old.id}`);
+    }
+    {
       set = (
         await asc.post('/v1/appScreenshotSets', {
           data: {
@@ -150,6 +156,12 @@ async function syncScreenshots(asc, locId, page) {
         })
       ).data;
     }
+    // Apple can hand back a set that already holds screenshots; clear it.
+    const left = await asc.all(`/v1/appScreenshotSets/${set.id}/appScreenshots`);
+    if (left.length) {
+      console.log(`    ${type}: set ${set.id} came back with ${left.length} screenshots; deleting them`);
+      for (const s of left) await asc.del(`/v1/appScreenshots/${s.id}`);
+    }
     for (const f of files) await asc.uploadScreenshot(set.id, f);
     console.log(`    ${type}: ${files.length} screenshots`);
   }
@@ -158,35 +170,44 @@ async function syncScreenshots(asc, locId, page) {
 // One App Review submission holding every draft custom product page and,
 // with withApp, the editable app version (build attached, release type set).
 // Apple allows one open submission per app, so everything goes in together.
+// The App Store version being released: the open one (or APP_VERSION's),
+// created when the last one is live, with build APP_BUILD_NUMBER attached.
+// Used on its own (`prepare`) so screenshots can be uploaded to a new
+// version before it is submitted (Apple Watch screenshots, for one).
+async function openVersion(asc, appId, env = process.env) {
+  // Filter here, not in the query: Apple's appStoreState filter missed an
+  // open 3.2.1 version.
+  const OPEN = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED']);
+  const versions = (await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS`))
+    .filter((x) => OPEN.has(x.attributes.appStoreState));
+  let v = versions.find((x) => x.attributes.versionString === env.APP_VERSION) || versions[0];
+  // No version open (the last one is live): create the one being built.
+  if (!v && env.APP_VERSION) {
+    v = (await asc.post('/v1/appStoreVersions', {
+      data: {
+        type: 'appStoreVersions',
+        attributes: { platform: 'IOS', versionString: env.APP_VERSION },
+        relationships: { app: { data: { type: 'apps', id: appId } } },
+      },
+    })).data;
+    console.log(`Created app version ${env.APP_VERSION}.`);
+  }
+  if (!v) throw new Error('No app version is open for editing.');
+  if (env.APP_BUILD_NUMBER) {
+    const q = `filter[app]=${appId}&filter[version]=${encodeURIComponent(env.APP_BUILD_NUMBER)}` +
+      `&filter[preReleaseVersion.version]=${encodeURIComponent(v.attributes.versionString)}`;
+    const build = (await asc.get(`/v1/builds?${q}`)).data?.[0];
+    if (!build) throw new Error(`Build ${env.APP_BUILD_NUMBER} of ${v.attributes.versionString} not found.`);
+    await asc.patch(`/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: build.id } });
+    console.log(`Attached build ${env.APP_BUILD_NUMBER} to ${v.attributes.versionString}.`);
+  }
+  return v;
+}
+
 async function submit(asc, appId, { withApp = false, env = process.env } = {}) {
   const items = [];
   if (withApp) {
-    // Filter here, not in the query: Apple's appStoreState filter missed an
-    // open 3.2.1 version.
-    const OPEN = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED']);
-    const versions = (await asc.all(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS`))
-      .filter((x) => OPEN.has(x.attributes.appStoreState));
-    let v = versions.find((x) => x.attributes.versionString === env.APP_VERSION) || versions[0];
-    // No version open (the last one is live): create the one being built.
-    if (!v && env.APP_VERSION) {
-      v = (await asc.post('/v1/appStoreVersions', {
-        data: {
-          type: 'appStoreVersions',
-          attributes: { platform: 'IOS', versionString: env.APP_VERSION },
-          relationships: { app: { data: { type: 'apps', id: appId } } },
-        },
-      })).data;
-      console.log(`Created app version ${env.APP_VERSION}.`);
-    }
-    if (!v) throw new Error('No app version is open for editing.');
-    if (env.APP_BUILD_NUMBER) {
-      const q = `filter[app]=${appId}&filter[version]=${encodeURIComponent(env.APP_BUILD_NUMBER)}` +
-        `&filter[preReleaseVersion.version]=${encodeURIComponent(v.attributes.versionString)}`;
-      const build = (await asc.get(`/v1/builds?${q}`)).data?.[0];
-      if (!build) throw new Error(`Build ${env.APP_BUILD_NUMBER} of ${v.attributes.versionString} not found.`);
-      await asc.patch(`/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: build.id } });
-      console.log(`Attached build ${env.APP_BUILD_NUMBER} to ${v.attributes.versionString}.`);
-    }
+    const v = await openVersion(asc, appId, env);
     // "What's New" on every language the listing already has (the listing is
     // en-CA, so tools that assume en-US fail).
     const notes = (env.RELEASE_NOTES || '').trim();
@@ -414,11 +435,15 @@ async function main() {
     await submit(asc, appId, { withApp: flags.includes('--with-app') });
     return status(asc, appId);
   }
+  if (cmd === 'prepare') {
+    const v = await openVersion(asc, appId);
+    return console.log(`App version ${v.attributes.versionString} is open for editing (${v.attributes.appStoreState}).`);
+  }
   if (cmd === 'unsubmit') {
     await unsubmit(asc, appId);
     return status(asc, appId);
   }
-  throw new Error(`Unknown command ${cmd}. Use status, check, sync, submit or unsubmit.`);
+  throw new Error(`Unknown command ${cmd}. Use status, check, sync, prepare, submit or unsubmit.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
