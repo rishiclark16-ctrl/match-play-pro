@@ -13,6 +13,7 @@ import { Button, HeroCard, Money, Sheet } from '../../ui';
 import { holeView, liveMoney, openingHole, shortName, stepScore, totalHolesOf, type LiveMoney } from './model';
 import { Card, PlayerScoreRow, styles as s } from './parts';
 import { useDemoRound } from './useDemoRound';
+import { WolfBar } from './WolfBar';
 
 export { useDemoRound } from './useDemoRound';
 
@@ -23,7 +24,7 @@ export function ScorecardScreen({ roundId, useRoundHook = useDemoRound }: { roun
 }
 
 function Body({ roundId, useRoundHook }: { roundId: string; useRoundHook: (id: string) => UseRound }) {
-  const { state, setScore, pendingCount } = useRoundHook(roundId);
+  const { state, setScore, pendingCount, finishRound, saveGames } = useRoundHook(roundId);
   const insets = useSafeAreaInsets();
   if (state.status === 'loading') {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
@@ -37,13 +38,23 @@ function Body({ roundId, useRoundHook }: { roundId: string; useRoundHook: (id: s
       </View>
     );
   }
-  return <Card_ data={state.data} stale={state.stale} pendingCount={pendingCount} setScore={setScore} insets={insets} />;
+  return <Card_ data={state.data} stale={state.stale} pendingCount={pendingCount} setScore={setScore} finishRound={finishRound} saveGames={saveGames} insets={insets} />;
 }
 
-function Card_({ data, stale, pendingCount, setScore, insets }: {
+function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, insets }: {
   data: RoundData; stale: boolean; pendingCount: number; insets: { top: number; bottom: number };
-  setScore: UseRound['setScore'];
+  setScore: UseRound['setScore']; finishRound: UseRound['finishRound']; saveGames: UseRound['saveGames'];
 }) {
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const onFinish = async () => {
+    setFinishing(true); setFinishError(null);
+    const res = await finishRound();
+    setFinishing(false);
+    if (res.ok) { setConfirmFinish(false); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }
+    else setFinishError(res.message);
+  };
   const total = totalHolesOf(data);
   const [hole, setHole] = useState(() => openingHole(data));
   const [sheet, setSheet] = useState(false);
@@ -72,10 +83,11 @@ function Card_({ data, stale, pendingCount, setScore, insets }: {
   };
   const canScore = data.canScore;
   const isLast = hole >= total;
+  const finished = data.round.status === 'complete';
 
   return (
     <View style={{ flex: 1, backgroundColor: color.ground }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: space.gutter, paddingBottom: 140 + insets.bottom }} {...pan.panHandlers}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: space.gutter, paddingBottom: 230 + insets.bottom }} {...pan.panHandlers}>
         <Text style={{ fontSize: 15, color: color.mutedText, fontFamily: font.medium, fontWeight: '500', marginBottom: 10 }} numberOfLines={1}>
           {data.round.courseName}
         </Text>
@@ -101,20 +113,39 @@ function Card_({ data, stale, pendingCount, setScore, insets }: {
           ))}
         </Card>
 
-        <MoneyStrip money={money} onPress={() => setSheet(true)} />
+        <WolfBar data={data} hole={hole} saveGames={saveGames} onGoToHole={go} />
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.gutter, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: color.ground, borderTopWidth: 1, borderTopColor: color.hairline }}>
-        <Pressable accessibilityRole="button" onPress={() => go(hole + 1)} disabled={isLast}
-          style={({ pressed }) => ({ height: touch.cta, borderRadius: radius.cta, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: isLast ? color.muted : view.complete ? color.forest : color.ink, opacity: pressed ? 0.85 : 1 })}>
-          <Text style={{ fontSize: 18, fontFamily: font.bold, fontWeight: '700', color: isLast ? color.mutedText : color.onForest }}>
-            {isLast ? 'Last hole' : `Next hole · ${hole + 1}`}
-          </Text>
-        </Pressable>
+        <MoneyStrip money={money} onPress={() => setSheet(true)} />
+        {isLast && finished ? (
+          <View style={{ height: touch.cta, borderRadius: radius.cta, alignItems: 'center', justifyContent: 'center', backgroundColor: color.muted }}>
+            <Text style={{ fontSize: 18, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>Round finished</Text>
+          </View>
+        ) : isLast && canScore ? (
+          <Button label="Finish round" variant="primary" onPress={() => { setFinishError(null); setConfirmFinish(true); }} />
+        ) : isLast ? (
+          <View style={{ minHeight: touch.cta, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 16, fontFamily: font.semibold, color: color.mutedText }}>The scorekeeper finishes the round</Text>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => go(hole + 1)}
+            style={({ pressed }) => ({ height: touch.cta, borderRadius: radius.cta, alignItems: 'center', justifyContent: 'center',
+              backgroundColor: view.complete ? color.forest : color.ink, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ fontSize: 18, fontFamily: font.bold, fontWeight: '700', color: color.onForest }}>{`Next hole · ${hole + 1}`}</Text>
+          </Pressable>
+        )}
       </View>
 
       <BreakdownSheet visible={sheet} money={money} onClose={() => setSheet(false)} />
+      <Sheet visible={confirmFinish} onClose={() => setConfirmFinish(false)} title="Finish the round?">
+        <Text style={{ fontSize: 16, color: color.mutedText }}>
+          {view.complete ? 'Everyone has a score on every hole.' : 'Some holes have no score yet. They won\'t count.'} Money settles up on the results.
+        </Text>
+        {finishError && <Text accessibilityRole="alert" style={{ fontSize: 15, color: color.loss }}>{finishError}</Text>}
+        <Button label="Finish round" onPress={onFinish} loading={finishing} />
+        <Button label="Keep scoring" variant="muted" onPress={() => setConfirmFinish(false)} />
+      </Sheet>
     </View>
   );
 }
@@ -153,26 +184,27 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
   );
 }
 
+/** Compact, pinned above the CTA so it stays on screen on an iPhone SE. */
 function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void }) {
   const allEven = money.players.every(p => Math.abs(p.total) < 0.005);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Live money. Shows who's up by game." onPress={onPress} style={{ marginTop: space.section }}>
-      <Card style={{ padding: 16 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <Text style={{ fontSize: 16, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>{money.final ? 'Final money' : 'Live money'}</Text>
-          <Text style={{ fontSize: 14, color: color.mutedText }}>{money.final ? 'All holes' : `Thru ${money.throughHole}`} · Details ›</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Live money. Shows who's up by game." onPress={onPress} testID="money-strip"
+      style={({ pressed }) => ({ marginBottom: 10, minHeight: touch.min, borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline,
+        backgroundColor: color.surface, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+        <Text style={{ fontSize: 13, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>{money.final ? 'Final money' : `Live money · thru ${money.throughHole}`}</Text>
+        <Text style={{ fontSize: 13, color: color.mutedText }}>Details ›</Text>
+      </View>
+      {allEven ? <Text style={{ fontSize: 15, color: color.ink }}>All even</Text> : (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {money.players.map(p => (
+            <View key={p.id} style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 12, color: color.mutedText }} numberOfLines={1}>{shortName(p.name).split(' ')[0]}</Text>
+              <Money amount={p.total} style={{ fontSize: 17, lineHeight: 22, fontFamily: font.bold }} />
+            </View>
+          ))}
         </View>
-        {allEven ? <Text style={{ fontSize: 16, color: color.ink }}>All even</Text> : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
-            {money.players.map(p => (
-              <View key={p.id} style={{ width: '50%', paddingRight: 8 }}>
-                <Text style={{ fontSize: 14, color: color.mutedText }} numberOfLines={1}>{shortName(p.name)}</Text>
-                <Money amount={p.total} variant="score" style={{ fontSize: 24, lineHeight: 30 }} />
-              </View>
-            ))}
-          </View>
-        )}
-      </Card>
+      )}
     </Pressable>
   );
 }
