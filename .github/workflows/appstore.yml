@@ -21,7 +21,7 @@ on:
       task:
         description: 'What to do'
         type: choice
-        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit, event, event-status, offer-codes]
+        options: [status, product-pages, screenshots, certificates, revoke-ci-certificates, submit-release, submit-pages, unsubmit-pages, listing, listing-promo, nominate, nominate-submit, event, event-status, offer-codes, offer-codes-create]
         default: status
       submit_pages:
         description: 'product-pages: also send the pages to App Review'
@@ -128,13 +128,15 @@ jobs:
       - run: node scripts/appstore/certs.mjs ${{ inputs.task == 'revoke-ci-certificates' && 'revoke-ci' || 'list' }}
 
   offer-codes:
-    if: inputs.task == 'offer-codes'
+    if: inputs.task == 'offer-codes' || inputs.task == 'offer-codes-create'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node scripts/appstore/offers.mjs
+      - run: node scripts/appstore/offers.mjs ${{ inputs.task == 'offer-codes-create' && 'create' || '' }}
+        env:
+          OFFER_CODE: MATCHNEW
 
   submit-release:
     # Submits an already-uploaded build plus every draft product page to App Review.
