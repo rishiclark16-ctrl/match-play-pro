@@ -64,6 +64,8 @@ iPhone (Capacitor app)                         Apple Watch (SwiftUI, watchOS 10+
 
 ## Before the first release with the watch app
 
+**Status (2026-12-21):** merged to `main` (PR #49). **TestFlight 3.6 (9)** contains the watch app. Not yet submitted to App Review.
+
 1. ~~Deploy `watch-api`~~ Done: v2, 2026-12-10 (Supabase MCP `deploy_edge_function` with `index.ts` + `engine.bundle.js`; `verify_jwt` stays on; redeploy the same way after a bundle rebuild). Pairing on a real iPhone + Apple Watch **works** (owner, 2026-12-16, TestFlight 3.5 (10)): the watch signed in through the `generateLink` → `/auth/v1/verify` exchange and showed the live round's scores.
 2. ~~Bundle ID and signing~~ Done: `ci_beta` registered `dev.matchgolf.app.watchkitapp` and cloud signing signed both targets in the first TestFlight build with the watch, **3.5 (10)**, 2026-12-11 (dispatched on the watch branch). See [Building and shipping](#building-and-shipping).
 3. ~~Apple Watch screenshots~~ Committed 2026-12-16: `01…04_WatchUltra_0N.png` (rounds, hole, score entry, money; 422×514, from the `Apple Watch` run on `ff59e25`) in `ios/App/fastlane/screenshots/en-US/`. They reach App Store Connect when the App Store task `submit-release` runs: see [App Store screenshots](#app-store-screenshots).
