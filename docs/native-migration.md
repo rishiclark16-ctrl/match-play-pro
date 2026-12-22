@@ -241,3 +241,42 @@ Purchases are iPhone only (`supported()` in `services/purchases.ts`), so Android
 ### Before a Play release
 
 Upload keystore and an AAB with all ABIs (the template signs release builds with the debug key); Play data safety and account-deletion forms; Apple sign-in isn't offered on Android (email only, so Apple-only accounts can't sign in there); walk every screen on a device (keyboard avoidance, including inside sheets, has not been seen on an Android device; five screens in auth/profile/builder still avoid the keyboard on iPhone only); Maestro on an emulator.
+Upload keystore and an AAB with all ABIs (the template signs release builds with the debug key); Play data safety and account-deletion forms; Apple sign-in isn't offered on Android (email only, so Apple-only accounts can't sign in there); walk every screen on a device (keyboard avoidance is only set for iOS); Maestro on an emulator.
+
+## Backend for the native app (read-only check of production, 2026-12-22)
+
+Checked against project `puqgbsxabcyxrbwwoznn`. **Nothing was applied, deployed or written.**
+
+**Present:** every table and RPC the native app calls, including `finish_round`, `set_round_games`, `list_open_seats`, `claim_guest_seat`, `mark_tutorial_seen` and the tournament RPCs, all executable by `authenticated`. Realtime publishes `rounds`, `players`, `scores`, `presses`, `prop_bets`, `round_messages`, `watch_party_members` and `watch_party_messages`; tournaments use a private broadcast, whose policy exists. The policies allow the normal cases of `device_tokens` upsert (`android` passes the platform check), `content_reports`, `group_settlements` (payer or group owner), `personal_game_formats` (own rows, public read) and `round_spectators`.
+
+**Gaps, with a migration written for each (owner approves, then apply):**
+
+| Migration | Gap | Effect today |
+|---|---|---|
+| `20261223000000_realtime_round_comments` | `round_comments` is not in `supabase_realtime` | New comments appear only after a reload |
+| `20261223000100_avatars_select_own` | No SELECT policy on `storage.objects`, which an `upsert: true` upload needs | Avatar upload is refused (web and native). No avatar object is newer than 2026-04-21; the policy was dropped 2026-04-27 |
+| `20261223000200_device_token_reassign` | A token left under another account can't be upserted | The second account on a phone gets no pushes |
+
+The last two were reproduced and then fixed on a throwaway local Postgres with stand-in tables (each file also runs twice cleanly). Not tried against Supabase's storage service.
+
+**Edge functions (deploy needs approval):**
+
+| Function | Deployed | Repo |
+|---|---|---|
+| `send-push` | v17, APNs only | Adds FCM (`fcm.ts`, secret `FCM_SERVICE_ACCOUNT`). Behind |
+| `weekly-recap` | v9, reads every token | Reads `platform = 'ios'` only. Behind |
+| `speech-to-text` | v15 | Matches (read through, not byte-compared) |
+
+Deploy `send-push` and `weekly-recap` before any Android user (see "Android").
+
+**Not checkable from here:** edge function secrets. `device_tokens` has **0 rows** in production. One possible cause: if `APNS_ENV` is not `production`, APNs rejects App Store tokens as `BadDeviceToken` and `send-push` deletes them. Check that secret, and `REVENUECAT_SECRET_KEY`, in the dashboard.
+
+**Not fixable by migration:** Supabase cannot filter realtime DELETE events, so the `round_id` filters don't deliver a cleared score or deleted message to other phones reliably (not tested).
+
+**Policies looser than they should be (web and native; unchanged, owner to decide):**
+- `house_games` insert checks only `owner_id`, so any user can create one for any group without one.
+- `group_settlements` insert accepts `from_profile_id = me` for any group; `group_ledger_entries` insert accepts any creator of the round, for any group.
+- `friendships` update lets the requester accept their own request.
+- The `weekly-recap` secret is written in `20260415000002_weekly_recap_cron.sql`: rotate it.
+
+**Also:** a second `round_spectators` upsert of the same row is refused (no UPDATE policy); the app ignores it and the row already exists. Production has `site_waitlist`, `tournament_live`, `tournament_v3` and the `plan-tournament` functions, which this branch doesn't contain.
