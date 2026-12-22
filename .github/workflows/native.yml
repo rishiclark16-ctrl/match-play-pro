@@ -7,10 +7,10 @@ name: Native (Expo)
 on:
   push:
     branches: [main, 'claude/friendly-davinci-nu41nj']
-    paths: ['native/**', 'src/lib/**', 'src/types/**', 'tests/qa/fixtures.ts', 'tests/native/**', '.github/workflows/native.yml']
+    paths: ['native/**', 'src/lib/**', 'src/types/**', 'tests/qa/fixtures.ts', 'tests/native/**', 'ios/App/MatchWatch/**', '.github/workflows/native.yml']
   pull_request:
     branches: [main]
-    paths: ['native/**', 'src/lib/**', 'src/types/**', 'tests/qa/fixtures.ts', 'tests/native/**', '.github/workflows/native.yml']
+    paths: ['native/**', 'src/lib/**', 'src/types/**', 'tests/qa/fixtures.ts', 'tests/native/**', 'ios/App/MatchWatch/**', '.github/workflows/native.yml']
   workflow_dispatch:
 
 concurrency:
@@ -98,9 +98,13 @@ jobs:
           # Baked into the JS bundle at build time: the app talks to the fake backend, never production.
           EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           CI: "1"
+        # app.json runs plugins/withWatchApp.js, so the project has the MatchWatch target
+        # (watchOS, embedded via "Embed Watch Content"); the app scheme builds it too.
         run: npx expo prebuild --platform ios --clean
-        # TODO (docs/native-migration.md, switch blocker 2): once the watch config plugin
-        # exists, prebuild adds the MatchWatch target and this build embeds it.
+
+      - name: Check the watch target is in the prebuilt project
+        working-directory: native
+        run: node plugins/withWatchApp.js --check ios
 
       - name: Allow plain http to the local fake backend (test build only)
         working-directory: native/ios
@@ -135,12 +139,24 @@ jobs:
           xcodebuild -workspace "$WS" -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
-            || { grep -E "(error|fatal error): " build.log | sort -u | head -50; tail -n 60 build.log; exit 1; }
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || BUILD_FAILED=1
+          ERRORS=$(grep -E "(error|fatal error): " build.log | sort -u | head -50 || true)
+          if [ -n "${BUILD_FAILED:-}" ]; then
+            { echo "### iOS + watch build failed"; echo '```'; echo "${ERRORS:-no compiler error lines; see the log tail}"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "$ERRORS" | while read -r l; do [ -n "$l" ] && echo "::error::$l"; done
+            tail -n 60 build.log; exit 1
+          fi
           tail -n 15 build.log
           APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
           echo "APP_PATH=$PWD/$APP" >> $GITHUB_ENV
           ls "$APP" | head -30
+          # The watch app must be embedded, built for the watchOS simulator.
+          W="$APP/Watch/MatchWatch.app"
+          [ -d "$W" ] || { echo "::error::MatchWatch.app is not embedded in $APP/Watch"; echo "### Watch app missing from the build" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          PLAT=$(/usr/libexec/PlistBuddy -c "Print :DTPlatformName" "$W/Info.plist" 2>/dev/null || echo "?")
+          echo "watch platform: $PLAT"
+          [ "$PLAT" = "watchsimulator" ] || { echo "::error::watch app built for $PLAT, expected watchsimulator"; exit 1; }
+          echo "Watch app embedded ($PLAT)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Boot simulator
         run: |

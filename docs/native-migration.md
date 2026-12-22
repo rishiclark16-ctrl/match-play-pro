@@ -65,9 +65,10 @@ The gates above still apply. On top of them:
 3. `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` must be equal on the app and watch targets. Keep fastlane `ci_beta`'s `sync_watch_versions!`, `register_watch_bundle_id!` and `watch_ipa_check`, or reproduce them in EAS.
 4. Phone side of pairing: a **local Expo Module (Swift)**. Copy `WatchSessionHub` from `ios/App/App/WatchBridgePlugin.swift` unchanged and activate it early from an `AppDelegateSubscriber`. Same JS API as today: `status()`, `sendPairing({tokenHash, userId})`, `signOut()`, events `needsPairing` and `statusChanged`; emit the pending ask on `OnStartObserving`. Then `src/lib/watchBridge.ts` swaps `registerPlugin` for the module.
 5. In `xcodebuild` never pass `-sdk iphonesimulator`; use `-destination 'generic/platform=iOS Simulator'` (the flag breaks the embedded watch build). `native.yml` follows this.
-6. Do not change `testflight.yml` or `appstore.yml` (the 3.6 release with the watch is pending). `native.yml` is separate and pins Xcode 26.3 like them.
+6. Do not change `testflight.yml` or `appstore.yml` (the 3.6 release with the watch is pending). `native.yml` is separate and uses the newest stable Xcode (Expo 58 does not build under 26.3); `native-testflight.yml` refuses 26.2 (watch export bug).
 
 Blockers 2 and 4 are built (`plugins/withWatchApp.js`, `modules/watch-bridge`) but have not been signed or paired on hardware from the native app.
+`native.yml` builds the watch: prebuild runs `withWatchApp.js`, a step runs `--check` on the result, the unsigned simulator build embeds `MatchWatch.app` (the step fails unless it is in `Watch/` and built for `watchsimulator`), and compiler errors go to the job summary. Never run on CI yet.
 
 ### Deep links (must keep working)
 
