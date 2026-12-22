@@ -41,7 +41,7 @@ async function fetchRound(roundId: string): Promise<Raw | 'not_found'> {
     createdAt: row.created_at ? new Date(row.created_at) : new Date(),
   }));
   return {
-    round: { ...transformRound(r), presses },
+    round: { ...transformRound(r), presses, createdBy: r.created_by ?? null },
     players: (pl.data ?? []).map(p => transformPlayer(p)),
     scores: (sc.data ?? []).map(s => transformScore(s)),
     presses, propBets,

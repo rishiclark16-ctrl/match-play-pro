@@ -9,6 +9,7 @@ import { supabase } from '../../supabase';
 import { useAuth, createRound } from '../../data';
 import { useSubscription } from '../subscription';
 import { requestPushPermission } from '../push';
+import { trackRoundCreated } from '../../services/analytics';
 import { generateId } from '@/types/golf';
 import { localParse } from '@/lib/roundPlan/localParse';
 import { planRoundWithAI, reportPlanFallback, type InvokePlanRound } from '@/lib/planRoundClient';
@@ -114,6 +115,7 @@ export function useRoundBuilder() {
     setFailure(null);
     const res = await createRound(draftToCreateInput(draft, generateId()));
     if (res.ok) {
+      trackRoundCreated({ roundId: res.roundId, guests: draft.players.filter((p, i) => i > 0 && !p.profileId).length, holes: draft.holes, playerCount: draft.players.length, gameTypes: draft.games.map(g => g.type), hasStakes: draft.games.some(g => (g.stakes ?? 0) > 0) });
       void askPushOnce(userId);
       return res.roundId;
     }
