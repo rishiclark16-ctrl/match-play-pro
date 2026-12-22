@@ -24,7 +24,7 @@ export function Notices({ notices }: { notices: Extras['notices'] }) {
 
 function TransferRow({ t, to }: { t: Transfer; to?: string }) {
   return (
-    <View style={row}>
+    <View accessible style={row}>
       <Text style={{ flexShrink: 1 }}>{`${first(t.from)} pays ${to ?? first(t.to)}`}</Text>
       <Text tone={color.forest} style={{ fontVariant: ['tabular-nums'] }}>{dollars(t.amount)}</Text>
     </View>
@@ -35,7 +35,7 @@ export function GhostPot({ entries, total }: { entries: Transfer[]; total: numbe
   if (total <= 0.004) return null;
   return (
     <Card>
-      <Text variant="label">{`Ghost pot · ${dollars(total)}`}</Text>
+      <Text variant="label" accessibilityRole="header">{`Ghost pot · ${dollars(total)}`}</Text>
       {entries.map(t => <TransferRow key={`${t.from}-${t.to}`} t={t} to="the pot" />)}
       <Text variant="caption" muted>Settled outside the round.</Text>
     </Card>
@@ -50,7 +50,7 @@ export function HouseGame({ extras, courseName, date }: { extras: Extras; course
   };
   return (
     <Card>
-      <Text variant="label">House game</Text>
+      <Text variant="label" accessibilityRole="header">House game</Text>
       {extras.houseGame.map(t => <TransferRow key={`${t.from}-${t.to}`} t={t} />)}
       <Button label="Share house game results" variant="muted" onPress={share} style={{ marginTop: 8 }} />
     </Card>
@@ -61,9 +61,9 @@ export function CustomRules({ rules }: { rules: Extras['customRules'] }) {
   if (!rules.length) return null;
   return (
     <Card>
-      <Text variant="label">Custom rules · settle by hand</Text>
+      <Text variant="label" accessibilityRole="header">Custom rules · settle by hand</Text>
       {rules.map(r => (
-        <View key={r.id} style={row}>
+        <View key={r.id} accessible style={row}>
           <View style={{ flex: 1 }}>
             <Text>{r.label}</Text>
             {r.description ? <Text variant="caption" muted>{r.description}</Text> : null}
@@ -79,9 +79,9 @@ export function JunkBets({ extras }: { extras: Extras }) {
   if (!extras.junk.length) return null;
   return (
     <Card>
-      <Text variant="label">{`Junk bets · ${extras.junk.length} logged`}</Text>
+      <Text variant="label" accessibilityRole="header">{`Junk bets · ${extras.junk.length} logged`}</Text>
       {extras.junk.map(b => (
-        <View key={b.id} style={row}>
+        <View key={b.id} accessible style={row}>
           <View style={{ flex: 1 }}>
             <Text>{`${b.icon} ${b.label} · Hole ${b.hole}`}</Text>
             {b.winner ? <Text variant="caption" muted>{first(b.winner)}</Text> : null}
@@ -90,7 +90,7 @@ export function JunkBets({ extras }: { extras: Extras }) {
         </View>
       ))}
       {extras.junkSummary.map(e => (
-        <View key={e.id} style={row}>
+        <View key={e.id} accessible style={row}>
           <Text muted>{first(e.name)}</Text>
           {e.net === 0 ? <Text muted>Even</Text> : <Money amount={e.net} />}
         </View>

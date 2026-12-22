@@ -50,11 +50,11 @@ export function GroupTab({ roundId, courseName, settlements, players }: {
     <View style={{ gap: 8 }}>
       <Button label="Add to group tab" variant="muted" loading={adding}
         onPress={() => (groups.length === 1 ? add(groups[0].id) : setPicking(true))} />
-      {error && <Text tone={color.loss}>{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss}>{error}</Text>}
       <Sheet visible={picking} onClose={() => setPicking(false)} title="Add to which group?">
         <ScrollView style={{ maxHeight: 360 }}>
           {groups.map(g => (
-            <Pressable key={g.id} accessibilityRole="button" onPress={() => add(g.id)}
+            <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.members} members`} onPress={() => add(g.id)}
               style={({ pressed }) => [{ minHeight: touch.min + 8, flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { opacity: 0.6 }]}>
               <Text style={{ flex: 1 }} numberOfLines={1}>{g.name}</Text>
               <Text variant="caption" muted>{`${g.members} members`}</Text>

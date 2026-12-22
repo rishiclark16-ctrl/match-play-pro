@@ -13,7 +13,7 @@ import type { SetupState } from './setupModel';
 type Props = { s: SetupState; x: SetupExtras; set: (fn: (x: SetupExtras) => SetupExtras) => void };
 
 const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
-const input = { minHeight: touch.min, width: 64, textAlign: 'center', borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.surface, fontFamily: font.medium, fontSize: 16, color: color.ink } as const;
+const input = { minHeight: touch.min, minWidth: 64, textAlign: 'center', borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.surface, fontFamily: font.medium, fontSize: 16, color: color.ink } as const;
 
 function teesOf(s: SetupState): CourseTee[] {
   return s.course?.tees?.male?.length ? s.course.tees.male : s.course?.tees?.female ?? [];
@@ -24,7 +24,7 @@ export function NineChoice({ s, x, set }: Props) {
   if (s.holes !== 9 || (s.tee?.holes?.length ?? 18) < 18) return null;
   return (
     <View style={{ gap: 8 }}>
-      <Text variant="label">Which nine?</Text>
+      <Text variant="label" accessibilityRole="header">Which nine?</Text>
       <View style={row}>
         {(['front', 'back'] as const).map(n => (
           <View key={n} testID={`setup-nine-${n}`}><Chip label={n === 'front' ? 'Front 9' : 'Back 9'} active={x.nine === n} onPress={() => set(v => ({ ...v, nine: n }))} /></View>
@@ -40,7 +40,7 @@ export function PlayerHandicaps({ s, x, set }: Props) {
   return (
     <Card testID="setup-handicaps">
       <View style={{ gap: 8 }}>
-        <Text variant="label">Handicaps</Text>
+        <Text variant="label" accessibilityRole="header">Handicaps</Text>
         <View style={row}>
           <View testID="setup-hcp-auto"><Chip label="From the course" active={x.handicapMode === 'auto'} onPress={() => set(v => ({ ...v, handicapMode: 'auto' }))} /></View>
           <View testID="setup-hcp-manual"><Chip label="Strokes by hand" active={x.handicapMode === 'manual'} onPress={() => set(v => ({ ...v, handicapMode: 'manual' }))} /></View>
@@ -62,7 +62,7 @@ export function PlayerHandicaps({ s, x, set }: Props) {
               </View>
               {x.mixedTees ? (
                 <View style={row}>
-                  {tees.map(t => <Chip key={t.tee_name} label={t.tee_name} active={teeName === t.tee_name} onPress={() => set(v => ({ ...v, playerTee: { ...v.playerTee, [p.key]: t.tee_name } }))} />)}
+                  {tees.map(t => <Chip key={t.tee_name} label={t.tee_name} accessibilityLabel={`${p.name}, ${t.tee_name} tees`} active={teeName === t.tee_name} onPress={() => set(v => ({ ...v, playerTee: { ...v.playerTee, [p.key]: t.tee_name } }))} />)}
                 </View>
               ) : null}
             </View>
@@ -80,13 +80,13 @@ export function BestBallTeams({ s, x, set }: Props) {
   return (
     <Card testID="setup-bestball-teams">
       <View style={{ gap: 8 }}>
-        <Text variant="label">Best ball teams</Text>
+        <Text variant="label" accessibilityRole="header">Best ball teams</Text>
         <Text variant="caption" muted>Tap a player to switch teams</Text>
         {s.players.map((p, i) => {
           const team = a.playerIds.includes(p.key) ? 'A' : 'B';
           return (
             <View key={p.key} testID={`setup-bb-player-${i}`}>
-              <Chip label={`${p.name} · Team ${team}`} active={team === 'A'} onPress={() => set(v => ({ ...v, bestBallTeam: { ...v.bestBallTeam, [p.key]: team === 'A' ? 'B' : 'A' } }))} />
+              <Chip label={`${p.name} · Team ${team}`} accessibilityLabel={`${p.name}, Team ${team}. Switch team`} active={team === 'A'} onPress={() => set(v => ({ ...v, bestBallTeam: { ...v.bestBallTeam, [p.key]: team === 'A' ? 'B' : 'A' } }))} />
             </View>
           );
         })}
@@ -100,14 +100,14 @@ export function GameOptions({ s, x, set }: Props) {
   return (
     <Card testID="setup-game-options">
       <View style={{ gap: 8 }}>
-        <Text variant="label">Scoring</Text>
+        <Text variant="label" accessibilityRole="header">Scoring</Text>
         <View style={row}>
           <View testID="setup-net"><Chip label="Net (with handicaps)" active={x.net} onPress={() => set(v => ({ ...v, net: true }))} /></View>
           <View testID="setup-gross"><Chip label="Gross" active={!x.net} onPress={() => set(v => ({ ...v, net: false }))} /></View>
         </View>
         {s.games.wolf.on ? (
           <>
-            <Text variant="label">Blind wolf pays</Text>
+            <Text variant="label" accessibilityRole="header">Blind wolf pays</Text>
             <View style={row}>
               {([2, 3] as const).map(m => <View key={m} testID={`setup-blind-${m}`}><Chip label={`${m}×`} active={x.blindWolfMultiplier === m} onPress={() => set(v => ({ ...v, blindWolfMultiplier: m }))} /></View>)}
             </View>

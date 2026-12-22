@@ -69,7 +69,7 @@ export function PlayScreen() {
       {b.draft ? (
         <Sheet visible={courseOpen} onClose={() => setCourseOpen(false)} title="Pick the course">
           {b.draft.courseChoices.length ? b.draft.courseChoices.map(c => (
-            <Card key={c.id} onPress={() => { setCourseOpen(false); void b.update({ course: c }); }} accessibilityLabel={`Play ${c.club_name}`}>
+            <Card key={c.id} onPress={() => { setCourseOpen(false); void b.update({ course: c }); }} accessibilityLabel={`Play ${c.club_name}${c.location?.city ? `, ${c.location.city}` : ''}`}>
               <Text variant="body">{c.club_name}</Text>
               {c.location?.city ? <Text variant="caption" muted>{[c.location.city, c.location.state].filter(Boolean).join(', ')}</Text> : null}
             </Card>
@@ -100,7 +100,7 @@ function PlayMic({ text, setText, disabled }: { text: string; setText: (s: strin
   return (
     <View style={{ alignItems: 'flex-end', gap: 4 }}>
       <MicButton testID="play-mic" phase={speech.phase} label="Speak" onPress={() => void onPress()} />
-      {speech.error ? <Text variant="caption" tone={color.loss}>{speech.error}</Text> : null}
+      {speech.error ? <Text variant="caption" accessibilityRole="alert" tone={color.loss}>{speech.error}</Text> : null}
     </View>
   );
 }
@@ -120,15 +120,15 @@ function Composer({ text, setText, thinking, ready, failure, onSubmit, bottom }:
           <PlayMic text={text} setText={setText} disabled={thinking} />
         </View>
       </View>
-      {failure ? <Text tone={color.loss}>{failure}</Text> : null}
+      {failure ? <Text accessibilityRole="alert" tone={color.loss}>{failure}</Text> : null}
       {thinking ? (
-        <View testID="play-thinking" style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <View testID="play-thinking" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <ActivityIndicator color={color.forest} /><Text muted>Setting it up…</Text>
         </View>
       ) : <Button testID="play-submit" label="Set it up" onPress={onSubmit} disabled={!ready || text.trim().length < 3} />}
       {!text && !thinking ? (
         <View style={{ gap: space.row }}>
-          <Text variant="label">Try saying</Text>
+          <Text variant="label" accessibilityRole="header">Try saying</Text>
           {EXAMPLES.map(e => (
             <Card key={e} onPress={() => setText(e)} accessibilityLabel={`Use example: ${e}`}><Text>{e}</Text></Card>
           ))}
@@ -145,7 +145,7 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
   if (d.notARound) {
     return (
       <View testID="play-not-a-round" style={{ padding: space.gutter, gap: space.section }}>
-        <Text variant="title">That doesn't sound like a round</Text>
+        <Text variant="title" accessibilityRole="header">That doesn't sound like a round</Text>
         <Text muted>Say the course, who's playing and the game. For example: "{EXAMPLES[0]}".</Text>
         <Button label="Say it again" onPress={onAgain} />
       </View>
@@ -165,22 +165,22 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
           </View>
         ))}
         {hint ? <Text muted>{hint}</Text> : null}
-        <Text variant="label">Course</Text>
-        <Card testID="play-course" onPress={onCourse} accessibilityLabel="Change course">
+        <Text variant="label" accessibilityRole="header">Course</Text>
+        <Card testID="play-course" onPress={onCourse} accessibilityLabel={`Change course, ${d.course ? courseNameFor(d) : d.courseQuery ? `no match for ${d.courseQuery}` : 'none picked'}`}>
           <Text variant="body">{d.course ? courseNameFor(d) : d.courseQuery ? `No match for "${d.courseQuery}"` : 'Pick a course'}</Text>
           <Text variant="caption" muted>{d.holes} holes{d.slope ? ` · slope ${d.slope}` : ''}</Text>
         </Card>
-        <Text variant="label">Players</Text>
+        <Text variant="label" accessibilityRole="header">Players</Text>
         <Card testID="play-players">
           {d.players.map(p => (
             <Text key={p.key} variant="body">{p.name}{p.kind === 'guest' ? ' (guest)' : ''}{p.handicap != null ? ` · ${p.handicap}` : ''}</Text>
           ))}
         </Card>
-        <Text variant="label">Games</Text>
+        <Text variant="label" accessibilityRole="header">Games</Text>
         {d.games.length ? d.games.map(g => {
           const key = d.gameKeys[g.id];
           return (
-            <Card key={g.id} testID="play-game" onPress={key ? () => onStake(key) : undefined} accessibilityLabel={`${gameLine(g)}, change amount`}>
+            <Card key={g.id} testID="play-game" onPress={key ? () => onStake(key) : undefined} accessibilityLabel={key ? `${gameLine(g)}, change amount` : gameLine(g)}>
               <Text variant="body">{gameLine(g)}</Text>
             </Card>
           );
@@ -188,7 +188,7 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
         {d.assumptions.map((a, n) => <Text key={n} variant="caption" muted>• {a.message}</Text>)}
         {d.notes.length ? (
           <View testID="play-not-set-up" style={{ gap: space.row }}>
-            <Text variant="label">Not set up</Text>
+            <Text variant="label" accessibilityRole="header">Not set up</Text>
             {d.notes.map((note, n) => (
               <Card key={`${note.said}-${n}`}>
                 <Text variant="body">{note.said}</Text>
@@ -204,7 +204,7 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
         ) : null}
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.gutter, paddingBottom: Math.max(bottom, 16) + 8, backgroundColor: color.ground, borderTopWidth: 1, borderTopColor: color.hairline, gap: 6 }}>
-        {failure ? <Text tone={color.loss}>{failure}</Text> : null}
+        {failure ? <Text accessibilityRole="alert" tone={color.loss}>{failure}</Text> : null}
         <Button testID="play-tee-off" label={ready ? 'Tee off' : 'Fix the red items first'} onPress={onTeeOff} disabled={!ready || creating} loading={creating} />
       </View>
     </View>

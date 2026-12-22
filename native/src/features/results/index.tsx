@@ -34,12 +34,12 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
   useBigSettlementNotifier(data, results, state.status === 'ready' && state.stale);
   useReviewPrompt(useMemo(() => (data && results ? reviewCandidate(data, results.settlements, userId) : null), [data, results, userId]));
   if (state.status === 'loading') {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator accessibilityLabel="Loading" color={color.forest} size="large" /></View>;
   }
   if (state.status === 'error' || !results) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: color.ground }}>
-        <Text variant="title">Couldn't load this round</Text>
+        <Text variant="title" accessibilityRole="header">Couldn't load this round</Text>
         {state.status === 'error' && <Text muted style={{ marginTop: 8, textAlign: 'center' }}>{state.message}</Text>}
         {state.status === 'error' && <Button label="Try again" variant="forest" onPress={state.retry} style={{ marginTop: 20 }} />}
       </View>
@@ -70,9 +70,9 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
         <JunkBets extras={results.extras} />
         {results.games.map(g => (
           <Card key={g.game}>
-            <Text variant="label">{g.game}</Text>
+            <Text variant="label" accessibilityRole="header">{g.game}</Text>
             {g.players.map(p => (
-              <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+              <View key={p.id} accessible style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                 <Text>{p.name}</Text><Money amount={p.amount} />
               </View>
             ))}
@@ -109,7 +109,7 @@ function Winner({ r }: { r: Results }) {
 function SettleUp({ r }: { r: Results }) {
   return (
     <Card>
-      <Text variant="label">Settle up</Text>
+      <Text variant="label" accessibilityRole="header">Settle up</Text>
       {r.settle.length === 0 ? <Text style={{ marginTop: 6 }}>All square. Nobody owes anything.</Text> :
         r.settle.map((s, i) => (
           <View key={i} testID="settle-row" accessible accessibilityLabel={`${s.from} pays ${s.to} ${s.label}`}
@@ -125,16 +125,16 @@ function SettleUp({ r }: { r: Results }) {
 function Standings({ r }: { r: Results }) {
   return (
     <Card>
-      <Text variant="label">{r.useNet ? 'Final standings · net' : 'Final standings'}</Text>
+      <Text variant="label" accessibilityRole="header">{r.useNet ? 'Final standings · net' : 'Final standings'}</Text>
       {r.standings.map(s => (
         <View key={s.id} testID="standing-row" accessible
           accessibilityLabel={`${s.place}. ${s.name} ${s.gross}${r.useNet && s.net != null ? ` net ${s.net}` : ''}, ${formatMoney(s.money, { signed: true })}`}
           style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}>
-          <Text style={{ width: 22 }} muted>{s.place}</Text>
+          <Text style={{ minWidth: 22 }} maxFontSizeMultiplier={1.4} muted>{s.place}</Text>
           <Text style={{ flex: 1 }} numberOfLines={1}>{s.name}</Text>
-          <Text style={{ fontVariant: ['tabular-nums'] }}>{s.gross}</Text>
-          {r.useNet && <Text muted style={{ width: 60, textAlign: 'right' }}>{s.net != null ? `net ${s.net}` : ''}</Text>}
-          <Money amount={s.money} style={{ width: 64, textAlign: 'right' }} />
+          <Text maxFontSizeMultiplier={1.4} style={{ fontVariant: ['tabular-nums'] }}>{s.gross}</Text>
+          {r.useNet && <Text muted style={{ minWidth: 60, textAlign: 'right' }} maxFontSizeMultiplier={1.4}>{s.net != null ? `net ${s.net}` : ''}</Text>}
+          <Money amount={s.money} adjustsFontSizeToFit style={{ minWidth: 64, textAlign: 'right' }} />
         </View>
       ))}
     </Card>

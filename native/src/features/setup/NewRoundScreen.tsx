@@ -81,9 +81,9 @@ export function NewRoundScreen() {
         <Pressable testID="setup-back" accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ minWidth: touch.min, minHeight: touch.min, justifyContent: 'center' }}>
           <Text variant="label" tone={color.forest}>‹ Back</Text>
         </Pressable>
-        <Text variant="caption" muted>Step {STEPS.indexOf(step) + 1} of {STEPS.length}</Text>
+        <Text variant="caption" muted accessibilityRole="text">Step {STEPS.indexOf(step) + 1} of {STEPS.length}</Text>
       </View>
-      {!s ? <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} /> : (
+      {!s ? <ActivityIndicator accessibilityLabel="Loading" color={color.forest} style={{ marginTop: 40 }} /> : (
         <>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.gutter, gap: space.section, paddingBottom: 140 }}>
             <Text variant="title" accessibilityRole="header">{TITLES[step]}</Text>
@@ -92,12 +92,12 @@ export function NewRoundScreen() {
               <>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TextInput testID="setup-course-input" accessibilityLabel="Search courses" value={query} onChangeText={setQuery} placeholder="Course name"
-                    placeholderTextColor={color.mutedText} returnKeyType="search" onSubmitEditing={() => r.search(query)} style={[inputStyle, { flex: 1 }]} />
+                    placeholderTextColor={color.mutedText} returnKeyType="search" onSubmitEditing={() => r.search(query)} autoCorrect={false} style={[inputStyle, { flex: 1 }]} />
                   <Button testID="setup-course-search" label="Search" variant="forest" onPress={() => r.search(query)} disabled={query.trim().length < 3} />
                 </View>
-                {r.searching ? <ActivityIndicator color={color.forest} /> : null}
+                {r.searching ? <ActivityIndicator accessibilityLabel="Searching courses" color={color.forest} /> : null}
                 {r.results.map((c, i) => (
-                  <Card key={c.id} testID={`setup-course-${i}`} onPress={() => void r.pickCourse(c)} accessibilityLabel={`Play ${c.club_name}`}
+                  <Card key={c.id} testID={`setup-course-${i}`} onPress={() => void r.pickCourse(c)} accessibilityLabel={`Play ${c.club_name}${c.location?.city ? `, ${c.location.city}` : ''}${s.course?.id === c.id ? ', selected' : ''}`}
                     style={s.course?.id === c.id ? { borderColor: color.forest, borderWidth: 2 } : undefined}>
                     <Text>{c.club_name}</Text>
                     {c.location?.city ? <Text variant="caption" muted>{[c.location.city, c.location.state].filter(Boolean).join(', ')}</Text> : null}
@@ -135,11 +135,11 @@ export function NewRoundScreen() {
                       <TextInput accessibilityLabel={`${p.name} handicap`} keyboardType="decimal-pad" placeholder="HCP" placeholderTextColor={color.mutedText}
                         value={p.handicap == null ? '' : String(p.handicap)}
                         onChangeText={v => { const n = v.trim() === '' ? null : Number(v); if (n === null || Number.isFinite(n)) r.update(x => ({ ...x, players: x.players.map(q => (q.key === p.key ? { ...q, handicap: n } : q)) })); }}
-                        style={[inputStyle, { width: 72, textAlign: 'center' }]} />
+                        style={[inputStyle, { minWidth: 72, textAlign: 'center' }]} />
                       {i > 0 ? (
                         <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`} onPress={() => r.update(x => ({ ...x, players: x.players.filter(q => q.key !== p.key), teamA: x.teamA.filter(k => k !== p.key) }))}
                           style={{ minWidth: touch.min, minHeight: touch.min, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text muted>✕</Text>
+                          <Text muted allowFontScaling={false}>✕</Text>
                         </Pressable>
                       ) : null}
                     </View>
@@ -154,7 +154,7 @@ export function NewRoundScreen() {
                 </View>
                 {r.friends.filter(f => !s.players.some(p => p.profileId === f.profileId)).length ? <Text variant="label">Friends</Text> : null}
                 {r.friends.filter(f => !s.players.some(p => p.profileId === f.profileId)).map(f => (
-                  <Card key={f.profileId} testID={`setup-friend-${f.profileId}`} onPress={() => addPlayer(f)} accessibilityLabel={`Add ${f.name}`}>
+                  <Card key={f.profileId} testID={`setup-friend-${f.profileId}`} onPress={() => addPlayer(f)} accessibilityLabel={`Add ${f.name}${f.handicap != null ? `, handicap ${f.handicap}` : ''}`}>
                     <Text>+ {f.name}</Text>
                     {f.handicap != null ? <Text variant="caption" muted>Handicap {f.handicap}</Text> : null}
                   </Card>
@@ -171,7 +171,7 @@ export function NewRoundScreen() {
               </>
             ) : null}
 
-            {r.error ? <Text testID="setup-error" tone={color.loss}>{r.error}</Text> : null}
+            {r.error ? <Text testID="setup-error" accessibilityRole="alert" tone={color.loss}>{r.error}</Text> : null}
           </ScrollView>
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.gutter, paddingBottom: Math.max(insets.bottom, 16) + 8, backgroundColor: color.ground }}>
             {step === 'games'
@@ -195,7 +195,7 @@ function Games({ r, onToggle, limits, openPaywall }: {
   return (
     <View style={{ gap: space.section }}>
       <Card testID="setup-game-match">
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: s.matchPlay }} accessibilityLabel="Match play" onPress={() => r.update(x => ({ ...x, matchPlay: !x.matchPlay }))}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: s.matchPlay }} accessibilityLabel="Match play" accessibilityHint="Win holes, paid on the match" onPress={() => r.update(x => ({ ...x, matchPlay: !x.matchPlay }))}
           style={{ minHeight: touch.min, justifyContent: 'center' }}>
           <Text>{s.matchPlay ? '✓ ' : ''}Match play</Text>
           <Text variant="caption" muted>Win holes, paid on the match</Text>
@@ -245,7 +245,7 @@ function Games({ r, onToggle, limits, openPaywall }: {
         const on = t.on && !gate;
         return (
           <Card key={g} testID={`setup-game-${g}`} style={gate ? { opacity: 0.5 } : undefined}>
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: on, disabled: !!gate }} accessibilityLabel={info.label} disabled={!!gate} onPress={() => onToggle(g)}
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: on, disabled: !!gate }} accessibilityLabel={pro ? `${info.label}, Pro` : info.label} accessibilityHint={gate ?? info.rule} disabled={!!gate} onPress={() => onToggle(g)}
               style={{ minHeight: touch.min, justifyContent: 'center' }}>
               <Text>{on ? '✓ ' : ''}{info.label}{pro ? ' · Pro' : ''}</Text>
               <Text variant="caption" muted>{gate ?? info.rule}</Text>
@@ -270,7 +270,7 @@ function Games({ r, onToggle, limits, openPaywall }: {
 function StakeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Text>$</Text>
+      <Text accessibilityElementsHidden importantForAccessibility="no">$</Text>
       <TextInput accessibilityLabel={label} keyboardType="decimal-pad" value={value} onChangeText={onChange} style={[inputStyle, { width: 96 }]} />
     </View>
   );
