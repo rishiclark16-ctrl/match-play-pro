@@ -5,11 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useRoundList, type RoundSummary } from '../../data';
 import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
 import { color, space } from '../../theme/tokens';
-import { splitHome, roundMeta } from './homeModel';
+import { splitHome, roundMeta, homeCounts } from './homeModel';
+import { HomeCountsStrip } from './HomeCountsStrip';
 import { InviteRow } from './InviteRow';
 import { FollowedSections } from './FollowedSections';
 import { useFollowedRounds } from './useFollowedRounds';
-import { useMyRoundIds } from '../rounds/useMyRoundIds';
+import { useMyRounds } from '../rounds/useMyRoundIds';
 import { DeleteRoundLink } from '../rounds/DeleteRoundLink';
 import { ScanButton } from '../qr/ScanButton';
 import { TourModal } from '../tutorial/TourModal';
@@ -25,7 +26,7 @@ export function HomeScreen() {
   const appTour = useTour('app', userId, tour === '1');
   const list = useRoundList();
   const followed = useFollowedRounds(userId);
-  const mine = useMyRoundIds(userId, list.status === 'ready' ? list.data : null);
+  const { ids: mine, loaded: mineLoaded } = useMyRounds(userId, list.status === 'ready' ? list.data : null);
   const deleteLink = (r: RoundSummary, testID: string) =>
     userId && mine.has(r.id) ? <DeleteRoundLink testID={testID} roundId={r.id} userId={userId} courseName={r.courseName} /> : null;
   const open = (id: string) => router.push({ pathname: '/round/[id]', params: { id } });
@@ -35,10 +36,12 @@ export function HomeScreen() {
   else if (list.status === 'error') body = <EmptyState title="Couldn't load rounds" body={list.message} actionLabel="Try again" onAction={list.retry} />;
   else {
     const { live, recent } = splitHome(list.data);
+    const counts = mineLoaded ? homeCounts(list.data, mine, followed.watching.length) : null;
     body = (
       <>
         {list.stale ? <Text variant="caption" muted>Offline · showing saved rounds</Text> : null}
         {live ? <View><LiveHero round={live} onPress={() => open(live.id)} />{deleteLink(live, 'home-delete-live')}</View> : null}
+        {counts ? <HomeCountsStrip counts={counts} /> : null}
         <View testID="home-join">
           <Card onPress={() => router.push('/join')} accessibilityLabel="Join a round with a code">
             <Text variant="body">Join a round</Text>

@@ -9,6 +9,19 @@ export function splitHome(rounds: RoundSummary[]): HomeSections {
   return { live, recent: rounds.filter(r => r !== live && r.status !== 'pending') };
 }
 
+export interface HomeCounts { active: number; watching: number; rounds: number }
+
+/** Web HomeStatsStrip: Active and Rounds count the rounds you made (web loads the newest 20).
+ *  Null (hidden) until there is something to count. */
+export function homeCounts(rounds: RoundSummary[], mine: ReadonlySet<string>, watching: number): HomeCounts | null {
+  if (!rounds.length && !watching) return null;
+  return {
+    active: rounds.filter(r => r.status === 'active' && mine.has(r.id)).length,
+    watching,
+    rounds: Math.min(mine.size, 20),
+  };
+}
+
 export function roundMeta(r: RoundSummary): string {
   const players = r.playerNames.length === 1 ? '1 player' : `${r.playerNames.length} players`;
   if (r.status === 'active') return r.thru ? `Thru ${r.thru} of ${r.holes} · ${players}` : `Not started · ${players}`;
