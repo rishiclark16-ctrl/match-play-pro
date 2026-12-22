@@ -8,6 +8,7 @@ import { useWatchPairing } from '../watch/useWatchPairing';
 import { SubscriptionProvider } from '../features/subscription';
 import { useTelemetryIdentity } from '../services/useTelemetryIdentity';
 import { OfflineBanner } from './OfflineBanner';
+import { useQueueFlusher } from '../data/useQueueFlusher';
 
 /** App-wide providers. */
 export function Providers({ children }: { children: ReactNode }) {
@@ -23,6 +24,7 @@ function PushBridge() {
   usePushNotifications(userId);
   useTelemetryIdentity(userId);
   useWatchPairing();
+  useQueueFlusher();
   return null;
 }
 const styles = StyleSheet.create({ fill: { flex: 1 } });
