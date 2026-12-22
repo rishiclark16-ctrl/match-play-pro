@@ -2,7 +2,7 @@
  * Round chat (/round/:id/chat) and round comments (/round/:id/comments).
  * App Review 1.2: ⋯ on others' posts reports or blocks; blocked authors are hidden.
  */
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../data';
@@ -13,7 +13,7 @@ import { EmptyState, LoadingState, ScreenHeader, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { ModerationSheet, type Subject } from '../social/ModerationSheet';
 import { MoreButton } from '../social/parts';
-import { BODY_MAX, THREAD_TABLE, deletePost, loadPosts, sendPost, timeAgo, type Post, type ThreadKind } from './data';
+import { BODY_MAX, THREAD_TABLE, deletePost, loadPosts, sendPost, singleFlight, timeAgo, type Post, type ThreadKind } from './data';
 
 function useThread(kind: ThreadKind, roundId: string) {
   const [state, setState] = useState<{ posts: Post[] | null; failed: boolean }>({ posts: null, failed: false });
@@ -50,14 +50,16 @@ export function ThreadScreen({ kind, roundId }: { kind: ThreadKind; roundId: str
   const noun = chat ? 'message' : 'comment';
   const shown = posts && withoutBlocked(posts, blockedIds, (p) => p.authorId);
 
-  const send = async () => {
-    const body = draft.trim();
-    if (!body || busy || !userId) return;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const send = useMemo(() => singleFlight(async () => {
+    const body = draftRef.current.trim();
+    if (!body || !userId) return;
     setBusy(true); setError(null);
     const r = await sendPost(supabase, kind, roundId, userId, body);
     setBusy(false);
     if (r.success) { setDraft(''); reload(); } else setError(r.error ?? null);
-  };
+  }), [kind, roundId, userId, reload]);
   const remove = async (id: string) => {
     if (!userId) return;
     setError(null);

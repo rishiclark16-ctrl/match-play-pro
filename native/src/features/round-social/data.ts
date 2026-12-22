@@ -98,3 +98,17 @@ export async function saveReaction(client: SupabaseClient, roundId: string, me: 
     return !error || (on && (error as { code?: string }).code === '23505');
   } catch { return false; }
 }
+
+/**
+ * Wrap an async action so a second call while the first is running does nothing
+ * (a double tap, or Return and Send in the same tick, used to post twice:
+ * React state can't guard it because both handlers read the old `busy`).
+ */
+export function singleFlight<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
+  let running = false;
+  return async (...args: A) => {
+    if (running) return;
+    running = true;
+    try { await fn(...args); } finally { running = false; }
+  };
+}

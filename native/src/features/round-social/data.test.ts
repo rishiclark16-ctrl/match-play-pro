@@ -57,3 +57,15 @@ describe('reactions', () => {
     expect(await saveReaction(fake({ error: { code: '500' } }).client, 'r', 'me', 'fraud', true)).toBe(false);
   });
 });
+
+import { singleFlight as sf } from './data';
+test('singleFlight drops a second call while the first runs', async () => {
+  let calls = 0;
+  let release!: () => void;
+  const run = sf(async () => { calls++; await new Promise<void>((r) => { release = r; }); });
+  const a = run(); const b = run();
+  release(); await a; await b;
+  expect(calls).toBe(1);
+  const c = run(); release(); await c;
+  expect(calls).toBe(2);
+});
