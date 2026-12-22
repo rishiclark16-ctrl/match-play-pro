@@ -6,6 +6,7 @@ import { useAuth, useRoundList, type RoundSummary } from '../../data';
 import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
 import { color, space } from '../../theme/tokens';
 import { splitHome, roundMeta } from './homeModel';
+import { InviteRow } from './InviteRow';
 import { useMyRoundIds } from '../rounds/useMyRoundIds';
 import { DeleteRoundLink } from '../rounds/DeleteRoundLink';
 import { ScanButton } from '../qr/ScanButton';
@@ -48,6 +49,7 @@ export function HomeScreen() {
             <Text variant="caption" muted>Every group, one leaderboard</Text>
           </Card>
         </View>
+        <InviteRow userId={userId} />
         {recent.length ? <Text variant="label" style={{ marginTop: 8 }}>Recent</Text> : null}
         {recent.map(r => (
           <View key={r.id}>
