@@ -106,3 +106,14 @@ describe('flushAllRounds', () => {
     expect(sends).toBe(1);
   });
 });
+
+import { classifyFailure as classifyCode } from './scoreQueue';
+describe('classifyFailure by code (no HTTP status)', () => {
+  it('drops permanent PostgREST and SQL errors, retries auth ones', () => {
+    expect(classifyCode({ code: 'PGRST204' })).toBe('drop');
+    expect(classifyCode({ code: '42703' })).toBe('drop');
+    expect(classifyCode({ code: 'PGRST301' })).toBe('retry');
+    expect(classifyCode({ message: 'Failed to fetch' })).toBe('retry');
+    expect(classifyCode({ code: '42501' })).toBe('rls');
+  });
+});

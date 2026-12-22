@@ -52,6 +52,11 @@ export function classifyFailure(err: unknown): ReplayFailure {
   const status = typeof e.status === 'number' ? e.status : undefined;
   if (code === '42501') return 'rls';
   if (/^2[23]/.test(code)) return 'drop';
+  // supabase-js errors usually carry no HTTP status, so decide by code:
+  // PostgREST JWT/auth codes are retryable (sign-in refresh), other PGRST codes
+  // (e.g. PGRST204 unknown column) and SQL errors like 42703 never succeed.
+  if (/^PGRST30\d$/.test(code)) return 'retry';
+  if (/^PGRST/.test(code) || /^42/.test(code)) return 'drop';
   if (status !== undefined) {
     if (status === 401 || status === 408 || status === 429 || status >= 500) return 'retry';
     if (status >= 400) return 'drop';
