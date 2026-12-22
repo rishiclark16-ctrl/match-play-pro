@@ -1,4 +1,5 @@
 import type { Standing, TournamentCard, TournamentSettings } from './types';
+import { countbackOf, rankAndPay } from './rank';
 
 /** Stableford points for a net score on a par (double bogey or worse = 0). */
 export function stablefordPoints(net: number, par: number): number {
@@ -42,40 +43,37 @@ export function payoutsFor(ranked: { place: number | null }[], pot: number, shar
  * the prize money for the places they cover.
  */
 export function buildLeaderboard(cards: TournamentCard[], settings: TournamentSettings): Standing[] {
-  const by = new Map<string, Standing & { par: number }>();
+  const by = new Map<string, Standing & { par: number; last?: number[] }>();
+  const stableford = settings.format === 'stableford';
   for (const card of cards) {
     const s = by.get(card.entrantKey) ?? {
       entrantKey: card.entrantKey, name: card.name, position: '', place: null,
       holesPlayed: 0, gross: 0, net: 0, toPar: 0, points: 0, rankValue: 0, payout: 0, par: 0,
     };
+    const perHole: number[] = [];
+    let complete = true;
     card.gross.forEach((g, h) => {
-      if (g == null || g <= 0) return;
+      if (g == null || g <= 0) { complete = false; return; }
       const par = card.pars[h] ?? 4;
       const net = g - (card.strokes[h] ?? 0);
       s.holesPlayed++;
       s.gross += g;
       s.net += net;
       s.par += par;
-      s.points += stablefordPoints(net, par);
+      const pts = stablefordPoints(net, par);
+      s.points += pts;
+      perHole.push(stableford ? -pts : (settings.format === 'net' ? net : g) - par);
     });
+    // Countback is on the last card played (the final day).
+    if (complete && perHole.length) s.last = perHole;
     by.set(card.entrantKey, s);
   }
-  const list: Standing[] = [...by.values()].map(({ par, ...s }) => {
-    s.toPar = settings.format === 'stableford' ? 0 : (settings.format === 'net' ? s.net : s.gross) - par;
-    s.rankValue = settings.format === 'stableford' ? -s.points : s.toPar;
+  const list: Standing[] = [...by.values()].map(({ par, last, ...s }) => {
+    s.toPar = stableford ? 0 : (settings.format === 'net' ? s.net : s.gross) - par;
+    s.rankValue = stableford ? -s.points : s.toPar;
+    if (last) s.countback = countbackOf(last);
     return s;
   });
-  const started = list
-    .filter(s => s.holesPlayed > 0)
-    .sort((a, b) => a.rankValue - b.rankValue || a.name.localeCompare(b.name));
-  const waiting = list.filter(s => s.holesPlayed === 0).sort((a, b) => a.name.localeCompare(b.name));
-  started.forEach(s => {
-    s.place = started.findIndex(o => o.rankValue === s.rankValue) + 1;
-    const tied = started.filter(o => o.rankValue === s.rankValue).length > 1;
-    s.position = `${tied ? 'T' : ''}${s.place}`;
-  });
-  const ranked = [...started, ...waiting];
   const pot = settings.entryFee * list.length;
-  if (pot > 0) payoutsFor(ranked, pot, settings.payouts).forEach((p, i) => { ranked[i].payout = p; });
-  return ranked;
+  return rankAndPay(list, pot, settings.payouts, !!settings.final && settings.tiebreak !== 'share');
 }
