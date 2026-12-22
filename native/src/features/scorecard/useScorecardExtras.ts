@@ -28,7 +28,9 @@ export function useScorecardExtras(data: RoundData, setScore: UseRound['setScore
   }, [notice]);
 
   const merged = useMemo<RoundData>(() => {
-    const propBets = [...data.propBets.filter(b => !bets.some(x => x.id === b.id)), ...bets];
+    // Server rows (refetched on realtime) win once they match the optimistic copy.
+    const pendingBets = bets.filter(b => !data.propBets.some(x => x.id === b.id && x.winnerId === b.winnerId));
+    const propBets = [...data.propBets.filter(b => !pendingBets.some(x => x.id === b.id)), ...pendingBets];
     const allPresses = [...data.presses, ...presses.filter(p => !data.presses.some(x => samePress(x, p)))];
     return { ...data, propBets, presses: allPresses, round: { ...data.round, presses: allPresses } };
   }, [data, bets, presses]);
