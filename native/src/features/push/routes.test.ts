@@ -12,9 +12,14 @@ describe('routeForNotification', () => {
   it('reads a round from route alone, dropping query/sub-paths', () => {
     expect(routeForNotification({ route: '/round/r9/complete?x=1' })).toBe('/round/r9');
   });
+  it('opens social, groups, profiles and tournaments', () => {
+    expect(routeForNotification({ route: '/social?tab=friends', friendId: 'u' })).toBe('/social?tab=friends');
+    expect(routeForNotification({ route: '/groups' })).toBe('/social?tab=groups');
+    expect(routeForNotification({ route: '/groups/g1' })).toBe('/groups/g1');
+    expect(routeForNotification({ route: '/tournament/t1' })).toBe('/tournament/t1');
+  });
   it('sends unknown screens home', () => {
-    expect(routeForNotification({ route: '/social?tab=friends', friendId: 'u' })).toBe('/');
-    expect(routeForNotification({ route: '/groups' })).toBe('/');
+    expect(routeForNotification({ route: '/my-formats' })).toBe('/');
   });
   it('ignores junk', () => {
     expect(routeForNotification(null)).toBeNull();

@@ -6,7 +6,7 @@
  * /watch/:id; roundId → /round/:id; else route. Only routes the native app
  * has are returned; anything else opens Home rather than a blank screen.
  */
-export const NATIVE_ROUTES = ['/', '/round/', '/watch/'] as const;
+export const NATIVE_ROUTES = ['/', '/round/', '/watch/', '/social', '/groups/', '/profile/', '/tournament/'] as const;
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -24,6 +24,10 @@ export function routeForNotification(data: unknown): string | null {
   const path = route.split(/[?#]/)[0];
   const m = /^\/(round|watch)\/([^/]+)/.exec(path);
   if (m && ID.test(m[2])) return `/${m[1]}/${m[2]}`;
-  // Screens not built natively yet (social, groups, tournament…) open Home.
+  if (path === '/social' || path === '/friends') return route.includes('tab=groups') ? '/social?tab=groups' : '/social?tab=friends';
+  if (path === '/groups') return '/social?tab=groups';
+  const g = /^\/(groups|tournament|profile)\/([^/]+)$/.exec(path);
+  if (g && ID.test(g[2])) return `/${g[1]}/${g[2]}`;
+  // Screens not built natively yet open Home.
   return '/';
 }
