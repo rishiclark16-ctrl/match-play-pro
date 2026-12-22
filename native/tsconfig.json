@@ -4,6 +4,7 @@
     "strict": true,
     "paths": {
       "@/lib/logger": ["./src/shims/logger.ts"],
+      "@/lib/posthog": ["./src/shims/posthog.ts"],
       "@/integrations/supabase/client": ["./src/watch/shims/supabase-client.ts"],
       "@capacitor/core": ["./src/watch/shims/capacitor-core.ts"],
       "@/*": ["../src/*"]

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '../data';
 import { usePushNotifications } from '../features/push';
 import { useWatchPairing } from '../watch/useWatchPairing';
 import { SubscriptionProvider } from '../features/subscription';
+import { useTelemetryIdentity } from '../services/useTelemetryIdentity';
 
 /** App-wide providers. */
 export function Providers({ children }: { children: ReactNode }) {
@@ -19,6 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
 function PushBridge() {
   const { userId } = useAuth();
   usePushNotifications(userId);
+  useTelemetryIdentity(userId);
   useWatchPairing();
   return null;
 }
