@@ -1,25 +1,32 @@
 /** Reactions and the comments link under a feed card. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../supabase';
 import { Sheet, Text } from '../../ui';
 import { color, font, radius, touch } from '../../theme/tokens';
-import { REACTIONS, loadReactions, saveReaction, summarize, toggled, type ReactionRow, type ReactionType } from './data';
+import { REACTIONS, loadReactions, reactionToggler, saveReaction, summarize, type ReactionRow, type ReactionType } from './data';
 
 /** Reactions for every round on screen, one request. Optimistic; a failed save is reverted. */
 export function useFeedReactions(rounds: { roundId: string }[] | null, me: string) {
   const [rows, setRows] = useState<ReactionRow[]>([]);
+  // The newest rows, updated before the re-render, for taps that come quickly.
+  const latest = useRef<ReactionRow[]>([]);
+  const write = useCallback((next: (r: ReactionRow[]) => ReactionRow[]) => {
+    latest.current = next(latest.current);
+    setRows(latest.current);
+  }, []);
   useEffect(() => {
     let cancelled = false;
-    if (rounds?.length) loadReactions(supabase, rounds.map((r) => r.roundId)).then((r) => { if (!cancelled) setRows(r); }, () => {});
+    if (rounds?.length) loadReactions(supabase, rounds.map((r) => r.roundId)).then((r) => { if (!cancelled) write(() => r); }, () => {});
     return () => { cancelled = true; };
-  }, [rounds]);
-  const toggle = useCallback(async (roundId: string, type: ReactionType) => {
-    const on = !rows.some((r) => r.round_id === roundId && r.user_id === me && r.reaction_type === type);
-    setRows((r) => toggled(r, roundId, me, type));
-    if (!(await saveReaction(supabase, roundId, me, type, on))) setRows((r) => toggled(r, roundId, me, type));
-  }, [rows, me]);
+  }, [rounds, write]);
+  const tap = useMemo(() => reactionToggler({
+    read: () => latest.current,
+    write,
+    save: (roundId, type, on) => saveReaction(supabase, roundId, me, type, on),
+  }), [me, write]);
+  const toggle = useCallback((roundId: string, type: ReactionType) => { void tap(roundId, me, type); }, [tap, me]);
   return { rows, toggle };
 }
 

@@ -89,6 +89,36 @@ export function toggled(rows: ReactionRow[], roundId: string, me: string, type: 
   return rows.some(is) ? rows.filter((r) => !is(r)) : [...rows, { round_id: roundId, user_id: me, reaction_type: type }];
 }
 
+/**
+ * Optimistic reaction taps. `read`/`write` must reach the latest rows (a ref, not the
+ * rows from the last render), so a quick second tap sees the first. Saves for one
+ * reaction run in tap order; when the last one settles the screen shows what was saved.
+ */
+export function reactionToggler(deps: {
+  read: () => ReactionRow[];
+  write: (next: (rows: ReactionRow[]) => ReactionRow[]) => void;
+  save: (roundId: string, type: ReactionType, on: boolean) => Promise<boolean>;
+}) {
+  const pending = new Map<string, { saved: boolean; count: number; chain: Promise<void> }>();
+  return (roundId: string, me: string, type: ReactionType): Promise<void> => {
+    const mine = (r: ReactionRow) => r.round_id === roundId && r.user_id === me && r.reaction_type === type;
+    const had = deps.read().some(mine);
+    const key = `${roundId}|${me}|${type}`;
+    const p = pending.get(key) ?? { saved: had, count: 0, chain: Promise.resolve() };
+    pending.set(key, p);
+    p.count += 1;
+    deps.write((rows) => toggled(rows, roundId, me, type));
+    p.chain = p.chain.then(async () => {
+      if (await deps.save(roundId, type, !had).catch(() => false)) p.saved = !had;
+      p.count -= 1;
+      if (p.count) return;
+      pending.delete(key);
+      if (deps.read().some(mine) !== p.saved) deps.write((rows) => toggled(rows, roundId, me, type));
+    });
+    return p.chain;
+  };
+}
+
 export async function saveReaction(client: SupabaseClient, roundId: string, me: string, type: ReactionType, on: boolean): Promise<boolean> {
   try {
     const t = client.from('round_reactions');

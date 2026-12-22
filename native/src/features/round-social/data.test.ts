@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { deletePost, loadPosts, saveReaction, sendPost, summarize, timeAgo, toggled } from './data';
+import { deletePost, loadPosts, reactionToggler, saveReaction, sendPost, summarize, timeAgo, toggled } from './data';
 
 function fake(reply: unknown = { error: null }) {
   const calls: [string, unknown][] = [];
@@ -68,4 +68,38 @@ test('singleFlight drops a second call while the first runs', async () => {
   expect(calls).toBe(1);
   const c = run(); release(); await c;
   expect(calls).toBe(2);
+});
+
+describe('quick taps', () => {
+  function setup(results: boolean[] = []) {
+    let rows: Parameters<typeof toggled>[0] = [];
+    const saves: boolean[] = [];
+    const tap = reactionToggler({
+      read: () => rows,
+      write: (next) => { rows = next(rows); },
+      save: async (_r, _t, on) => { saves.push(on); return results.shift() ?? true; },
+    });
+    return { tap: () => tap('r', 'me', 'fraud'), rows: () => rows, saves };
+  }
+  test('a second tap before the first is saved undoes it, saved in order', async () => {
+    const a = setup();
+    const first = a.tap();
+    expect(a.rows()).toHaveLength(1);
+    const second = a.tap();
+    expect(a.rows()).toHaveLength(0);
+    await Promise.all([first, second]);
+    expect(a.saves).toEqual([true, false]);
+    expect(a.rows()).toHaveLength(0);
+  });
+  test('a failed save puts back what was last saved', async () => {
+    const one = setup([false]);
+    await one.tap();
+    expect(one.rows()).toHaveLength(0);
+    const secondFails = setup([true, false]);
+    await Promise.all([secondFails.tap(), secondFails.tap()]);
+    expect(secondFails.rows()).toHaveLength(1);
+    const bothFail = setup([false, false]);
+    await Promise.all([bothFail.tap(), bothFail.tap()]);
+    expect(bothFail.rows()).toHaveLength(0);
+  });
 });
