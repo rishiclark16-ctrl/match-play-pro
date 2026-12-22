@@ -58,6 +58,22 @@ The gates above still apply. On top of them:
 4. **Sentry DSN:** owner decision. Without `EXPO_PUBLIC_SENTRY_DSN` in the release build nothing is reported; source maps also need `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`.
 5. **Device testing:** nothing has been tried on a real phone: Apple Sign-In, purchases and restore, push delivery and tap routing, voice input, watch pairing and scoring, offline round on a course, upgrading over the Capacitor app (the old app keeps its session and any unsynced scores in web view storage, which the native app doesn't read, so expect a new sign-in and check the offline queue case).
 
+## Existing users after the switch (wave 11 research)
+
+**What the Capacitor app leaves behind.** Same bundle id, so the App Store update keeps the app container. The web view's data stays on disk under `Library/WebKit/WebsiteData/` for origin `capacitor://localhost` (Capacitor's default iOS scheme; `capacitor.config.ts` doesn't override it):
+- Supabase session: `localStorage["sb-puqgbsxabcyxrbwwoznn-auth-token"]` (supabase-js v2 default storage key, `src/integrations/supabase/client.ts` sets `storage: localStorage` and no `storageKey`). JSON with `access_token`, `refresh_token`, `user`.
+- Unsynced scores: IndexedDB `match-golf-offline`, store `pendingScores` (`roundId`, `playerId`, `holeNumber`, `strokes`, `timestamp`, `synced` 0/1; `src/lib/offlineDb.ts`), plus `cachedRounds` (not worth importing).
+- The native app keeps its session in AsyncStorage and its queue under `match:score-queue:<roundId>`, so it sees none of this.
+
+**Options.**
+1. *Read WebKit's files directly* (sqlite under `WebsiteData/Default/<salt>/<origin hash>/LocalStorage`, IndexedDB likewise). Rejected: private, undocumented layout that changed in iOS 17 (salted origin folders); breaks silently.
+2. *Hidden WKWebView reader* (recommended if we import at all). A small Expo module creates a `WKWebView` on `WKWebsiteDataStore.default()`, registers a `WKURLSchemeHandler` for `capacitor` that serves an empty page for `capacitor://localhost/`, then `evaluateJavaScript` reads `localStorage` and the `pendingScores` store and returns JSON. Public API only; WebKit itself resolves where the data lives. About 80 lines of Swift + one config entry. Run once on first launch (flag in AsyncStorage), then the JS side calls `supabase.auth.refreshSession({ refresh_token })` and merges scores into the native queue. Refresh-token reuse is not a problem: the old app no longer runs. Afterwards clear the old data (`removeData` for that origin) so the token isn't left on disk.
+3. *Accept one sign-in.* Apple Sign-In is one tap for most users; email users retype a password. Unsynced scores are lost only if someone updates mid-round with no signal — rare, since the Capacitor app syncs on reconnect.
+
+**Recommendation.** Ship the switch with option 3 and keep option 2 ready behind a flag, because the risk that matters is the lost-scores case, not the sign-in. Before switch day, ship one last Capacitor build that, on launch, flushes the IndexedDB queue (it already replays on reconnect) — that alone covers nearly everyone. Build the option 2 module only if device testing of a Capacitor → native upgrade shows real pending scores left behind.
+
+**In the repo now:** `native/src/data/legacyImport.ts` (pure, `LEGACY_IMPORT_ENABLED = false`): `legacySessionKey()`, `parseLegacySession(raw)` → refresh token, `legacyScoresToQueues(rows)` → per-round native queues (unsynced, valid holes/strokes, latest per hole), `mergeQueues` (a newer native entry wins). Tests in `legacyImport.test.ts`. No native module, nothing calls it. Not verified on a device: the `capacitor://localhost` origin data actually being visible to a second WKWebView in the same container (it should be: same default data store, same origin).
+
 ## Apple Watch: switch blockers (from the Watch session)
 
 1. Keep the iPhone bundle id `dev.matchgolf.app`.
