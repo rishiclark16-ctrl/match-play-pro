@@ -1,0 +1,49 @@
+# Stats tab, All rounds and the finished round's dashboard on the fake backend.
+# The finished QA round settles Sam Carter +$22.
+appId: dev.matchgolf.app
+name: "Stats - stats tab, all rounds, finished round dashboard"
+tags: [stats, rounds]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Stats"
+- extendedWaitUntil:
+    visible:
+      id: "stats-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "stats-tile-rounds"
+    timeout: 20000
+- takeScreenshot: 13-stats
+- scrollUntilVisible:
+    element:
+      id: "stats-all-rounds"
+    direction: DOWN
+- tapOn:
+    id: "stats-all-rounds"
+- extendedWaitUntil:
+    visible:
+      id: "rounds-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "rounds-item-finished"
+    timeout: 20000
+- takeScreenshot: 13-rounds
+- tapOn: "Finished"
+- tapOn:
+    id: "rounds-item-finished"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "dashboard-grid"
+    timeout: 20000
+- assertVisible: ".*Sam Carter.*\\+\\$22.*"
+- takeScreenshot: 13-dashboard
