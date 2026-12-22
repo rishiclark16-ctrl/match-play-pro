@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSpeech } from '../../services/speech';
 import { MicButton, appendTranscript } from '../voice';
@@ -22,7 +22,9 @@ export function PlayScreen() {
   const insets = useSafeAreaInsets();
   const b = useRoundBuilder();
   const paywall = usePaywall();
-  const [text, setText] = useState('');
+  // "Play it again" on the results screen passes the last round as /play?text=…
+  const params = useLocalSearchParams<{ text?: string }>();
+  const [text, setText] = useState(typeof params.text === 'string' ? params.text : '');
   const [courseOpen, setCourseOpen] = useState(false);
   const [stakeKey, setStakeKey] = useState<string | null>(null);
   const [teamKey, setTeamKey] = useState<string | null>(null);
