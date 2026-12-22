@@ -9,6 +9,7 @@ import { Platform } from 'react-native';
 import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 import { supabase } from '../supabase';
 import { logger } from '@/lib/logger';
+import { track } from './analytics';
 import {
   REVENUECAT_IOS_KEY, toCustomerInfo, toOffering, purchaseErrorMessage,
   type CustomerInfo, type PurchaseOffering, type PurchaseResult, type SdkCustomerInfo, type SdkOffering,
@@ -92,6 +93,7 @@ export async function purchasePackage(packageIdentifier: string): Promise<Purcha
       // Apple charged but our DB didn't record it yet; the webhook should catch up.
       logger.error('Purchase succeeded at Apple but Supabase sync failed', undefined, { data: { packageId: packageIdentifier } });
     }
+    if (customerInfo.isPro) track('subscription_started', { package_id: packageIdentifier });
     return { success: customerInfo.isPro, customerInfo, error: customerInfo.isPro ? undefined : 'Purchase did not unlock Pro' };
   } catch (e) {
     const msg = purchaseErrorMessage(e);
@@ -106,6 +108,7 @@ export async function restorePurchases(): Promise<PurchaseResult> {
   try {
     const customerInfo = toCustomerInfo((await Purchases.restorePurchases()) as unknown as SdkCustomerInfo);
     await syncSubscriptionToSupabase(customerInfo);
+    if (customerInfo.isPro) track('subscription_restored');
     return customerInfo.isPro
       ? { success: true, customerInfo }
       : { success: false, customerInfo, error: 'No active MATCH Pro subscription found for this Apple ID' };

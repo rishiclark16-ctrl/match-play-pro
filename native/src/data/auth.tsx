@@ -10,6 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { supabase } from '../supabase';
 import type { AuthState } from './contracts';
 import { LAUNCH_GRACE_MS, authErrorMessage } from './authTimeout';
+import { isNewSignUp, track } from '../services/analytics';
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Supabase wants the raw nonce; it hashes it to compare with Apple's token.
       const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken, nonce: rawNonce });
       if (error) return { error: authErrorMessage(error) };
+      if (isNewSignUp(data.user)) track('user_signed_up', { method: 'apple' });
       // Apple gives the name only in the native credential, so the profile row was
       // created without one. Fill it (only where empty) so friends can find them.
       const fullName = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ').trim();

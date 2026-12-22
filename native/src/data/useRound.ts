@@ -17,6 +17,7 @@ import type { GameConfig } from '../engine';
 import { finishRoundOnServer, type FinishClient } from './finishRound';
 import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import { useAuth } from './auth';
+import { trackHoleScored } from '../services/analytics';
 import { applyRealtime, applyScore, canScoreFor, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
 import { addToQueue, readCache, readQueue, removeFromQueue, writeCache } from './storage';
 
@@ -92,6 +93,7 @@ export function useRound(roundId: string): UseRound {
         }, { onConflict: 'player_id,hole_number' });
     const { error: err } = await q;
     if (err) throw err;
+    if (e.strokes != null) trackHoleScored(e.roundId, e.holeNumber);
   }, []);
 
   /** Replays the queue: only the latest per hole is stored, so only that is sent. */
