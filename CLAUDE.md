@@ -145,6 +145,7 @@ All game logic lives in `src/lib/games/` as pure functions with extensive tests:
 ### Offline Support
 - IndexedDB (`src/lib/offlineDb.ts`) stores pending scores
 - Offline queue syncs on reconnect
+- **App-wide replay (wave 14, last Capacitor build before native):** `useOfflineSync` replays the whole IndexedDB queue (every round) on launch, on resume/visible tab/online (`useOnResume`) and when the count changes, through `lib/scoreQueueReplay.ts` (`replayScoreQueue`, `classifyFailure`, `singleFlight`; 6 tests). Same rules as native `scoreQueue.ts`: retry network/401/408/429/5xx (stop until next trigger), drop 23xxx/22xxx/other 4xx with `logger.error`, 42501 dropped only when signed in; latest per hole; never two replays at once (a trigger mid-replay reruns once).
 - `OfflineContext` tracks network status (`isOnline`, `pendingCount`, `isSyncing`)
 - `OfflineBanner` (`src/components/ui/OfflineBanner.tsx`) — fixed top banner with Framer Motion slide-in; shows "No connection · X scores queued" when offline, "Back online · Syncing…" on reconnect, auto-dismisses after sync
 
@@ -273,6 +274,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Test Baseline
 **1754 pass, 0 fail** (1751 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
 - `bun test src/hooks src/lib src/engine src/components` (1751 tests)
+**1756 pass, 0 fail** (1753 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1753 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
