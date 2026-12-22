@@ -266,13 +266,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (v2, Apple Watch, deployed 2026-12-10, P3.26)
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (v2, Apple Watch, deployed 2026-12-10, P3.26), plan-tournament (v1, P3.33)
 - **Migrations:** 49 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1752 pass, 0 fail** (1749 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1749 tests)
+**1767 pass, 0 fail** (1764 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1764 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -880,6 +880,15 @@ Phase P3.32 (tournaments v2: live board, where it lives, + = par) — 2026-12-21
 - **App-wide: the first + on an empty hole records par** (was par + 1), `PlayerCard.tsx`.
 - Test mocks speak Realtime vsn 2.0 array frames (`parsePhx`/`phxFrame`); `Backend.pushScore`, native server `POST /__score`. QA screens `home-tournament`, `tournament`, `tournament-player-card`, `scorecard-tournament`; journeys for the live update and Home/scorecard entry points. Maestro flows `60-tournament-live`, `61-tournament-create` (not yet run on CI).
 - Checks: 1749 unit + 3 page, typecheck 133, lint 0 errors, watch bundle fresh, QA 149/149.
+
+Phase P3.33 (tournaments v3: everything 18Birdies does, plus AI) — 2026-12-22, on `claude/tender-galileo-4h8wv5` (not merged):
+- **Why:** owner asked to cover 18Birdies' tournament features and go beyond, with AI and a far better UI.
+- **Migration `20261222000000_tournament_v3` (applied to prod):** `tournaments.settings` jsonb (≤64 KB), `tournament_posts` (members read, blocks hidden, author/organizer delete), `content_reports` accepts `tournament_post`, Realtime `posts` broadcast + a `scores` broadcast when settings change.
+- **Engine (`src/lib/tournament/`, pure, the native app can reuse it):** `config.ts` (`readConfig` defaults/clamps, `describeConfig`), `handicap.ts` (allowance %, cap, scramble handicaps), `rank.ts` (countback: back 9/6/3/1, only when final), `teams.ts` (best ball N, scramble, team total; pairs or whole group), `flights.ts`, `skins.ts` (field skins per day), `ryder.ts` (four-ball/singles per group, 3&2 style), `pairings.ts` (snake by handicap, tee times or shotgun), `season.ts` (100/80/65… points), `board.ts` `computeTournament` (contest prizes off the top, pot split teams/individuals, per-flight pay), `recap.ts`, `parse.ts` (offline say-it parser), `planClient.ts`.
+- **`plan-tournament` edge function v1 deployed** (verify_jwt on, 10/min). A live model call has not been checked yet (no user JWT in the container): try it on TestFlight.
+- **UI:** tournament tabs (Leaderboard + flight chips, Teams, Ryder Cup, Side games with organizer contest pickers, Feed with report/block/delete), organizer Manage sheet (pairings + share, Ryder sides, Finish and post results), share standings/recap, **TV board `/tournament/:id/tv`** (big type, pages every 10 s, keeps the screen awake; side panel rotates Ryder/skins/contests/teams). Start screen: "Say the tournament" (voice or typing, AI with offline fallback) and an options editor; "Your tournaments" adds season standings per league.
+- QA: `mockBackend({ tournament: 'full' })`, 6 new screens (teams, ryder, side games, feed, tv, say-it). Tournament QA 36/36. Maestro: not added for v3 yet; the TV route is listed in `.maestro/coverage.json` as browser QA only.
+- Checks: 1764 unit + 3 page, typecheck 133, lint 0 errors, watch bundle fresh.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

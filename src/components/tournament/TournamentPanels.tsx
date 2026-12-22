@@ -198,7 +198,7 @@ export function FeedPanel({ tournamentId, posts, myId, myName, organizerId, onCh
                 </div>
                 {p.authorId === myId || organizerId === myId ? (
                   <button aria-label="Delete post" onClick={async () => { const r = await deletePost(p.id); if (r.ok) onChanged(); else toast.error(r.error); }}
-                    className="w-11 h-11 -m-2 flex items-center justify-center text-muted-foreground"><Trash2 className="w-4 h-4" /></button>
+                    className="w-11 h-11 shrink-0 flex items-center justify-center text-muted-foreground"><Trash2 className="w-4 h-4" /></button>
                 ) : (
                   <ModerationMenu target={{ targetType: 'tournament_post', targetId: p.id, targetUserId: p.authorId }} targetName={p.authorName} noun="post" />
                 )}

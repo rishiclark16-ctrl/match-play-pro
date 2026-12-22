@@ -42,7 +42,7 @@ export default function TournamentTV() {
   const side = panels.length ? panels[panel % panels.length] : null;
 
   return (
-    <div className="fixed inset-0 bg-primary text-primary-foreground overflow-hidden flex flex-col p-[max(env(safe-area-inset-top),24px)_max(env(safe-area-inset-right),28px)_max(env(safe-area-inset-bottom),24px)_max(env(safe-area-inset-left),28px)]">
+    <div className="fixed inset-0 bg-primary text-primary-foreground overflow-hidden flex flex-col p-[calc(var(--safe-top)+8px)_max(env(safe-area-inset-right),28px)_max(env(safe-area-inset-bottom),24px)_max(env(safe-area-inset-left),28px)]">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[clamp(14px,1.6vw,22px)] text-on-forest-muted font-semibold">{final ? 'Final results' : live === 'live' ? '● Live leaderboard' : 'Leaderboard'}</p>

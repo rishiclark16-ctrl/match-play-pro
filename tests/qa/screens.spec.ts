@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBackend, R_DONE, R_LIVE, SENTENCE, T_ID } from './mockBackend';
 import { audit, ratchet, watchConsole } from './audit';
 
-interface Screen { name: string; path: string; signedIn?: boolean; onboarded?: boolean; plan?: unknown; tournament?: boolean; ready?: (page: Page) => Promise<void> }
+interface Screen { name: string; path: string; signedIn?: boolean; onboarded?: boolean; plan?: unknown; tournament?: boolean | 'full'; ready?: (page: Page) => Promise<void> }
 
 const sayIt = (text: string, until: (page: Page) => Promise<void>) => async (page: Page) => {
   await page.getByLabel('Describe your round').fill(text);
@@ -22,6 +22,22 @@ const SCREENS: Screen[] = [
     ready: async page => { await expect(page.getByRole('button', { name: /Open Saturday Cup leaderboard/ })).toBeVisible({ timeout: 10_000 }); } },
   { name: 'tournament', path: `/tournament/${T_ID}`, tournament: true,
     ready: async page => { await expect(page.getByRole('list', { name: 'Leaderboard' })).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-teams', path: `/tournament/${T_ID}`, tournament: 'full',
+    ready: async page => { await page.getByRole('tab', { name: 'Teams' }).click(); await expect(page.getByRole('list', { name: 'Teams' })).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-ryder', path: `/tournament/${T_ID}`, tournament: 'full',
+    ready: async page => { await page.getByRole('tab', { name: 'Ryder Cup' }).click(); await expect(page.getByRole('list', { name: 'Matches' })).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-side-games', path: `/tournament/${T_ID}`, tournament: 'full',
+    ready: async page => { await page.getByRole('tab', { name: 'Side games' }).click(); await expect(page.getByRole('region', { name: 'Skins' })).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-feed', path: `/tournament/${T_ID}`, tournament: 'full',
+    ready: async page => { await page.getByRole('tab', { name: 'Feed' }).click(); await expect(page.getByText('Brutal field')).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-tv', path: `/tournament/${T_ID}/tv`, tournament: 'full',
+    ready: async page => { await expect(page.getByRole('list', { name: 'Leaderboard' })).toBeVisible({ timeout: 10_000 }); } },
+  { name: 'tournament-new-say', path: '/tournament/new',
+    ready: async page => {
+      await page.getByLabel('Describe the tournament').fill('Saturday Cup, 16 guys, net best ball, $20 in, two flights, skins and closest on the par 3s');
+      await page.getByRole('button', { name: 'Set it up' }).click();
+      await expect(page.getByText('Set up below')).toBeVisible({ timeout: 10_000 });
+    } },
   { name: 'tournament-player-card', path: `/tournament/${T_ID}`, tournament: true,
     ready: async page => {
       await page.getByRole('button', { name: /^Eli Park/ }).click();

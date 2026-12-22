@@ -125,8 +125,17 @@ export interface BackendOptions {
   /** true: Sam has one saved AI game format ("Saturday Nassau"). */
   formats?: boolean;
   /** true: the live round is in "Saturday Cup" (net, $20 entry) with a second group of four. */
-  tournament?: boolean;
+  tournament?: boolean | 'full';
 }
+
+/** 'full' tournament: best-ball pairs, field skins, closest to the pin, Ryder Cup sides, a league, a post. */
+export const FULL_TOURNAMENT_SETTINGS = {
+  teams: { mode: 'pairs', scoring: 'best_ball', counts: 1, alsoIndividual: true },
+  skins: { fee: 5, net: true },
+  contests: [{ id: 'ctp', type: 'ctp', holes: 'par3s', prize: 10, winners: { 4: 'n:eli park' } }],
+  ryder: { on: true, nameA: 'Tuesday', nameB: 'Thursday', sides: { 'n:ben ortiz': 'A', 'n:chris lee': 'A', 'n:dan moss': 'B', 'n:eli park': 'B' } },
+  series: 'Sonoma Winter League',
+};
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
 export const HOUSE_GAME_PRIMITIVES = [
@@ -203,11 +212,13 @@ export function buildState(opts: BackendOptions = {}) {
           active_primitives: HOUSE_GAME_PRIMITIVES.slice(0, 3).map(p => ({ id: p.id, value: p.value })), is_public: false, version: 1, created_at: now, updated_at: now }]
       : [],
     tournaments: [],
+    tournament_posts: [] as unknown[],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
   if (opts.tournament) {
     const t = tournamentTables(new Date().toISOString());
-    tables.tournaments = [t.tournament];
+    tables.tournaments = [opts.tournament === 'full' ? { ...t.tournament, settings: FULL_TOURNAMENT_SETTINGS } : t.tournament];
+    if (opts.tournament === 'full') tables.tournament_posts = [{ id: 'post-1', tournament_id: T_ID, author_id: 'u-ben', author_name: 'Ben Ortiz', body: 'Birdie on 4 and still lost the hole. Brutal field.', created_at: new Date(Date.now() - 600_000).toISOString() }];
     tables.rounds[0].tournament_id = T_ID;
     tables.rounds.push(t.round);
     tables.players.push(...t.players);
@@ -246,6 +257,11 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     return ok({ courses: (q.get('query') || '').toLowerCase() === 'sonoma' ? [SONOMA] : [] });
   }
   if (u.includes('/functions/v1/parse-house-game')) return ok({ primitives: HOUSE_GAME_PRIMITIVES });
+  if (u.includes('/functions/v1/plan-tournament')) return ok({ draft: {
+    name: 'Saturday Cup', format: 'net', entryFee: 20, fieldSize: 16, notes: ['Calcutta (collect it off the app)'],
+    config: { flights: 2, teams: { mode: 'pairs', scoring: 'best_ball', counts: 1, alsoIndividual: false }, skins: { fee: 5, net: true },
+      contests: [{ id: 'ctp0', type: 'ctp', holes: 'par3s', prize: 10, winners: {} }] },
+  } });
   if (u.includes('/functions/v1/')) return ok({});
   if (u.includes('/rest/v1/rpc/get_watch_party_stats')) {
     const m = opts.watchMessages ?? [];
