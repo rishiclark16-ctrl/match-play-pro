@@ -1,0 +1,60 @@
+appId: dev.matchgolf.app
+name: "Tournament - teams, Ryder Cup, side games, feed, manage and TV board"
+tags: [tournament]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"tournament":"full"}' }
+- runFlow: subflows/home.yaml
+- scrollUntilVisible:
+    element: ".*Open Saturday Cup leaderboard.*"
+- tapOn: ".*Open Saturday Cup leaderboard.*"
+- extendedWaitUntil:
+    visible: ".*CUP427.*"
+    timeout: 20000
+- tapOn: "Teams"
+- extendedWaitUntil:
+    visible: ".*&.*"
+    timeout: 10000
+- takeScreenshot: 62-teams
+- tapOn: "Ryder Cup"
+- extendedWaitUntil:
+    visible: ".*Matches.*"
+    timeout: 10000
+- takeScreenshot: 62-ryder
+- tapOn: "Side games"
+- extendedWaitUntil:
+    visible: ".*Skins.*"
+    timeout: 10000
+- takeScreenshot: 62-side-games
+- tapOn: "Feed"
+- extendedWaitUntil:
+    visible: ".*Brutal field.*"
+    timeout: 10000
+- tapOn: ".*Tell the field.*"
+- inputText: "Nice birdie on 12"
+- hideKeyboard
+- tapOn: "Post"
+- extendedWaitUntil:
+    visible: ".*Nice birdie on 12.*"
+    timeout: 10000
+- takeScreenshot: 62-feed
+- runScript: scripts/writes.js
+- assertTrue: ${output.tables.indexOf('tournament_posts') >= 0}
+# Organizer tools.
+- tapOn: "Manage tournament"
+- extendedWaitUntil:
+    visible: "Make the groups"
+    timeout: 10000
+- takeScreenshot: 62-manage
+- tapOn: "Close"
+# The big-screen board.
+- tapOn: "TV leaderboard"
+- extendedWaitUntil:
+    visible: ".*Saturday Cup.*"
+    timeout: 15000
+- takeScreenshot: 62-tv
+- tapOn: "Close TV leaderboard"
+- extendedWaitUntil:
+    visible: ".*CUP427.*"
+    timeout: 10000

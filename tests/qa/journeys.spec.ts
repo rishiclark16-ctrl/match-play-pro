@@ -471,9 +471,14 @@ test('tournament: another group scores and the board updates live', async ({ pag
   await expect(page.getByRole('status', { name: /Live/ })).toBeVisible({ timeout: 10_000 });
   const eli = board.getByRole('button', { name: /^Eli Park/ });
   await expect(eli).toContainText('Thru 11');
+  // The live message carries the score, so the board patches it without re-reading every group.
+  await page.waitForTimeout(600);
+  let boardReads = 0;
+  page.on('request', r => { if (r.url().includes('rpc/get_tournament_board')) boardReads++; });
   // Eli birdies 12. The polling fallback is 20 s; the live push must land well inside that.
   await expect.poll(() => backend.pushScore({ player_id: 'q4', hole_number: 12, strokes: 2 })).toBeGreaterThan(0);
   await expect(eli).toContainText('Thru 12', { timeout: 5_000 });
+  expect(boardReads).toBe(0);
   // The player card opens with their hole-by-hole scores.
   await eli.click();
   await expect(page.getByRole('dialog').getByText('Eli Park')).toBeVisible();

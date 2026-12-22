@@ -347,7 +347,7 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
 /**
  * Another group saves a score (the native /__score endpoint, the browser pushScore).
  * Returns the tournament topic and frame to push, like the production trigger
- * (migration 20261221000000), or null when the round isn't in a tournament.
+ * (migration 20261222100000: the message carries the score), or null when the round isn't in a tournament.
  */
 export function saveOtherGroupScore(state: MockState, b: { player_id?: string; hole_number?: number; strokes?: number }):
   { ok: false } | { ok: true; topic: string | null; frame: ((arrays: boolean) => string) | null } {
@@ -362,7 +362,7 @@ export function saveOtherGroupScore(state: MockState, b: { player_id?: string; h
   const t = state.tables.rounds.find(r => r.id === roundId)?.tournament_id as string | undefined;
   if (!t) return { ok: true, topic: null, frame: null };
   const topic = `realtime:tournament:${t}`;
-  const payload = { type: 'broadcast', event: 'scores', payload: { round_id: roundId } };
+  const payload = { type: 'broadcast', event: 'scores', payload: { round_id: roundId, op: existing ? 'UPDATE' : 'INSERT', id, player_id: b.player_id, hole_number: b.hole_number, strokes: b.strokes } };
   return { ok: true, topic, frame: (arrays: boolean) => phxFrame(arrays, { topic, event: 'broadcast', payload }) };
 }
 

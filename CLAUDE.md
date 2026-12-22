@@ -266,13 +266,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ## Supabase Project
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
-- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (v2, Apple Watch, deployed 2026-12-10, P3.26), plan-tournament (v1, P3.34)
-- **Migrations:** 49 files in `supabase/migrations/`
+- **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (v2, Apple Watch, deployed 2026-12-10, P3.26), plan-tournament (v2, P3.34/P3.35), plan-tournament-eval (v1, eval only, token-locked, `ANTHROPIC_EVAL_API_KEY`)
+- **Migrations:** 51 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1767 pass, 0 fail** (1764 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1764 tests)
+**1776 pass, 0 fail** (1773 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1773 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -896,6 +896,14 @@ Phase P3.34 (tournaments v3: everything 18Birdies does, plus AI) — 2026-12-22,
 - **UI:** tournament tabs (Leaderboard + flight chips, Teams, Ryder Cup, Side games with organizer contest pickers, Feed with report/block/delete), organizer Manage sheet (pairings + share, Ryder sides, Finish and post results), share standings/recap, **TV board `/tournament/:id/tv`** (big type, pages every 10 s, keeps the screen awake; side panel rotates Ryder/skins/contests/teams). Start screen: "Say the tournament" (voice or typing, AI with offline fallback) and an options editor; "Your tournaments" adds season standings per league.
 - QA: `mockBackend({ tournament: 'full' })`, 6 new screens (teams, ryder, side games, feed, tv, say-it). Tournament QA 36/36. Maestro: not added for v3 yet; the TV route is listed in `.maestro/coverage.json` as browser QA only.
 - Checks: 1764 unit + 3 page, typecheck 133, lint 0 errors, watch bundle fresh.
+
+Phase P3.35 (tournaments hardening, step 1) — 2026-12-22, on `claude/tender-galileo-4h8wv5` (PR #73):
+- **AI evals:** prompt/schema/`toDraft` moved to `supabase/functions/_shared/planTournamentPrompt.ts` (shared by `plan-tournament` v2 and the new **`plan-tournament-eval`** v1: token-locked, hash in source, token only in the session scratchpad, runs on `ANTHROPIC_EVAL_API_KEY` and refuses the app key). `evals/tournament/` (37 cases: basics, teams, handicaps/flights/ties, side games, Ryder, series, unsupported notes, injection, no invented money; `score.ts`, `run.ts [--local]`). CI half `src/lib/tournament/evals.test.ts` (offline parser ratchet `LOCAL_BASELINE = 37`, `toDraft` clamping). **Live: Opus 37/37, p50 1.9 s, p90 2.2 s.** Offline parser 32 → 37/37 (word-number fees, comma before CTP prize, Ryder side names, "not a golf tournament", "Club championship" names).
+- **Load:** `load.test.ts`: 80 players × 2 days, every option on, `computeTournament` ~6–7 ms (limit 100 ms); pot to the cent.
+- **Incremental live updates:** migration **`20261222100000_tournament_live_scores` (applied to prod)**: the `scores` broadcast now carries `{round_id, op, id, player_id, hole_number, strokes}`. `lib/tournament/patch.ts` `patchBoard` patches the cached board; unknown player/round, round changes and old-style messages still refetch once per burst. Poll 60 s while live (20 s otherwise). QA journey asserts zero `get_tournament_board` reads after a live score.
+- **Sentry:** `useTournament` reports `Tournament live channel failed` (CHANNEL_ERROR/TIMED_OUT) and `Tournament board failed to load` via `logger.error`. A Sentry alert rule on those titles still has to be added in the Sentry dashboard.
+- **Maestro:** new `62-tournament-tabs.yaml` (Teams, Ryder Cup, Side games, Feed post saved, Manage, TV board); coverage maps `/tournament/:id/tv` to it. Not run on CI yet.
+- Checks: 1773 unit + 3 page, typecheck 133, lint 0 errors, tournament QA 36/36 + live journeys.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

@@ -77,9 +77,12 @@
     ],
     "/tournament/:id": [
       "60-tournament-live.yaml",
-      "61-tournament-create.yaml"
+      "61-tournament-create.yaml",
+      "62-tournament-tabs.yaml"
     ],
-    "/tournament/:id/tv": "big-screen board for an iPad/TV: browser QA only (tournament-tv screen)",
+    "/tournament/:id/tv": [
+      "62-tournament-tabs.yaml"
+    ],
     "/my-formats": "no button opens it on iPhone (Profile links straight to build/edit): browser QA only",
     "/my-formats/new": [
       "52-my-format-builder.yaml"

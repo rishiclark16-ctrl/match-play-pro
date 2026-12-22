@@ -29,8 +29,9 @@ export function parseTournament(text: string): TournamentDraft {
 
   const fee = /\$\s?(\d+(?:\.\d{1,2})?)\s*(?:in|entry|a (?:head|man|player|person)|each|buy[- ]?in)/.exec(t)
     ?? /(?:entry|buy[- ]?in)(?: fee)?(?: of| is)?\s*\$?\s?(\d+)/.exec(t)
-    ?? /(\d+)\s*(?:bucks|dollars)\s*(?:in|a (?:head|man|player))/.exec(t);
-  const entryFee = fee ? Math.min(10000, Number(fee[1])) : 0;
+    ?? /(\d+|[a-z-]+)\s*(?:bucks|dollars)\s*(?:in|a (?:head|man|player)|each)/.exec(t);
+  const feeN = fee ? n(fee[1]) : NaN;
+  const entryFee = Number.isFinite(feeN) ? Math.min(10000, feeN) : 0;
 
   const field = /(\d+|\w+)\s*(?:guys|players|golfers|people|man field|of us|ladies)/.exec(t);
   const fieldSize = field && Number.isFinite(n(field[1])) ? n(field[1]) : null;
@@ -50,7 +51,11 @@ export function parseTournament(text: string): TournamentDraft {
   } else if (/best ?ball|four[- ]?ball|better ball/.test(t)) c.teams = { mode: 'pairs', scoring: 'best_ball', counts: 1, alsoIndividual: /individual|and (?:stroke|medal)/.test(t) };
   else if (/team (?:total|aggregate)|aggregate/.test(t)) c.teams = { mode: 'group', scoring: 'aggregate', counts: 1, alsoIndividual: false };
 
-  if (/ryder|presidents cup|team usa|us (?:vs?|versus) (?:them|europe)/.test(t)) c.ryder = { ...c.ryder, on: true };
+  if (/ryder|presidents cup|team usa|us (?:vs?\.?|versus|against) (?:them|europe)/.test(t)) {
+    c.ryder = { ...c.ryder, on: true };
+    const sides = /\b([A-Z][\w']+(?: [A-Z][\w']+)?) (?:vs?\.?|versus|against) ([A-Z][\w']+(?: [A-Z][\w']+)?)/.exec(text);
+    if (sides && !/^(us|them)$/i.test(sides[1])) c.ryder = { ...c.ryder, nameA: sides[1], nameB: sides[2] };
+  }
 
   const skinsFee = /\$\s?(\d+)\s*(?:for |in )?(?:the )?skins|skins (?:for |at )?\$\s?(\d+)/.exec(t);
   if (/skins/.test(t)) c.skins = { fee: skinsFee ? Number(skinsFee[1] ?? skinsFee[2]) : 0, net: !/gross skins/.test(t) };
@@ -58,13 +63,14 @@ export function parseTournament(text: string): TournamentDraft {
   const prize = (re: RegExp, after?: RegExp) => { const m = re.exec(t) ?? (after ? after.exec(t) : null); return m ? Number(m[1]) : 0; };
   if (/closest|ctp|nearest the pin|kp\b/.test(t)) {
     const hole = /(?:closest|ctp|nearest the pin)[^.,]*?(?:on|at) (?:hole |#|number )?(\d{1,2})\b/.exec(t);
-    c.contests.push({ id: 'ctp', type: 'ctp', holes: hole ? [Number(hole[1])] : 'par3s', prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?(?:closest|ctp)/, /(?:closest|ctp|nearest the pin)[^,$]*?(?:for |at )?\$\s?(\d+)/), winners: {} });
+    c.contests.push({ id: 'ctp', type: 'ctp', holes: hole ? [Number(hole[1])] : 'par3s', prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?(?:closest|ctp)/, /(?:closest|ctp|nearest the pin)[^$.]{0,30}?(?:for |at )?\$\s?(\d+)/), winners: {} });
   }
   if (/long(?:est)? drive/.test(t)) {
     const hole = /long(?:est)? drive[^.,]*?(?:on|at) (?:hole |#|number )?(\d{1,2})\b/.exec(t);
-    c.contests.push({ id: 'ld', type: 'long_drive', holes: [hole ? Number(hole[1]) : 18], prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?long/, /long(?:est)? drive[^,$]*?(?:for |at )?\$\s?(\d+)/), winners: {} });
+    c.contests.push({ id: 'ld', type: 'long_drive', holes: [hole ? Number(hole[1]) : 18], prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?long/, /long(?:est)? drive[^$.]{0,30}?(?:for |at )?\$\s?(\d+)/), winners: {} });
     if (!hole) notes.push('Long drive on 18 (say a hole to change it)');
   }
+  if (/\b(bowling|darts|pool|poker|pickleball|tennis|fantasy football|disc golf|mini ?golf|putt-putt)\b/.test(t) && !/\bgolf (?:tournament|course)\b/.test(t)) notes.push('Not a golf tournament');
   if (/countback|match(?:ing)? cards/.test(t)) c.tiebreak = 'countback';
   if (/split ties|ties split/.test(t)) c.tiebreak = 'share';
   const series = /(?:counts? (?:toward|towards|for)|part of) (?:the |our )?([a-z0-9' ]{3,40}?)(?: season| league| series| order of merit)?(?:[,.]| and |$)/.exec(t);
@@ -72,7 +78,7 @@ export function parseTournament(text: string): TournamentDraft {
 
   for (const [re, what] of [[/calcutta|auction/, 'Calcutta (collect it off the app)'], [/alternate shot|foursomes/, 'Alternate shot (play it as a scramble or best ball)'], [/shotgun/, 'Shotgun start: set it in pairings'], [/mulligan/, 'Mulligans (house rule, not scored)'], [/cut after/, 'A cut (not supported yet)']] as [RegExp, string][]) if (re.test(text.toLowerCase())) notes.push(what);
 
-  const named = /^\s*([A-Z][\w'&]*(?:\s+[A-Z0-9][\w'&]*){0,5})/.exec(text.trim());
+  const named = /^\s*([A-Z][\w'&]*\s+(?:cup|classic|open|invitational|championship|outing))\b/i.exec(text.trim()) ?? /^\s*([A-Z][\w'&]*(?:\s+[A-Z0-9][\w'&]*){0,5})/.exec(text.trim());
   const nameMatch = /(?:called|named)\s+(?:the\s+)?([^,.]{3,60})/i.exec(text) ?? (named && /cup|classic|open|invitational|championship|trip|scramble|tournament|outing|member/i.test(named[1]) ? named : null);
   const name = nameMatch ? nameMatch[1].trim().slice(0, 80) : null;
 
