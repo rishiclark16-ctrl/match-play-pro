@@ -15,7 +15,7 @@ const FOLD: Record<string, string> = {
 export function headerNames(playerNames: string[]): string {
   return playerNames
     .map((n) => n
-      .replace(/[^\x00-\x7f]/g, (c) => FOLD[c] ?? c)
+      .replace(/[\u0080-\uffff]/g, (c) => FOLD[c] ?? c)
       .normalize('NFD')
       .replace(/[^\x20-\x7e]|,/g, '')
       .trim())
