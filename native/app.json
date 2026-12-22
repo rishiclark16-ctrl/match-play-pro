@@ -90,7 +90,8 @@
           "cameraPermission": false,
           "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud."
         }
-      ]
+      ],
+      "./plugins/withVersionFromBuildSettings"
     ],
     "experiments": {
       "typedRoutes": true

@@ -72,3 +72,17 @@ export function compareIosConfig(ref: IosConfig, native: IosConfig): string[] {
   }
   return p;
 }
+
+/**
+ * A prebuilt app Info.plist must take its version and build from the build settings
+ * (fastlane `native_beta` sets them; plugins/withVersionFromBuildSettings.js writes these).
+ */
+export function versionKeyProblems(plist: Plist): string[] {
+  const want: Record<string, string> = {
+    CFBundleShortVersionString: '$(MARKETING_VERSION)',
+    CFBundleVersion: '$(CURRENT_PROJECT_VERSION)',
+  };
+  return Object.entries(want)
+    .filter(([k, v]) => plist[k] !== v)
+    .map(([k, v]) => `Info.plist ${k} is ${JSON.stringify(plist[k])}, expected ${v} (fastlane sets the build setting)`);
+}

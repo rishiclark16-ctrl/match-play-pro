@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import plist from 'plist';
-import { compareIosConfig, type IosConfig, type Plist } from '../src/config/iosConfigParity';
+import { compareIosConfig, versionKeyProblems, type IosConfig, type Plist } from '../src/config/iosConfigParity';
 import { REVENUECAT_IOS_KEY } from '../src/features/subscription/model';
 
 const native = resolve(import.meta.dir, '..');
@@ -40,8 +40,9 @@ if (at > 0) {
 }
 
 const problems = compareIosConfig(ref, mine);
+if (at > 0) problems.push(...versionKeyProblems(mine.infoPlist));
 if (problems.length) {
   console.error(`iOS config differs from the shipped app:\n  - ${problems.join('\n  - ')}`);
   process.exit(1);
 }
-console.log('iOS config in parity with ios/App/App (scheme, usage strings, encryption, ATS, background modes, entitlements, RevenueCat)');
+console.log('iOS config in parity with ios/App/App (scheme, usage strings, encryption, ATS, background modes, entitlements, RevenueCat' + (at > 0 ? ', version keys' : '') + ')');
