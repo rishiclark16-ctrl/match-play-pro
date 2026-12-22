@@ -5,12 +5,17 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, ScrollView, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { useAuth } from '../../data';
 import type { UseRound } from '../../data/contracts';
 import { color, space } from '../../theme/tokens';
 import { Button, Card, HeroCard, Money, ScreenHeader, Text } from '../../ui';
 import { CustomRules, GhostPot, HouseGame, JunkBets, Notices } from './ExtraSections';
 import { GroupTab } from './GroupTab';
 import { shareViewAsImage } from './shareImage';
+import { rematchText } from './rematch';
+import { reviewCandidate } from './review';
+import { useReviewPrompt } from './useReviewPrompt';
 import { buildResults, dollars, formatMoney, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
@@ -21,6 +26,11 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
   const card = useRef<ComponentRef<typeof View>>(null);
   const [sharing, setSharing] = useState(false);
   const results = useMemo(() => (state.status === 'ready' ? buildResults(state.data) : null), [state]);
+  const router = useRouter();
+  const { userId } = useAuth();
+  const data = state.status === 'ready' ? state.data : null;
+  const again = useMemo(() => (data ? rematchText(data, userId) : null), [data, userId]);
+  useReviewPrompt(useMemo(() => (data && results ? reviewCandidate(data, results.settlements, userId) : null), [data, results, userId]));
   if (state.status === 'loading') {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
   }
@@ -66,6 +76,10 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
             ))}
           </Card>
         ))}
+        {again ? (
+          <Button testID="results-play-again" label="Play it again" variant="lime"
+            onPress={() => router.push({ pathname: '/play', params: { text: again } })} />
+        ) : null}
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 10, paddingHorizontal: space.gutter, paddingTop: 12,
         paddingBottom: Math.max(insets.bottom + 12, 24), backgroundColor: color.ground, borderTopWidth: 1, borderTopColor: color.hairline }}>
