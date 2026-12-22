@@ -235,8 +235,8 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     const rounds = tables.rounds.filter(r => r.tournament_id === id);
     const ids = new Set(rounds.map(r => r.id));
     const players = tables.players.filter(p => ids.has(p.round_id as string));
-    const pids = new Set(players.map(p => p.id));
-    return ok({ tournament: t, rounds, players, scores: tables.scores.filter(x => pids.has(x.player_id as string)) });
+    // By round: the two fixture rounds reuse the same player ids.
+    return ok({ tournament: t, rounds, players, scores: tables.scores.filter(x => ids.has(x.round_id as string)) });
   }
   if (u.includes('/rest/v1/rpc/list_open_seats')) {
     const open = tables.players.filter(p => p.round_id === R_LIVE && !p.profile_id && !p.is_ghost);

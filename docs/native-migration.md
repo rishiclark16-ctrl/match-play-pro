@@ -60,6 +60,10 @@ Use `testID` (becomes the iOS accessibility identifier) and keep an accessible l
 | `round-card-live` | Home card for a live round (first one = the QA live round) | 03 |
 | `scorecard-hole-13` (pattern `scorecard-hole-N`) | Scorecard header showing the current hole; the QA live round resumes on hole 13 | 03 |
 | `score-increase` | The per-player "increase score" control (one per player row; flows use index) | 03 |
+| `home-tournament` | Home row "Tournament" | 08 |
+| `tournament-new`, `tournament-name`, `tournament-fee`, `tournament-code-input`, `tournament-round-N` | Start / join screen | 08 |
+| `tournament-screen`, `tournament-code`, `tournament-standing-N` | Tournament leaderboard | 08 |
+| `scorecard-tournament` | Scorecard link to the round's tournament | — |
 
 More are added with each flow (settle-up, play builder, paywall). Flow files must only reference ids in this table.
 
@@ -78,3 +82,5 @@ More are added with each flow (settle-up, play builder, paywall). Flow files mus
 
 ## Tournaments (from the tournaments session, 2026-12-21)
 v1 merged (PR #62); v2 (`claude/tender-galileo-4h8wv5`, b384bf2, ships in 3.7) adds `fetchMyTournaments` and `src/lib/tournament/live.ts`. The native port reuses the pure modules: `leaderboard.ts`, `fromBoard.ts`, `live.ts`. RPCs: `lookup_tournament(code)`, `set_round_tournament(round, code)`, `get_tournament_board(t)`. For live updates, call `setAuth` first, then subscribe to the private Realtime broadcast: topic `tournament:<id>`, event `scores`, `{private:true}`. Refetch the board on each event (400 ms debounce), with a 20 s poll and a refetch on resume as fallback. v2 also changes `PlayerCard`: the first + on an empty hole records par, and the native scorecard should match it.
+
+Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and `/tournament/[id]`, data in `native/src/data/tournament.ts` (calls `@/lib/tournament/api`; `live.ts`/`fetchMyTournaments` are v2 and not on this branch).

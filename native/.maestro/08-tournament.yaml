@@ -1,0 +1,44 @@
+# Start a tournament from Home with my live round as the first group, and see the
+# combined leaderboard. The fake backend stores the insert and answers the RPCs.
+appId: dev.matchgolf.app
+name: "Tournament - start one with my group and see the leaderboard"
+tags: [tournament]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "home-tournament"
+- extendedWaitUntil:
+    visible:
+      id: "tournament-name"
+    timeout: 15000
+- tapOn:
+    id: "tournament-name"
+- inputText: "Saturday Cup"
+- pressKey: Enter
+- scrollUntilVisible:
+    element:
+      id: "tournament-round-0"
+    direction: DOWN
+- tapOn:
+    id: "tournament-round-0"
+- takeScreenshot: 08-tournament-new
+- tapOn: "Create tournament"
+- extendedWaitUntil:
+    visible:
+      id: "tournament-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "tournament-standing-0"
+    timeout: 20000
+- takeScreenshot: 08-tournament-board
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('tournaments:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('rpc/set_round_tournament:POST') >= 0}
