@@ -1,0 +1,36 @@
+import { describe, it, expect } from 'bun:test';
+import { buildDraft, canTeeOff, type DraftDeps } from '@/lib/roundPlan/buildDraft';
+import { localParse } from '@/lib/roundPlan/localParse';
+import { draftToCreateInput, fixAction, gameLine } from './playModel';
+import { buildRoundRows } from '../../data/createRoundRows';
+
+const holes = Array.from({ length: 18 }, (_, i) => ({ par: 4, yardage: 380, handicap: i + 1 }));
+let n = 0;
+const deps: DraftDeps = {
+  searchCourses: async () => [{ id: 'c1', club_name: 'Sonoma Gc', course_name: 'Sonoma Gc' }],
+  getCourseDetails: async () => ({ id: 'c1', club_name: 'Sonoma Gc', course_name: 'Sonoma Gc', tees: { male: [{ tee_name: 'II', total_yards: 6652, slope_rating: 136, course_rating: 72.7, number_of_holes: 18, par_total: 72, holes }] } }),
+  friends: [{ profileId: 'f-jack', name: 'Jack Turner', handicap: 8 }, { profileId: 'f-mike', name: 'Michael Brooks', handicap: 14 }],
+  user: { profileId: 'u1', name: 'Sam Lee', handicap: 10, teePreference: null },
+  isPro: true, maxPlayers: 8, generateId: () => `id${n++}`,
+};
+
+describe('play model', () => {
+  it('a typed round becomes a draft, then createRound rows with real ids', async () => {
+    const text = 'sonoma with jack and mike, $5 skins';
+    const d = await buildDraft(localParse(text), text, 'local', deps);
+    expect(d.course?.name).toBeTruthy();
+    expect(canTeeOff(d)).toBe(true);
+    const input = draftToCreateInput(d, 'course-local');
+    expect(input.players.map(p => p.profileId)).toEqual(['u1', 'f-jack', 'f-mike']);
+    expect(input.courseName).toContain('(II)');
+    const rows = buildRoundRows(input, { userId: 'u1', roundId: 'R', joinCode: 'ABCDEF', playerIds: ['a', 'b', 'c'] });
+    expect(rows.round.games.map(g => g.type)).toContain('skins');
+    expect(d.games.map(gameLine).join()).toContain('$5');
+  });
+  it('maps fixes to screen actions', () => {
+    expect(fixAction({ label: 'Leave out', apply: { dropKeys: ['vegas'] } }).kind).toBe('apply');
+    expect(fixAction({ label: 'Search', open: 'course' }).kind).toBe('course');
+    expect(fixAction({ label: 'Change', open: 'stake', target: 'skins' })).toEqual({ kind: 'stake', key: 'skins' });
+    expect(fixAction({ label: 'Teams', open: 'teams' }).kind).toBe('unsupported');
+  });
+});
