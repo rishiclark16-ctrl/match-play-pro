@@ -79,3 +79,15 @@ describe('settings', () => {
     expect(toggleScorekeeper(['q'], null, true)).toHaveProperty('error');
   });
 });
+
+import { moneyByGame } from './breakdown';
+describe('breakdown', () => {
+  it('groups by game and hides empty games', () => {
+    const g = moneyByGame({ throughHole: 3, final: false, players: [
+      { id: 'a', name: 'A', total: 2, label: '', lines: [{ game: 'Skins', amount: 2 }] },
+      { id: 'b', name: 'B', total: -2, label: '', lines: [{ game: 'Skins', amount: -2 }, { game: 'Side bets', amount: 0 }] },
+    ] });
+    expect(g.map(x => x.game)).toEqual(['Skins']);
+    expect(g[0].rows.map(r => r.amount)).toEqual([2, -2]);
+  });
+});

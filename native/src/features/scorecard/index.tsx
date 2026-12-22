@@ -17,6 +17,10 @@ import { WolfBar } from './WolfBar';
 import { RoundActions } from '../join/RoundActions';
 import { VoiceScoring } from '../voice';
 import { TournamentButton } from '../tournament/TournamentButton';
+import { useScorecardExtras } from './useScorecardExtras';
+import { PropBetSheet } from './PropBetSheet';
+import { GameSettingsSheet } from './GameSettingsSheet';
+import { BreakdownSheet } from './BreakdownSheet';
 
 export { useDemoRound } from './useDemoRound';
 
@@ -44,11 +48,16 @@ function Body({ roundId, useRoundHook, onFinished }: { roundId: string; useRound
   return <Card_ data={state.data} stale={state.stale} pendingCount={pendingCount} setScore={setScore} finishRound={finishRound} saveGames={saveGames} insets={insets} onFinished={onFinished} />;
 }
 
-function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, insets, onFinished }: {
+function Card_({ data: loaded, stale, pendingCount, setScore: rawSetScore, finishRound, saveGames, insets, onFinished }: {
   onFinished?: () => void;
   data: RoundData; stale: boolean; pendingCount: number; insets: { top: number; bottom: number };
   setScore: UseRound['setScore']; finishRound: UseRound['finishRound']; saveGames: UseRound['saveGames'];
 }) {
+  const [hole, setHole] = useState(() => openingHole(loaded));
+  const extras = useScorecardExtras(loaded, rawSetScore, saveGames, hole);
+  const { data, setScore } = extras;
+  const [betsOpen, setBetsOpen] = useState(false);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
@@ -56,11 +65,10 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
     setFinishing(true); setFinishError(null);
     const res = await finishRound();
     setFinishing(false);
-    if (res.ok) { setConfirmFinish(false); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); onFinished?.(); }
+    if (res.ok) { setConfirmFinish(false); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); extras.afterFinish(); onFinished?.(); }
     else setFinishError(res.message);
   };
   const total = totalHolesOf(data);
-  const [hole, setHole] = useState(() => openingHole(data));
   const [sheet, setSheet] = useState(false);
   const opened = useRef(data.round.id);
   useEffect(() => { // a different round: resume it
@@ -112,6 +120,11 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
           </View>
         )}
 
+        {extras.notice && (
+          <View accessibilityLiveRegion="polite" testID="press-notice" style={{ backgroundColor: color.limeTint, borderRadius: radius.button, padding: 12, marginBottom: 10 }}>
+            <Text style={{ fontSize: 15, color: color.ink, fontFamily: font.semibold }}>{extras.notice}</Text>
+          </View>
+        )}
         <Hero hole={hole} total={total} par={view.par} yards={view.yards} si={view.si} onPrev={() => go(hole - 1)} onNext={() => go(hole + 1)} />
 
         {canScore && !data.round.id.startsWith('demo') ? <VoiceScoring players={players.map(p => ({ id: p.id, name: p.name }))} hole={hole} par={view.par} setScore={setScore} /> : null}
@@ -122,6 +135,11 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
               onStep={d => onStep(r.id, d)} onClear={() => { setScore(r.id, hole, null); tick(); }} />
           ))}
         </Card>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: space.section }}>
+          <ToolButton label={`Side bets${data.propBets.filter(b => b.holeNumber === hole).length ? ` · ${data.propBets.filter(b => b.holeNumber === hole).length}` : ''}`} testID="open-side-bets" onPress={() => setBetsOpen(true)} />
+          {canScore && data.round.games.length > 0 && <ToolButton label="Game settings" testID="open-game-settings" onPress={() => setGamesOpen(true)} />}
+        </View>
 
         <WolfBar data={data} hole={hole} saveGames={saveGames} onGoToHole={go} />
       </ScrollView>
@@ -148,6 +166,11 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
       </View>
 
       <BreakdownSheet visible={sheet} money={money} onClose={() => setSheet(false)} />
+      <PropBetSheet visible={betsOpen} onClose={() => setBetsOpen(false)} roundId={data.round.id} hole={hole}
+        players={data.players.map(p => ({ id: p.id, name: p.name }))} propBets={data.propBets} userId={extras.userId}
+        canScore={canScore} onAdd={extras.addBet} onUpdate={extras.updateBet} />
+      <GameSettingsSheet visible={gamesOpen} onClose={() => setGamesOpen(false)} roundId={data.round.id} games={data.round.games}
+        players={data.players} isCreator={extras.isCreator} saveGames={saveGames} />
       <Sheet visible={confirmFinish} onClose={() => setConfirmFinish(false)} title="Finish the round?">
         <Text style={{ fontSize: 16, color: color.mutedText }}>
           {view.complete ? 'Everyone has a score on every hole.' : 'Some holes have no score yet. They won\'t count.'} Money settles up on the results.
@@ -219,26 +242,12 @@ function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void 
   );
 }
 
-function BreakdownSheet({ visible, money, onClose }: { visible: boolean; money: LiveMoney; onClose: () => void }) {
+function ToolButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Money ${money.final ? '· final' : `thru ${money.throughHole}`}`}>
-      <ScrollView style={{ maxHeight: 480 }}>
-        {money.players.map(p => (
-          <Card key={p.id} style={{ marginTop: 10 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text style={{ fontSize: 18, fontFamily: font.semibold, fontWeight: '600', color: color.ink, flexShrink: 1 }} numberOfLines={1}>{p.name}</Text>
-              <Money amount={p.total} variant="score" style={{ fontSize: 22, lineHeight: 28 }} />
-            </View>
-            {p.lines.length === 0 ? <Text style={{ fontSize: 15, color: color.mutedText, marginTop: 6 }}>Even in every game</Text> :
-              p.lines.map(l => (
-                <View key={l.game} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                  <Text style={{ fontSize: 15, color: color.mutedText }}>{l.game}</Text>
-                  <Money amount={l.amount} style={{ fontSize: 15 }} />
-                </View>
-              ))}
-          </Card>
-        ))}
-      </ScrollView>
-    </Sheet>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={testID}
+      style={({ pressed }) => ({ flex: 1, minHeight: touch.min, borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline,
+        backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+      <Text style={{ fontSize: 15, fontFamily: font.semibold, color: color.ink }}>{label}</Text>
+    </Pressable>
   );
 }
