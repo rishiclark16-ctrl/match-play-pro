@@ -9,14 +9,14 @@ import { color, space } from '../../theme/tokens';
 import { loadFeed, loadUpcoming } from './feed';
 import { loadFriends } from './friends';
 import { loadGroups } from './groups';
-import { useBlockedIds, useLoad } from './hooks';
+import { useLoad } from './hooks';
 import { FeedTab } from './FeedTab';
 import { UpcomingTab } from './UpcomingTab';
 import { FriendsTab } from './FriendsTab';
 import { GroupsTab } from './GroupsTab';
 import { ModerationSheet, type Subject } from './ModerationSheet';
 import { Segmented } from './parts';
-import { withoutBlocked } from './moderation';
+import { useBlockedIds, withoutBlocked } from '../../data/moderation';
 
 const TABS = ['feed', 'upcoming', 'friends', 'groups'] as const;
 type Tab = (typeof TABS)[number];

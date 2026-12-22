@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { nameSearchFilter, relationWith } from './friends';
 import { mapFeed } from './feed';
 import { balancesOf, roundHistory } from './groups';
-import { __resetBlockStore, blockUser, blockedIdsFor, loadBlockedUsers, reportContent, unblockUser, withoutBlocked } from './moderation';
 
 describe('friends', () => {
   test('relation in both directions', () => {
@@ -55,53 +54,5 @@ describe('group ledger', () => {
   });
   test('history newest first', () => {
     expect(roundHistory(entries, {}).map((r) => r.roundId).join()).toBe('r2,r1');
-  });
-});
-
-/** A stand-in client that records calls and returns `reply`. */
-function fake(reply: (table: string, op: string) => { data?: unknown; error?: unknown } = () => ({ error: null })) {
-  const calls: { table: string; op: string; arg?: unknown }[] = [];
-  const client = {
-    from(table: string) {
-      let op = '';
-      const q: Record<string, unknown> = {};
-      const start = (name: string) => (arg?: unknown) => { op = name; calls.push({ table, op: name, arg }); return q; };
-      Object.assign(q, {
-        select: start('select'), insert: start('insert'), delete: start('delete'),
-        eq: () => q, or: (arg: string) => { calls.push({ table, op: 'or', arg }); return q; },
-        then: (ok: (v: unknown) => unknown) => ok(reply(table, op)),
-      });
-      return q;
-    },
-  };
-  return { client: client as never, calls };
-}
-
-describe('moderation', () => {
-  test('a repeat report is a success', async () => {
-    const { client } = fake(() => ({ error: { code: '23505' } }));
-    const r = await reportContent(client, 'me', { targetType: 'feed_round', targetId: 'r', reason: 'spam' });
-    expect(r.success && r.alreadyReported).toBe(true);
-  });
-  test('details are trimmed and capped', async () => {
-    const { client, calls } = fake();
-    await reportContent(client, 'me', { targetType: 'profile', targetId: 'x', reason: 'other', details: `  ${'a'.repeat(600)} ` });
-    expect((calls[0].arg as { details: string }).details.length).toBe(500);
-  });
-  test('block deletes the friendship and hides content; unblock restores', async () => {
-    __resetBlockStore();
-    const { client, calls } = fake(() => ({ data: [], error: null }));
-    await loadBlockedUsers(client, 'me');
-    expect((await blockUser(client, 'me', 'x')).success).toBe(true);
-    expect(calls.some((c) => c.table === 'friendships' && c.op === 'delete')).toBe(true);
-    expect(withoutBlocked([{ by: 'x' }, { by: 'y' }], blockedIdsFor('me'), (i) => i.by).length).toBe(1);
-    await unblockUser(client, 'me', 'x');
-    expect(blockedIdsFor('me').size).toBe(0);
-  });
-  test('cannot block yourself; a failed block changes nothing', async () => {
-    __resetBlockStore();
-    expect((await blockUser(fake().client, 'me', 'me')).success).toBe(false);
-    expect((await blockUser(fake(() => ({ error: { code: '42501' } })).client, 'me', 'x')).success).toBe(false);
-    expect(blockedIdsFor('me').size).toBe(0);
   });
 });

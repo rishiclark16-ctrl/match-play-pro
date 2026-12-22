@@ -9,8 +9,8 @@ import { Button, Card, EmptyState, HeroCard, HeroTile, LoadingState, ScreenHeade
 import { color, font, space } from '../../theme/tokens';
 import { usePaywall, useSubscription } from '../subscription';
 import { acceptRequest, fetchRelationRows, relationWith, removeFriendship, sendRequest, type Result } from './friends';
-import { useBlockedIds, useLoad } from './hooks';
-import { BLOCK_WARNING, firstName, loadBlockedUsers, unblockUser } from './moderation';
+import { useLoad } from './hooks';
+import { BLOCK_WARNING, firstName, loadBlockedUsers, unblockUser, useBlockedIds } from '../../data/moderation';
 import { ModerationSheet, type Subject } from './ModerationSheet';
 import { Avatar, MoreButton, Notice, SectionLabel } from './parts';
 

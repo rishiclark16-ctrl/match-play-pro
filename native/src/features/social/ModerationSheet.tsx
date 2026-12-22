@@ -8,12 +8,11 @@ import { StyleSheet, Pressable, View } from 'react-native';
 import { supabase } from '../../supabase';
 import { Button, Text } from '../../ui';
 import { color, font, radius } from '../../theme/tokens';
-import { useBlockedIds } from './hooks';
 import { Field, FormSheet } from './parts';
 import {
-  BLOCK_WARNING, REPORT_DETAILS_MAX, REPORT_REASONS, REPORT_THANKS, blockUser, firstName, reportContent, unblockUser,
+  BLOCK_WARNING, REPORT_DETAILS_MAX, REPORT_REASONS, REPORT_THANKS, blockUser, firstName, reportContent, unblockUser, useBlockedIds,
   type ReportReason, type ReportTarget,
-} from './moderation';
+} from '../../data/moderation';
 
 export interface Subject { target: ReportTarget; name: string | null; noun: string }
 

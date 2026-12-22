@@ -1,6 +1,6 @@
 /** Feed and upcoming rounds: same RPCs as src/hooks/useSocialFeed.ts and useUpcomingRounds.ts. Throws on failure. */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { blockedIdsFor, loadBlockedUsers, withoutBlocked } from './moderation';
+import { blockedIdsFor, loadBlockedUsers, withoutBlocked } from '../../data/moderation';
 
 export interface FeedScore { playerId: string; profileId: string | null; name: string; total: number; holesPlayed: number }
 export interface FeedItem {

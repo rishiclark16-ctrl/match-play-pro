@@ -25,7 +25,7 @@ export function ModerationSheet({ message, userId, onClose }: { message: ChatMes
     setBusy(true); setError(null);
     const res = await report({ targetType: 'watch_party_message', targetId: message.id, targetUserId: message.authorId, reason, details });
     setBusy(false);
-    if (!res.success) { setError(res.error); return; }
+    if (!res.success) { setError(res.error ?? null); return; }
     onClose();
     Alert.alert(REPORT_THANKS);
   };
@@ -33,7 +33,7 @@ export function ModerationSheet({ message, userId, onClose }: { message: ChatMes
     { text: 'Cancel', style: 'cancel' },
     { text: 'Block', style: 'destructive', onPress: async () => {
       const res = await block(message.authorId);
-      if (res.success) onClose(); else setError(res.error);
+      if (res.success) onClose(); else setError(res.error ?? null);
     } },
   ]);
 

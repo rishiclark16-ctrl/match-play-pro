@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { friendRequestRateLimiter, searchRateLimiter, formatResetTime } from '@/lib/rateLimiter';
 import { capture } from '@/lib/posthog';
-import { blockedIdsFor, loadBlockedUsers } from './moderation';
+import { blockedIdsFor, loadBlockedUsers } from '../../data/moderation';
 
 /** Same as normalizePhone in @/lib/validation (which needs zod, not installed in native/). Matches the DB trigger. */
 export const normalizePhone = (input: string | null | undefined): string => (input ?? '').replace(/\D/g, '');

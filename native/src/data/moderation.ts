@@ -1,17 +1,23 @@
 /**
- * Report and block (App Review 1.2). Same behaviour as src/hooks/useModeration.ts
- * (keep in step): reports go to content_reports (a repeat is a success), blocking
- * writes user_blocks and removes any friendship, and the blocked list is shared by
- * every screen. Nothing throws.
- * Small on purpose: the social screens may want the same module.
+ * Report and block (App Review 1.2), native port of src/hooks/useModeration.ts
+ * (keep in step). One module and one blocked-users store for every screen that
+ * shows other people's content (social, watch party, round chat and comments).
+ * The functions take the client, so bun tests run them; the hooks load the native
+ * client lazily. Nothing here throws.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { track } from '../services/analytics';
+import { capture } from '@/lib/posthog';
+import { logger } from '@/lib/logger';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-// Copied, not imported: the web hook and moderationText pull in web-only modules.
 export type ReportTargetType = 'profile' | 'watch_party_message' | 'round_message' | 'round_comment' | 'feed_round';
 export type ReportReason = 'harassment' | 'hate' | 'sexual' | 'spam' | 'violence' | 'other';
-export const REPORT_DETAILS_MAX = 500;
+
+export interface ReportTarget { targetType: ReportTargetType; targetId: string; targetUserId?: string | null }
+export interface ReportInput extends ReportTarget { reason: ReportReason; details?: string | null }
+export interface ModerationResult { success: boolean; error?: string; alreadyReported?: boolean }
+
+/** Copies of src/lib/moderationText.ts (its type import pulls web hooks into tsc). */
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'harassment', label: 'Harassment or bullying' },
   { value: 'hate', label: 'Hate speech' },
@@ -23,93 +29,129 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
 export const REPORT_THANKS = "Thanks. We'll review it within 24 hours.";
 export const BLOCK_WARNING =
   "You won't see their messages, comments or rounds, and they can't send you friend requests or notifications.";
-
-/** The slice of the Supabase client used here (a stand-in in tests). */
-export interface ModerationDb { from: (table: string) => any }
-
-export interface ReportInput {
-  targetType: ReportTargetType; targetId: string; targetUserId?: string | null;
-  reason: ReportReason; details?: string | null;
+export const REPORT_DETAILS_MAX = 500;
+export function firstName(name: string | null | undefined): string {
+  return (name ?? '').trim().split(/\s+/)[0] || 'this golfer';
 }
-export type ModerationResult = { success: true; alreadyReported?: boolean } | { success: false; error: string };
 
-const UNIQUE = '23505';
-const codeOf = (e: unknown) => (e as { code?: string } | null)?.code;
+const UNIQUE_VIOLATION = '23505';
+const code = (e: unknown) => (e as { code?: string } | null)?.code;
 
-export async function fileReport(db: ModerationDb, userId: string, input: ReportInput): Promise<ModerationResult> {
-  const details = input.details?.trim().slice(0, REPORT_DETAILS_MAX) || null;
+// Blocked set: one per signed-in user, shared by every screen.
+const EMPTY: ReadonlySet<string> = new Set();
+let state: { userId: string | null; ids: ReadonlySet<string>; loaded: boolean } = { userId: null, ids: EMPTY, loaded: false };
+let pending: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+function set(next: typeof state) { state = next; listeners.forEach((l) => l()); }
+
+export function subscribeBlocked(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
+export function blockedSnapshot() { return state; }
+export function blockedIdsFor(userId: string | null | undefined): ReadonlySet<string> {
+  return userId && state.userId === userId ? state.ids : EMPTY;
+}
+export function __resetBlockStore() { state = { userId: null, ids: EMPTY, loaded: false }; pending = null; }
+
+/** Loads the user's blocks once. Concurrent callers wait for the same request; a failure is retried next time. */
+export function loadBlockedUsers(client: SupabaseClient, userId: string): Promise<void> {
+  if (state.userId === userId && state.loaded) return Promise.resolve();
+  if (state.userId === userId && pending) return pending;
+  set({ userId, ids: state.userId === userId ? state.ids : EMPTY, loaded: false });
+  const run = (async () => {
+    try {
+      const { data, error } = await client.from('user_blocks').select('blocked_id').eq('blocker_id', userId);
+      if (error) throw error;
+      if (state.userId !== userId) return; // switched user meanwhile
+      const ids = new Set([...state.ids, ...((data ?? []) as { blocked_id: string }[]).map((r) => r.blocked_id)]);
+      set({ userId, ids, loaded: true });
+    } catch (err) {
+      logger.warn('Could not load blocked users', { data: { err: String(err) } });
+    }
+  })().finally(() => { if (pending === run) pending = null; });
+  pending = run;
+  return run;
+}
+
+export function withoutBlocked<T>(items: T[], blocked: ReadonlySet<string>, authorOf: (item: T) => string | null | undefined): T[] {
+  if (blocked.size === 0) return items;
+  return items.filter((i) => { const a = authorOf(i); return !a || !blocked.has(a); });
+}
+
+export async function reportContent(client: SupabaseClient, userId: string | null, input: ReportInput): Promise<ModerationResult> {
+  if (!userId) return { success: false, error: 'Sign in to report.' };
+  if (!input.targetId) return { success: false, error: "Couldn't send your report. Try again." };
   try {
-    const { error } = await db.from('content_reports').insert({
-      reporter_id: userId, target_type: input.targetType, target_id: input.targetId,
-      target_user_id: input.targetUserId ?? null, reason: input.reason, details,
+    const { error } = await client.from('content_reports').insert({
+      reporter_id: userId,
+      target_type: input.targetType,
+      target_id: input.targetId,
+      target_user_id: input.targetUserId ?? null,
+      reason: input.reason,
+      details: input.details?.trim().slice(0, REPORT_DETAILS_MAX) || null,
     });
     if (error) {
-      if (codeOf(error) === UNIQUE) return { success: true, alreadyReported: true };
+      if (code(error) === UNIQUE_VIOLATION) return { success: true, alreadyReported: true };
       throw error;
     }
-    track('content_reported', { target_type: input.targetType, reason: input.reason }); // never the content
+    // Never the content or the details: only what kind of thing and why.
+    capture('content_reported', { target_type: input.targetType, reason: input.reason });
     return { success: true };
-  } catch {
+  } catch (err) {
+    logger.error('Report failed', err);
     return { success: false, error: "Couldn't send your report. Check your connection and try again." };
   }
 }
 
-export async function blockUser(db: ModerationDb, userId: string, blockedId: string): Promise<ModerationResult> {
+export async function blockUser(client: SupabaseClient, userId: string | null, blockedId: string): Promise<ModerationResult> {
+  if (!userId) return { success: false, error: 'Sign in to block.' };
   if (!blockedId || blockedId === userId) return { success: false, error: "You can't block yourself." };
   try {
-    const { error } = await db.from('user_blocks').insert({ blocker_id: userId, blocked_id: blockedId });
-    if (error && codeOf(error) !== UNIQUE) throw error;
-  } catch {
+    const { error } = await client.from('user_blocks').insert({ blocker_id: userId, blocked_id: blockedId });
+    if (error && code(error) !== UNIQUE_VIOLATION) throw error;
+  } catch (err) {
+    logger.error('Block failed', err);
     return { success: false, error: "Couldn't block. Check your connection and try again." };
   }
-  track('user_blocked');
-  try { // the block already stands if this fails
-    await db.from('friendships').delete()
+  set({ userId, ids: new Set([...blockedIdsFor(userId), blockedId]), loaded: state.userId === userId && state.loaded });
+  capture('user_blocked');
+  // Blocking ends any friendship or request between the two. The block stands if this fails.
+  try {
+    const { error } = await client.from('friendships').delete()
       .or(`and(user_id.eq.${userId},friend_id.eq.${blockedId}),and(user_id.eq.${blockedId},friend_id.eq.${userId})`);
-  } catch { /* ignore */ }
+    if (error) throw error;
+  } catch (err) {
+    logger.warn('Could not remove friendship after block', { data: { err: String(err) } });
+  }
   return { success: true };
 }
 
-/** Drops anything authored by a blocked user. */
-export function withoutBlocked<T>(items: T[], blocked: ReadonlySet<string>, authorOf: (i: T) => string | null | undefined): T[] {
-  if (!blocked.size) return items;
-  return items.filter(i => { const a = authorOf(i); return !a || !blocked.has(a); });
+export async function unblockUser(client: SupabaseClient, userId: string | null, blockedId: string): Promise<ModerationResult> {
+  if (!userId) return { success: false, error: 'Sign in to unblock.' };
+  try {
+    const { error } = await client.from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', blockedId);
+    if (error) throw error;
+  } catch (err) {
+    logger.error('Unblock failed', err);
+    return { success: false, error: "Couldn't unblock. Check your connection and try again." };
+  }
+  if (state.userId === userId) set({ ...state, ids: new Set([...state.ids].filter((i) => i !== blockedId)) });
+  capture('user_unblocked');
+  return { success: true };
 }
 
-// --- shared blocked store ---
-let owner: string | null = null;
-let blocked: ReadonlySet<string> = new Set();
-const EMPTY: ReadonlySet<string> = new Set();
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach(l => l());
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+// --- hooks ---
 // Required lazily so tests never load the native client.
-const client = () => (require('../supabase') as { supabase: ModerationDb }).supabase;
+const nativeClient = () => (require('../supabase') as { supabase: SupabaseClient }).supabase;
 
-async function load(userId: string) {
-  if (owner === userId) return;
-  owner = userId; blocked = new Set(); emit();
-  try {
-    const { data, error } = await client().from('user_blocks').select('blocked_id').eq('blocker_id', userId);
-    if (error) throw error;
-    if (owner !== userId) return;
-    blocked = new Set([...blocked, ...((data ?? []) as { blocked_id: string }[]).map(r => r.blocked_id)]);
-    emit();
-  } catch {
-    if (owner === userId) owner = null; // try again next time
-  }
+/** Who the user has blocked; loads once and re-renders on block and unblock. */
+export function useBlockedIds(userId: string | null): ReadonlySet<string> {
+  useSyncExternalStore(subscribeBlocked, blockedSnapshot, blockedSnapshot);
+  useEffect(() => { if (userId) void loadBlockedUsers(nativeClient(), userId); }, [userId]);
+  return blockedIdsFor(userId);
 }
 
 export function useModeration(userId: string | null) {
-  const snapshot = useSyncExternalStore(subscribe, () => blocked, () => blocked);
-  useEffect(() => { if (userId) void load(userId); }, [userId]);
-  const report = useCallback((input: ReportInput): Promise<ModerationResult> =>
-    userId ? fileReport(client(), userId, input) : Promise.resolve({ success: false, error: 'Sign in to report.' }), [userId]);
-  const block = useCallback(async (id: string): Promise<ModerationResult> => {
-    if (!userId) return { success: false, error: 'Sign in to block.' };
-    const res = await blockUser(client(), userId, id);
-    if (res.success) { blocked = new Set([...blocked, id]); emit(); }
-    return res;
-  }, [userId]);
-  return { blockedIds: userId && owner === userId ? snapshot : EMPTY, report, block };
+  const blockedIds = useBlockedIds(userId);
+  const report = useCallback((input: ReportInput) => reportContent(nativeClient(), userId, input), [userId]);
+  const block = useCallback((id: string) => blockUser(nativeClient(), userId, id), [userId]);
+  return { blockedIds, report, block };
 }

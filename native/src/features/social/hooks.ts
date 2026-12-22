@@ -1,6 +1,5 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { blockedIdsFor, blockedSnapshot, subscribeBlocked } from './moderation';
 
 /** Loads on focus (and when `key` changes), keeping the last data while it refreshes. */
 export function useLoad<T>(key: string | null, load: () => Promise<T>) {
@@ -21,10 +20,4 @@ export function useLoad<T>(key: string | null, load: () => Promise<T>) {
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const current = state.key === key;
   return { data: current ? state.data : null, failed: current && state.failed, reload };
-}
-
-/** Who the user has blocked; re-renders on block and unblock. */
-export function useBlockedIds(userId: string | null): ReadonlySet<string> {
-  useSyncExternalStore(subscribeBlocked, blockedSnapshot, blockedSnapshot);
-  return blockedIdsFor(userId);
 }
