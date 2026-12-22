@@ -1,0 +1,31 @@
+# A join link while signed out: sign in, come back to the code, pick the guest
+# seat ("Which one are you?") and land on the scorecard. The fake backend marks
+# Tim as a guest and answers list_open_seats / claim_guest_seat.
+appId: dev.matchgolf.app
+name: "Join - a join link survives sign-in and claims a guest seat"
+tags: [join]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"guestTim":true}' }
+- extendedWaitUntil:
+    visible:
+      id: "auth-email"
+    timeout: 60000
+- openLink: "matchgolf://join?code=FARE42"
+- runFlow: subflows/accept-open-link.yaml
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "seat-picker"
+    timeout: 30000
+- takeScreenshot: 12-seat-picker
+- tapOn:
+    id: "seat-option-0"
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-13"
+    timeout: 20000
+- takeScreenshot: 12-joined
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rpc/claim_guest_seat:POST') >= 0}

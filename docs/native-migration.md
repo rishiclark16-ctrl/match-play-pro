@@ -91,3 +91,10 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `@/lib/posthog` is shimmed (`native/src/shims/posthog.ts`, no-ops) and the logger shim accepts the web's 3-argument `error`.
 - Push permission is asked once, after the first round created on the phone.
 - Maestro flow `07-say-it-and-play.yaml` (fake backend's default plan).
+
+## Wave 5: join, leaderboard, watch party
+- `/join` (also `matchgolf://join?code=X`, `matchgolf://join/X`): public; signed out it keeps the code (1 h) and `PendingJoinResume` reopens it after sign-in. Seat picker via `list_open_seats` / `claim_guest_seat`. Home row "Join a round".
+- Scorecard `RoundActions`: leaderboard, watch party (non-players), host "Invite your group" (once per round when the card has guests).
+- `/round/[id]/leaderboard` (money and results from `computeRoundMoney`), `/watch/[roundId]` (chat, report/block). Watch-party notifications now open `/watch/:id`.
+- `data/moderation.ts` mirrors web `useModeration` (keep in step); social screens should use it.
+- testIDs: `home-join`, `join-code-input`, `join-continue`, `seat-picker`, `seat-option-N`, `seat-watch`, `invite-send-N`, `invite-done`, `scorecard-leaderboard`, `scorecard-watch`, `standing-N`, `game-card-<type>`, `watch-party-screen`, `watch-input`, `watch-send`, `moderation-menu-N`. Flows 12, 13.

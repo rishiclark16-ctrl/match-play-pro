@@ -1,0 +1,31 @@
+# The host opens a live round with a guest on the card: "Invite your group"
+# appears once by itself. Also the leaderboard from the scorecard.
+appId: dev.matchgolf.app
+name: "Invite - the host is offered to invite the guest, then sees the leaderboard"
+tags: [join, leaderboard]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"guestTim":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "invite-send-0"
+    timeout: 20000
+- takeScreenshot: 13-invite
+- tapOn:
+    id: "invite-done"
+- tapOn:
+    id: "scorecard-leaderboard"
+- extendedWaitUntil:
+    visible:
+      id: "standing-0"
+    timeout: 20000
+- takeScreenshot: 13-leaderboard
