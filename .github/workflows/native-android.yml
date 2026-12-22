@@ -1,0 +1,67 @@
+name: Native Android
+
+# Proves the React Native app in native/ compiles for Android: `expo prebuild` and a
+# release APK signed with the debug keystore (not installable over a Play build, not
+# for distribution). No emulator or Maestro yet. Separate from native.yml (iOS).
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/native-android.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: native-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Release APK (debug-signed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      # Gradle downloads the platform, build tools and NDK it needs once licences are accepted.
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        working-directory: native
+        run: npm ci
+
+      - name: Generate the Android project (prebuild)
+        working-directory: native
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build the release APK
+        working-directory: native/android
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+        # One ABI is enough to prove it compiles; a store build (AAB) needs all of them.
+        run: |
+          ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a \
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+
+      - name: Check the built app
+        working-directory: native/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+          "$AAPT" dump badging "$APK" | grep -E "^package|uses-permission"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='dev.matchgolf.app'"
+          "$AAPT" dump xmltree "$APK" --file AndroidManifest.xml | grep -q 'scheme.*matchgolf'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: match-android-apk
+          path: native/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
