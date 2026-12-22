@@ -876,6 +876,9 @@ Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (
 - Checks after merging `main` (Watch app): 1744 unit + 3 page, typecheck 133, lint 0 errors, Watch bundle up to date, QA 133/133.
 - **Not done:** native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
 
+Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
+- 3.6 is approved (READY_FOR_SALE), so its TestFlight train is closed. **`MARKETING_VERSION` 3.7** on `main` for App and MatchWatch (all four build configs; the watch IPA check needs them equal). 3.7 carries tournaments (P3.31) to App Review; the merge starts a TestFlight 3.7 build.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
@@ -890,4 +893,4 @@ Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (
 | Offline indicator UX | ✅ Done | `OfflineBanner` in `App.tsx`; shows pending count, syncing state |
 | Stats — all-time records | ✅ Done | Best round, best payout, most skins cards in Stats page |
 | Stats — scoring trend | ✅ Done | ▲/▼ trend badge on avg score (requires 10+ rounds) |
-| Apple Watch app (scores + live money) | ✅ merged (PR #49); **3.6 (9) Waiting for Review** (submitted 2026-12-21) | `ios/App/MatchWatch`, `watch-api`; see P3.25/P3.26 and `docs/apple-watch.md` |
+| Apple Watch app (scores + live money) | ✅ live in 3.6 (approved by 2026-12-22) | `ios/App/MatchWatch`, `watch-api`; see P3.25/P3.26 and `docs/apple-watch.md` |
