@@ -2,7 +2,7 @@
  * Results: winner, final standings, who pays who, per-game money. Mirrors web
  * RoundComplete; every number from model.ts (computeRoundMoney, final).
  */
-import { useMemo } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, ScrollView, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UseRound } from '../../data/contracts';
@@ -10,6 +10,7 @@ import { color, space } from '../../theme/tokens';
 import { Button, Card, HeroCard, Money, ScreenHeader, Text } from '../../ui';
 import { CustomRules, GhostPot, HouseGame, JunkBets, Notices } from './ExtraSections';
 import { GroupTab } from './GroupTab';
+import { shareViewAsImage } from './shareImage';
 import { buildResults, dollars, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
@@ -17,6 +18,8 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
 }) {
   const { state } = useRoundHook(roundId);
   const insets = useSafeAreaInsets();
+  const card = useRef<ComponentRef<typeof View>>(null);
+  const [sharing, setSharing] = useState(false);
   const results = useMemo(() => (state.status === 'ready' ? buildResults(state.data) : null), [state]);
   if (state.status === 'loading') {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
@@ -30,16 +33,25 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
       </View>
     );
   }
-  const share = () => { Share.share({ message: resultsShareText(results) }).catch(() => {}); };
+  const shareText = () => { Share.share({ message: resultsShareText(results) }).catch(() => {}); };
+  const shareImage = async () => {
+    setSharing(true);
+    const ok = await shareViewAsImage(card);
+    setSharing(false);
+    if (!ok) shareText();
+  };
   return (
     <View testID="results-screen" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScreenHeader title="Results" subtitle={results.courseName} back />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 180 + insets.bottom, gap: space.section }}>
-        <Winner r={results} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 220 + insets.bottom, gap: space.section }}>
+        <View ref={card} collapsable={false} style={{ gap: space.section, backgroundColor: color.ground }}>
+          <Text variant="label">{`${results.courseName} · MATCH Golf`}</Text>
+          <Winner r={results} />
+          <SettleUp r={results} />
+          <Standings r={results} />
+        </View>
         <Notices notices={results.extras.notices} />
-        <SettleUp r={results} />
         <GroupTab roundId={roundId} courseName={results.courseName} settlements={results.settlements} players={state.data.players} />
-        <Standings r={results} />
         <GhostPot entries={results.extras.ghostEntries} total={results.ghostPot} />
         <HouseGame extras={results.extras} courseName={results.courseName} date={state.data.round.createdAt} />
         <CustomRules rules={results.extras.customRules} />
@@ -57,8 +69,11 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 10, paddingHorizontal: space.gutter, paddingTop: 12,
         paddingBottom: Math.max(insets.bottom + 12, 24), backgroundColor: color.ground, borderTopWidth: 1, borderTopColor: color.hairline }}>
-        <Button label="Share results" variant="primary" onPress={share} />
-        <Button label="View scorecard" variant="muted" onPress={onViewScorecard} />
+        <Button label="Share results" variant="primary" onPress={shareImage} loading={sharing} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label="Share as text" variant="muted" onPress={shareText} style={{ flex: 1 }} />
+          <Button label="View scorecard" variant="muted" onPress={onViewScorecard} style={{ flex: 1 }} />
+        </View>
       </View>
     </View>
   );
