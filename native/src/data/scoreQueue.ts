@@ -38,23 +38,60 @@ export function removeSent(queue: QueuedScore[], sent: QueuedScore): QueuedScore
   return queue.filter(q => !(q.playerId === sent.playerId && q.holeNumber === sent.holeNumber && q.at <= sent.at));
 }
 
+export type ReplayFailure = 'retry' | 'drop' | 'rls';
+
 /**
- * Sends queued entries in order, removing each once the server has it. An RLS
- * refusal (not a scorekeeper) will never succeed, so it is dropped rather than
- * retried forever; any other failure stops the replay until the next trigger.
+ * What a failed send means. Network failures (no code), timeouts, rate limits and
+ * server errors are worth retrying later; constraint and data errors (23xxx, 22xxx)
+ * and other 4xx will never succeed; 42501 is an RLS refusal, which is only
+ * permanent if the phone still has a signed-in user.
+ */
+export function classifyFailure(err: unknown): ReplayFailure {
+  const e = (err ?? {}) as { code?: unknown; status?: unknown };
+  const code = typeof e.code === 'string' ? e.code : '';
+  const status = typeof e.status === 'number' ? e.status : undefined;
+  if (code === '42501') return 'rls';
+  if (/^2[23]/.test(code)) return 'drop';
+  if (status !== undefined) {
+    if (status === 401 || status === 408 || status === 429 || status >= 500) return 'retry';
+    if (status >= 400) return 'drop';
+  }
+  return 'retry';
+}
+
+export interface ReplayOptions {
+  /** True when a user is signed in; a 42501 without one keeps the entry. */
+  hasUser?: () => Promise<boolean>;
+  /** Called for each entry dropped as permanently failing (log it). */
+  onDrop?: (e: QueuedScore, err: unknown) => void;
+}
+
+/**
+ * Sends queued entries in order, removing each once the server has it. Permanent
+ * failures are dropped (via onDrop) and the replay carries on; a retryable failure
+ * stops it until the next trigger. Returns stopped: true when it stopped early.
  */
 export async function replayQueue(
   entries: QueuedScore[],
   send: (e: QueuedScore) => Promise<unknown>,
   remove: (e: QueuedScore) => Promise<unknown>,
-): Promise<void> {
+  opts: ReplayOptions = {},
+): Promise<{ stopped: boolean }> {
   for (const e of entries) {
     try { await send(e); } catch (err) {
-      if ((err as { code?: string })?.code === '42501') { await remove(e); continue; }
-      break;
+      let kind = classifyFailure(err);
+      if (kind === 'rls') {
+        const signedIn = opts.hasUser ? await opts.hasUser().catch(() => false) : true;
+        kind = signedIn ? 'drop' : 'retry';
+      }
+      if (kind === 'retry') return { stopped: true };
+      opts.onDrop?.(e, err);
+      await remove(e);
+      continue;
     }
     await remove(e);
   }
+  return { stopped: false };
 }
 
 /** Scores saved on this phone but not on the server override the server's. */
