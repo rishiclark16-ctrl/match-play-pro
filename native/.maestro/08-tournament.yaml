@@ -12,6 +12,10 @@ tags: [tournament]
     visible:
       id: "home-screen"
     timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "home-tournament"
+    direction: DOWN
 - tapOn:
     id: "home-tournament"
 - extendedWaitUntil:

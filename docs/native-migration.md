@@ -25,8 +25,8 @@ Read from `src/App.tsx` and `native/src/app`. "Done" means the screen exists wit
 
 | Web route | Native | Status | What's left |
 |---|---|---|---|
-| `/` | `(tabs)/index` | Done | No Active / Watching / Rounds counts strip; "Shared" rounds are listed with your own under Recent |
-| `/auth` | `sign-in` | Done | Static demo card, no videos; no client-side sign-in rate limit |
+| `/` | `(tabs)/index` | Done | "Shared" rounds are listed with your own under Recent |
+| `/auth` | `sign-in` | Done | Static demo card, no videos. Sign-in limit is 10 per 15 min per phone on the email form (web code: 5 per email, and Apple too) |
 | `/play` | `play` | Done | |
 | `/new-round` | `new-round` | Done | A group's house game isn't added automatically |
 | `/join` | `join`, `join/[code]` | Done | QR scanning untested on a device |
@@ -40,11 +40,11 @@ Read from `src/App.tsx` and `native/src/app`. "Done" means the screen exists wit
 | `/profile/:profileId` | `profile/[id]` | Done | |
 | `/friends`, `/social` | `(tabs)/social` | Done | |
 | `/groups` | Social tab, `groups/[id]` | Done | |
-| `/groups/:groupId/house-game/*` (new, confirm, edit) | `groups/[id]/house-game/new`, `edit` (confirm is a step of `new`) | Done | No AI builder tour |
-| `/my-formats`, `/new`, `/confirm`, `/:formatId/edit` | `my-formats`, `new`, `[id]/edit` | Done | No public/shared toggle, cloning or "active round" warning; no AI builder tour |
+| `/groups/:groupId/house-game/*` (new, confirm, edit) | `groups/[id]/house-game/new`, `edit` (confirm is a step of `new`) | Done | A group's format is assigned, removed and copied on `groups/[id]` |
+| `/my-formats`, `/new`, `/confirm`, `/:formatId/edit` | `my-formats`, `new`, `[id]/edit` | Done | No "active round" warning; no "Public" badge on Profile |
 | `/stats` | `(tabs)/stats` | Done | |
 | `/rounds` | `rounds` | Done | |
-| `/onboarding` (and the app tutorials) | `onboarding` | Done | App and scorecard tours; no AI builder tour; no missing-profile-row creation |
+| `/onboarding` (and the app tutorials) | `onboarding` | Done | App, scorecard and AI builder tours; no missing-profile-row creation |
 | `/privacy-policy`, `/terms-of-service`, `/support` | same | Done | |
 | `*` (404) | `+not-found` | Done | |
 
@@ -209,14 +209,14 @@ Mac-free, manual only. Nothing runs on push; the Capacitor app (`testflight.yml`
 - `/sign-in` is the landing (`features/auth/AuthLanding.tsx`, web `AuthLanding`; static demo with Reduce Motion, Forest ground, no videos) and opens the email form. Sign-up/sign-in errors come from `@/lib/authErrors`.
 - `/onboarding` (`features/onboarding/`): name (required) → photo (`expo-image-picker`) → phone → handicap → tees → home course. Once ever: `seenStore.ts` ports `tutorialsSeen` (keep in step); AuthGate redirects only when the profile says not onboarded and this phone never finished, and never from a public route.
 - `/privacy-policy`, `/terms-of-service`, `/support`: public; copy lives in `features/legal/content.ts` (a test fails when the web pages drift).
-- Not ported: the app tutorial after onboarding, the client-side sign-in rate limit, creating a missing profile row.
+- Not ported: creating a missing profile row.
 ## Wave 6: AI Game Builder (house games + saved formats)
 
 - `native/src/features/builder/`: `model.ts` (pure, tested: low-confidence rules start off, "N of M selected", `suggestFormatName`, `validateConfig`, Pro gate = group house games Pro, free users get one personal format), `api.ts` (same `parse-house-game` call and `personal_game_formats` / `house_games` writes as the web hooks), `BuilderScreen` (describe with text + MicButton → confirm with rule toggles/values, browse all rules → saved), `EditScreen`, `FormatsListScreen`, `GroupHouseGameCard`, `SavedFormatPicker`.
 - Routes: `/my-formats`, `/my-formats/new` (`prefill`, `returnTo`), `/my-formats/[id]/edit`, `/groups/[id]/house-game/new|edit`.
 - Entry points: Profile "My games" (`profile-my-games`), group screen house game card/button, manual setup Games step "My games" picker (played as a `house` game via shared `buildGamesFromToggles` `selectedPersonalFormat`; `/new-round?formatId=` preselects), `/play` fixes that open the builder go to `/my-formats/new?prefill=`.
 - testIDs: `builder-description`, `builder-mic`, `builder-parse`, `builder-confirm`, `builder-found`, `builder-name`, `rule-toggle-<id>`, `builder-save`, `builder-saved`, `builder-done`, `builder-start-round`, `builder-edit`, `builder-edit-save`, `builder-delete`, `formats-screen`, `formats-build`, `format-item-N`, `group-build-house-game`, `group-house-game`, `setup-format-N`, `setup-format-build`. Flows 15, 16.
-- Not built: the AI builder tutorial overlay, public/shared format toggle, cloning, the "active round" warning on edit. Group house game isn't auto-added in manual setup (web adds it when the setup is for a group).
+- Not built: the "active round" warning on edit. Group house game isn't auto-added in manual setup (web adds it when the setup is for a group).
 - Scorecard parity (wave 6) testIDs: `open-side-bets`, `side-bet-pick-<type>`, `side-bet-amount-N`, `side-bet-winner-<playerId>`, `side-bet-description`, `side-bet-save`, `side-bet-<type>`, `open-game-settings`, `game-settings-<type>`, `game-stake-<type>`, `game-settings-save`, `breakdown-player`, `breakdown-game`, `breakdown-game-<label>`, `press-notice`, `offline-banner`. Flow 18.
 ## Android (wave 8)
 
