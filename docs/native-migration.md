@@ -9,6 +9,8 @@ Branch `claude/friendly-davinci-nu41nj`, code in `native/`. The Capacitor app (`
 - Same Supabase project, same bundle id `dev.matchgolf.app`, so the native build ships as an update to the existing app.
 - The existing web/Capacitor app and its CI are untouched while this runs.
 
+**Switch day:** follow [native-switch-runbook.md](native-switch-runbook.md) (pre-flight, TestFlight, submission, rollback, Android).
+
 ## Switch gates (all required)
 
 1. Every Maestro flow in `native/.maestro` is green on CI, and there is a flow for each route in `native/.maestro/coverage.json`.
@@ -181,6 +183,8 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `features/stats/SeasonLeaderboard.tsx`: `get_season_leaderboard`; tap a friend for `get_head_to_head`.
 - testIDs: `group-edit`, `group-delete`, `group-guest-hcp`, `group-guest-add`, `group-your-tab`, `tab-player-N`, `tab-settle-N`, `settle-cash|venmo|cashapp`, `group-settle-all(-confirm)`, `friends-contacts`, `friends-my-code`, `my-friend-code`, `contacts-sync`, `season-rival-N`, `head-to-head`. Flow 20 (fixture options `ledger`, `season`).
 ## Shipping the native build (wave 8)
+
+Full switch-day steps: [native-switch-runbook.md](native-switch-runbook.md). Since wave 8, `main` went to **3.7** (submitted 2026-12-22 from the Capacitor app), so the native app must be **3.8 or higher**; the version notes below predate that.
 
 Mac-free, manual only. Nothing runs on push; the Capacitor app (`testflight.yml`, `ci_beta`) is still what ships.
 
