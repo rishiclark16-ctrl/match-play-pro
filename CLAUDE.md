@@ -915,6 +915,7 @@ Phase P3.32 (React Native migration, in progress) — 2026-12-21, on `claude/fri
 - **Wave 7, groups + friends + season (native):** group edit/delete, running tab with settle-up (`features/groups/`), add from contacts and friend QR (`features/friends/`, adds `expo-contacts`, `qrcode-generator`), season leaderboard + head to head on Stats; Maestro 20 (not run yet). **Web bug found, not fixed:** `useGroupLedger` applies a settlement with the wrong sign (payer goes further down), so "Settle up" on the web doubles balances; native applies it correctly.
 
 - **Wave 6, first run (native):** landing + email sign-up (`features/auth/`; Maestro `sign-in.yaml` now taps `auth-open-signin` first), onboarding once ever (`features/onboarding/`, adds `expo-image-picker`: native rebuild), public legal/support pages (`features/legal/`, copy drift-tested against the web), Maestro 17 (not run yet; macOS CI only). No app tutorial yet.
+- **Wave 8, Android:** `app.json` Android config (icon from the iPhone icon, blocked permissions), `app.config.js` (adds `google-services.json` if present), `.github/workflows/native-android.yml` (debug-signed release APK, compile check); FCM tokens registered with `platform: 'android'`; `send-push` sends them via FCM HTTP v1 (`fcm.ts`, secret `FCM_SERVICE_ACCOUNT`) and `weekly-recap` reads iOS tokens only. **Neither function is deployed; deploy both before any Android user** (the live ones delete FCM tokens). No RevenueCat on Android. Owner steps: `docs/native-migration.md` "Android".
 
 ## V2 Feature Status
 | Feature | Status | Notes |

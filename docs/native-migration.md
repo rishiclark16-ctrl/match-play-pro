@@ -196,3 +196,26 @@ Mac-free, manual only. Nothing runs on push; the Capacitor app (`testflight.yml`
 - testIDs: `builder-description`, `builder-mic`, `builder-parse`, `builder-confirm`, `builder-found`, `builder-name`, `rule-toggle-<id>`, `builder-save`, `builder-saved`, `builder-done`, `builder-start-round`, `builder-edit`, `builder-edit-save`, `builder-delete`, `formats-screen`, `formats-build`, `format-item-N`, `group-build-house-game`, `group-house-game`, `setup-format-N`, `setup-format-build`. Flows 15, 16.
 - Not built: the AI builder tutorial overlay, public/shared format toggle, cloning, the "active round" warning on edit. Group house game isn't auto-added in manual setup (web adds it when the setup is for a group).
 - Scorecard parity (wave 6) testIDs: `open-side-bets`, `side-bet-pick-<type>`, `side-bet-amount-N`, `side-bet-winner-<playerId>`, `side-bet-description`, `side-bet-save`, `side-bet-<type>`, `open-game-settings`, `game-settings-<type>`, `game-stake-<type>`, `game-settings-save`, `breakdown-player`, `breakdown-game`, `breakdown-game-<label>`, `press-notice`, `offline-banner`. Flow 18.
+## Android (wave 8)
+
+In the repo: `dev.matchgolf.app`, adaptive icon (made from the iPhone app icon), `matchgolf://` (from `scheme` in `app.json`), unneeded permissions blocked, `.github/workflows/native-android.yml` (debug-signed release APK for arm64; compile check only, no emulator or Maestro).
+
+Build locally (JDK 17+, Android SDK): `cd native && npx expo prebuild --platform android --clean && cd android && ./gradlew assembleRelease`. Prebuild rewrites the `android`/`ios` scripts in `package.json`; don't commit that.
+
+### Push (FCM): owner steps, in order
+
+1. Firebase console: create a project, add an Android app with package `dev.matchgolf.app`.
+2. Download `google-services.json` into `native/` and commit it (client ids, not a secret). `app.config.js` picks it up; without it the app builds but gets no push token.
+3. Project settings → Service accounts → Generate new private key. Save the whole JSON as the Supabase Edge Function secret `FCM_SERVICE_ACCOUNT`. Never commit it. The "Firebase Cloud Messaging API (V1)" must be enabled (it is by default on new projects).
+4. Deploy `send-push` (`index.ts` **and** `fcm.ts`) and `weekly-recap`. **Do this before any Android build reaches a user:** the deployed versions send every token to APNs, which rejects an FCM token and then deletes it.
+5. Test on a real phone: enable notifications, check a `device_tokens` row with `platform = 'android'`, receive a push, tap it (app closed and in the background).
+
+`weekly-recap` is still iPhone only (it now skips Android tokens).
+
+### RevenueCat: not built
+
+Purchases are iPhone only (`supported()` in `services/purchases.ts`), so Android has no paywall purchases. Needed: a Play Console app with the monthly and yearly subscriptions; a Play Store app in RevenueCat (needs a Google service-account key with Play API access) with those products on the `Pro` entitlement; its public SDK key (`goog_…`) used by `purchases.ts` on Android. The webhook and `sync-subscription` work by user id and entitlement, but check the product ids they record.
+
+### Before a Play release
+
+Upload keystore and an AAB with all ABIs (the template signs release builds with the debug key); Play data safety and account-deletion forms; Apple sign-in isn't offered on Android (email only, so Apple-only accounts can't sign in there); walk every screen on a device (keyboard avoidance is only set for iOS); Maestro on an emulator.
