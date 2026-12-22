@@ -24,11 +24,14 @@ describe('legal copy matches the web', () => {
   }
   test('Support.tsx', () => {
     const raw = readFileSync(join(import.meta.dir, '../../../../src/pages/Support.tsx'), 'utf8');
-    // The web answer still describes a "+" button the app doesn't have. Remove this once the web is fixed.
+    // Home differs: native has a "Say the round" card, the web a mic button and an "or set up by hand" link.
     const nativeOnly = ['How do I start a new round?'];
     for (const f of FAQS) {
       expect(raw).toContain(f.question);
-      if (nativeOnly.includes(f.question)) expect(f.answer).toContain('Set up by hand');
+      if (nativeOnly.includes(f.question)) {
+        expect(f.answer).toContain('Set up by hand');
+        expect(raw).toContain('or set up by hand');
+      }
       else expect(raw).toContain(f.answer);
     }
     expect(FAQS.length).toBe(raw.match(/question: /g)!.length);

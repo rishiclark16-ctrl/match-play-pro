@@ -18,7 +18,7 @@ export default function Support() {
   const faqs = [
     {
       question: 'How do I start a new round?',
-      answer: 'Tap the "+" button on the home screen, select a course, add players, and choose your games. You can then share the round code or QR code with other players.',
+      answer: 'On the home screen, tap the mic and say the course, players and games, or tap "or set up by hand". You can then share the round code or QR code with other players.',
     },
     {
       question: "How do I join someone else's round?",
