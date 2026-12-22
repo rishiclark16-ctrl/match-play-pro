@@ -1,0 +1,199 @@
+/**
+ * Say it and play (native): composer -> thinking -> review -> Tee off.
+ * Mirrors src/pages/QuickRound.tsx + components/play/* on the web.
+ */
+import { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { canTeeOff, type RoundDraft } from '@/lib/roundPlan/buildDraft';
+import type { DraftFix } from '@/lib/roundPlan/types';
+import { Button, Card, Chip, Sheet, Text } from '../../ui';
+import { color, font, radius, space, touch } from '../../theme/tokens';
+import { usePaywall } from '../subscription';
+import { useRoundBuilder } from './useRoundBuilder';
+import { EXAMPLES, STAKE_QUICK, courseNameFor, fixAction, gameLine } from './playModel';
+
+export function PlayScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const b = useRoundBuilder();
+  const paywall = usePaywall();
+  const [text, setText] = useState('');
+  const [courseOpen, setCourseOpen] = useState(false);
+  const [stakeKey, setStakeKey] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+
+  const onFix = (f: DraftFix) => {
+    const a = fixAction(f);
+    setHint(null);
+    if (a.kind === 'apply') void b.update(a.fix.apply!);
+    else if (a.kind === 'course') setCourseOpen(true);
+    else if (a.kind === 'stake') setStakeKey(a.key);
+    else if (a.kind === 'paywall') paywall.open('Pro games');
+    else if (a.kind === 'edit') b.reset();
+    else setHint('That fix is coming to the app soon. Say it again a different way for now.');
+  };
+
+  const teeOff = async () => {
+    const id = await b.teeOff();
+    if (id) router.replace({ pathname: '/round/[id]', params: { id } });
+  };
+
+  const back = () => (b.phase === 'review' ? b.reset() : router.canGoBack() ? router.back() : router.replace('/'));
+
+  return (
+    <KeyboardAvoidingView testID="play-screen" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+      <View style={{ paddingTop: Math.max(insets.top, 20) + 4, paddingHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable testID="play-back" accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ minWidth: touch.min, minHeight: touch.min, justifyContent: 'center' }}>
+          <Text variant="label" tone={color.forest}>‹ Back</Text>
+        </Pressable>
+      </View>
+      {b.phase === 'review' || b.phase === 'creating'
+        ? b.draft && <Review draft={b.draft} creating={b.phase === 'creating'} failure={b.failure} hint={hint} onFix={onFix} onTeeOff={teeOff} onCourse={() => setCourseOpen(true)} onStake={setStakeKey} onAgain={b.reset} bottom={insets.bottom} />
+        : <Composer text={text} setText={setText} thinking={b.phase === 'thinking'} ready={b.ready} failure={b.failure} onSubmit={() => b.run(text)} bottom={insets.bottom} />}
+      {b.draft ? (
+        <Sheet visible={courseOpen} onClose={() => setCourseOpen(false)} title="Pick the course">
+          {b.draft.courseChoices.length ? b.draft.courseChoices.map(c => (
+            <Card key={c.id} onPress={() => { setCourseOpen(false); void b.update({ course: c }); }} accessibilityLabel={`Play ${c.club_name}`}>
+              <Text variant="body">{c.club_name}</Text>
+              {c.location?.city ? <Text variant="caption" muted>{[c.location.city, c.location.state].filter(Boolean).join(', ')}</Text> : null}
+            </Card>
+          )) : <Text muted>No courses matched. Say the round again with the course name.</Text>}
+          {b.draft.teeChoices.length > 1 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {b.draft.teeChoices.map(t => <Chip key={t.tee_name} label={t.tee_name} active={b.draft?.tee?.tee_name === t.tee_name} onPress={() => { setCourseOpen(false); void b.update({ teeName: t.tee_name }); }} />)}
+            </View>
+          ) : null}
+        </Sheet>
+      ) : null}
+      <StakeSheet gameKey={stakeKey} onClose={() => setStakeKey(null)} onPick={(key, amount) => { setStakeKey(null); void b.update({ stakeFor: { [key]: amount } }); }} />
+    </KeyboardAvoidingView>
+  );
+}
+
+function Composer({ text, setText, thinking, ready, failure, onSubmit, bottom }: {
+  text: string; setText: (s: string) => void; thinking: boolean; ready: boolean; failure: string | null; onSubmit: () => void; bottom: number;
+}) {
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.gutter, gap: space.section, paddingBottom: Math.max(bottom, 16) + 16 }}>
+      <Text variant="title" accessibilityRole="header">Say the round</Text>
+      <Text muted>The course, who's playing and the bet, in one sentence.</Text>
+      <View style={{ backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.hairline, padding: 14 }}>
+        <TextInput testID="play-input" accessibilityLabel="Describe the round" value={text} onChangeText={setText} multiline editable={!thinking}
+          placeholder="Sonoma with Jack and Mike, $5 Nassau" placeholderTextColor={color.mutedText}
+          style={{ minHeight: 96, fontFamily: font.medium, fontSize: 18, color: color.ink, textAlignVertical: 'top' }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+          {/* Voice comes later (speech-to-text); the button is here so the layout doesn't move. */}
+          <Pressable testID="play-mic" accessibilityRole="button" accessibilityLabel="Speak (coming soon)" disabled
+            style={{ minWidth: touch.min, minHeight: touch.min, borderRadius: radius.pill, backgroundColor: color.muted, alignItems: 'center', justifyContent: 'center', opacity: 0.6 }}>
+            <Text>🎙</Text>
+          </Pressable>
+        </View>
+      </View>
+      {failure ? <Text tone={color.loss}>{failure}</Text> : null}
+      {thinking ? (
+        <View testID="play-thinking" style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <ActivityIndicator color={color.forest} /><Text muted>Setting it up…</Text>
+        </View>
+      ) : <Button testID="play-submit" label="Set it up" onPress={onSubmit} disabled={!ready || text.trim().length < 3} />}
+      {!text && !thinking ? (
+        <View style={{ gap: space.row }}>
+          <Text variant="label">Try saying</Text>
+          {EXAMPLES.map(e => (
+            <Card key={e} onPress={() => setText(e)} accessibilityLabel={`Use example: ${e}`}><Text>{e}</Text></Card>
+          ))}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, onStake, onAgain, bottom }: {
+  draft: RoundDraft; creating: boolean; failure: string | null; hint: string | null; onFix: (f: DraftFix) => void; onTeeOff: () => void;
+  onCourse: () => void; onStake: (key: string) => void; onAgain: () => void; bottom: number;
+}) {
+  if (d.notARound) {
+    return (
+      <View testID="play-not-a-round" style={{ padding: space.gutter, gap: space.section }}>
+        <Text variant="title">That doesn't sound like a round</Text>
+        <Text muted>Say the course, who's playing and the game. For example: "{EXAMPLES[0]}".</Text>
+        <Button label="Say it again" onPress={onAgain} />
+      </View>
+    );
+  }
+  const ready = canTeeOff(d);
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView testID="play-review" contentContainerStyle={{ padding: space.gutter, gap: space.section, paddingBottom: 140 }}>
+        <Text variant="caption" muted>"{d.text}"{d.source === 'local' ? ' · set up without AI' : ''}</Text>
+        {d.issues.map((i, n) => (
+          <View key={i.key ?? `${i.field}-${n}`} testID="play-issue" style={{ backgroundColor: '#FDECEA', borderRadius: radius.card, padding: 14, gap: 8 }}>
+            <Text tone={color.loss}>{i.message}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(i.fixes ?? []).map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f)} />)}
+            </View>
+          </View>
+        ))}
+        {hint ? <Text muted>{hint}</Text> : null}
+        <Text variant="label">Course</Text>
+        <Card testID="play-course" onPress={onCourse} accessibilityLabel="Change course">
+          <Text variant="body">{d.course ? courseNameFor(d) : d.courseQuery ? `No match for "${d.courseQuery}"` : 'Pick a course'}</Text>
+          <Text variant="caption" muted>{d.holes} holes{d.slope ? ` · slope ${d.slope}` : ''}</Text>
+        </Card>
+        <Text variant="label">Players</Text>
+        <Card testID="play-players">
+          {d.players.map(p => (
+            <Text key={p.key} variant="body">{p.name}{p.kind === 'guest' ? ' (guest)' : ''}{p.handicap != null ? ` · ${p.handicap}` : ''}</Text>
+          ))}
+        </Card>
+        <Text variant="label">Games</Text>
+        {d.games.length ? d.games.map(g => {
+          const key = d.gameKeys[g.id];
+          return (
+            <Card key={g.id} testID="play-game" onPress={key ? () => onStake(key) : undefined} accessibilityLabel={`${gameLine(g)}, change amount`}>
+              <Text variant="body">{gameLine(g)}</Text>
+            </Card>
+          );
+        }) : <Text muted>No games: just keeping score.</Text>}
+        {d.assumptions.map((a, n) => <Text key={n} variant="caption" muted>• {a.message}</Text>)}
+        {d.notes.length ? (
+          <View testID="play-not-set-up" style={{ gap: space.row }}>
+            <Text variant="label">Not set up</Text>
+            {d.notes.map((note, n) => (
+              <Card key={`${note.said}-${n}`}>
+                <Text variant="body">{note.said}</Text>
+                <Text variant="caption" muted>{note.message}</Text>
+                {note.fixes.length ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                    {note.fixes.map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f)} />)}
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.gutter, paddingBottom: Math.max(bottom, 16) + 8, backgroundColor: color.ground, borderTopWidth: 1, borderTopColor: color.hairline, gap: 6 }}>
+        {failure ? <Text tone={color.loss}>{failure}</Text> : null}
+        <Button testID="play-tee-off" label={ready ? 'Tee off' : 'Fix the red items first'} onPress={onTeeOff} disabled={!ready || creating} loading={creating} />
+      </View>
+    </View>
+  );
+}
+
+function StakeSheet({ gameKey, onClose, onPick }: { gameKey: string | null; onClose: () => void; onPick: (key: string, amount: number) => void }) {
+  const [typed, setTyped] = useState('');
+  const amount = Number(typed.replace(/[^0-9.]/g, ''));
+  return (
+    <Sheet visible={!!gameKey} onClose={onClose} title="How much?">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {STAKE_QUICK.map(n => <Chip key={n} label={`$${n}`} onPress={() => gameKey && onPick(gameKey, n)} />)}
+        <Chip label="No money" onPress={() => gameKey && onPick(gameKey, 0)} />
+      </View>
+      <TextInput accessibilityLabel="Amount in dollars" value={typed} onChangeText={setTyped} keyboardType="decimal-pad" placeholder="Other amount"
+        placeholderTextColor={color.mutedText} style={{ minHeight: touch.min, borderWidth: 1, borderColor: color.hairline, borderRadius: radius.button, paddingHorizontal: 12, fontFamily: font.medium, fontSize: 17, color: color.ink, backgroundColor: color.surface }} />
+      <Button label="Set amount" variant="forest" disabled={!(amount > 0)} onPress={() => gameKey && onPick(gameKey, amount)} />
+    </Sheet>
+  );
+}

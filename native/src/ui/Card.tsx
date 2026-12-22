@@ -7,19 +7,20 @@ interface Props {
   onPress?: () => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
 /** White, 20px radius, hairline border, no shadow. Pressable when onPress is given. */
-export function Card({ children, onPress, accessibilityLabel, style }: Props) {
+export function Card({ children, onPress, accessibilityLabel, style, testID }: Props) {
   if (onPress) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}
+      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}
         style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }, style]}>
         {children}
       </Pressable>
     );
   }
-  return <View style={[styles.card, style]}>{children}</View>;
+  return <View testID={testID} style={[styles.card, style]}>{children}</View>;
 }
 const styles = StyleSheet.create({
   card: { backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.hairline, padding: 16, gap: 2, minHeight: 44 },

@@ -38,7 +38,7 @@ export function HomeScreen() {
             </Card>
           </View>
         ))}
-        {!live && !recent.length ? <EmptyState title="No rounds yet" body="Start a round on the web app for now; it shows up here." /> : null}
+        {!live && !recent.length ? <EmptyState title="No rounds yet" body="Tap Say the round to start one." /> : null}
       </>
     );
   }
@@ -55,6 +55,13 @@ export function HomeScreen() {
             <Text variant="label" tone={color.forest}>Sign out</Text>
           </Pressable>
         </View>
+        <Pressable testID="home-composer" accessibilityRole="button" accessibilityLabel="Start a round: say the course, players and bet"
+          onPress={() => router.push('/play')} style={({ pressed }) => pressed && { opacity: 0.9 }}>
+          <Card>
+            <Text variant="body">🎙 Say the round</Text>
+            <Text variant="caption" muted>"Sonoma with Jack and Mike, $5 Nassau"</Text>
+          </Card>
+        </Pressable>
         {body}
         {__DEV__ ? (
           <View style={{ gap: space.row, marginTop: 16 }}>

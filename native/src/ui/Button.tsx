@@ -13,16 +13,18 @@ interface Props {
   loading?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
 const BG: Record<ButtonVariant, string> = { primary: color.ink, forest: color.forest, muted: color.muted, lime: color.lime };
 const FG: Record<ButtonVariant, string> = { primary: color.onForest, forest: color.onForest, muted: color.ink, lime: color.forest };
 
 /** Primary = Ink 60pt CTA (radius 20). Others are 48pt (radius 14). All >= 44pt. */
-export function Button({ label, onPress, variant = 'primary', disabled, loading, accessibilityLabel, style }: Props) {
+export function Button({ label, onPress, variant = 'primary', disabled, loading, accessibilityLabel, style, testID }: Props) {
   const cta = variant === 'primary';
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
