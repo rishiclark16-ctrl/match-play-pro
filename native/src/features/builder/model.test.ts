@@ -4,7 +4,7 @@ import * as shim from '../../shims/logger';
 // bun resolves web files with the web tsconfig: swap the web logger for the native shim.
 mock.module('../../../../src/lib/logger', () => shim);
 mock.module('@/lib/logger', () => shim);
-const { builderGate, buildActive, checkRules, initialRules, rulesFromActive, selectedLabel, splitParsed, suggestName, toggleRule } = await import('./model');
+const { builderGate, buildActive, checkRules, initialRules, rulesFromActive, selectedLabel, splitParsed, suggestName, toggleRule, wantsBuilderTour } = await import('./model');
 import type { ParsedPrimitive } from '@/types/houseGame';
 
 const PARSED: ParsedPrimitive[] = [
@@ -53,5 +53,13 @@ describe('builder model', () => {
     expect(builderGate({ kind: 'personal' }, false, 0)).toBeNull();
     expect(builderGate({ kind: 'personal' }, false, 1)).toBe('AI Game Builder');
     expect(builderGate({ kind: 'group', groupId: 'g' }, true, 9)).toBeNull();
+  });
+});
+
+describe('builder tour', () => {
+  it('only on a loaded, ungated describe screen', () => {
+    const base = { loading: false, gated: false, describing: true };
+    expect(wantsBuilderTour(base)).toBe(true);
+    for (const off of [{ loading: true }, { gated: true }, { describing: false }]) expect(wantsBuilderTour({ ...base, ...off })).toBe(false);
   });
 });

@@ -12,6 +12,9 @@ import { Button, Card, HeroCard, ScreenHeader, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { useAuth } from '../../data';
 import { supabase } from '../../supabase';
+import { TourModal } from '../tutorial/TourModal';
+import { AI_BUILDER_STEPS } from '../tutorial/copy';
+import { useTour } from '../tutorial/useTour';
 import { useSpeech } from '../../services/speech';
 import { MicButton, appendTranscript } from '../voice';
 import { usePaywall, useSubscription } from '../subscription';
@@ -21,7 +24,7 @@ import { useFormats } from './useFormats';
 import { NameField, RuleEditor } from './RuleEditor';
 import {
   EXAMPLES, MIN_DESCRIPTION, buildActive, builderGate, checkRules, defaultName, initialRules,
-  ruleWarnings, selectedLabel, splitParsed, suggestName, type BuilderMode, type RuleState,
+  ruleWarnings, selectedLabel, splitParsed, suggestName, wantsBuilderTour, type BuilderMode, type RuleState,
 } from './model';
 
 type Phase = { kind: 'describe' } | { kind: 'confirm'; parsed: ParsedPrimitive[] } | { kind: 'saved'; formatId: string | null };
@@ -43,6 +46,8 @@ export function BuilderScreen({ mode, prefill, returnTo }: { mode: BuilderMode; 
   const speech = useSpeech();
 
   const gate = sub.loading || formatsLoading ? null : builderGate(mode, sub.isPro, formats.length);
+  // Once ever, as on the web.
+  const tour = useTour('ai_builder', userId, wantsBuilderTour({ loading: sub.loading || formatsLoading, gated: !!gate, describing: phase.kind === 'describe' }));
   useEffect(() => { if (gate) paywall.open(gate); }, [gate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const leave = () => (returnTo ? router.replace(returnTo as never) : router.canGoBack() ? router.back() : router.replace('/'));
@@ -137,6 +142,7 @@ export function BuilderScreen({ mode, prefill, returnTo }: { mode: BuilderMode; 
           <Button testID="builder-parse" label={parsing ? 'Reading your game…' : 'Read my rules'} loading={parsing}
             disabled={description.trim().length < MIN_DESCRIPTION || parsing} onPress={() => void build()} />
         </View>
+        <TourModal visible={tour.visible} steps={AI_BUILDER_STEPS} lastLabel="Let's build it" onClose={tour.close} />
       </KeyboardAvoidingView>
     );
   }

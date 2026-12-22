@@ -1,5 +1,5 @@
 /**
- * The two tours. Port of web AppTutorial and ScorecardTutorial; the scorecard copy
+ * The tours. Port of web AppTutorial, ScorecardTutorial and AIBuilderTutorial; the scorecard copy
  * is trimmed to what the native scorecard does (no keypad, no spoken hole commands).
  */
 export interface TourStep { emoji: string; title: string; body: string; examples?: string[]; note?: string }
@@ -25,3 +25,11 @@ export function scorecardSteps(playerNames: string[]): TourStep[] {
     { emoji: '🎉', title: "You're All Set!", body: 'When all holes are scored, tap Finish to see results and settlements' },
   ];
 }
+
+export const AI_BUILDER_STEPS: TourStep[] = [
+  { emoji: '⌨️', title: 'Describe your game', body: 'Type (or say) exactly how you play — bets, rules, handicap adjustments, anything. No forms. No dropdowns.',
+    examples: ['"Nassau $5, auto press when 2 down, birdies pay everyone a unit"'] },
+  { emoji: '✨', title: 'AI reads the rules', body: 'The AI breaks your description into individual scoring rules — Nassau, skins, presses, birdies — and lets you toggle each one.',
+    examples: ['Nassau $5', 'Auto Press (2-down)', 'Birdie pays unit', 'Net scoring'] },
+  { emoji: '📌', title: 'Save it, use anytime', body: 'Your saved format appears in the Games step every time you start a new round. One tap to load your whole game.' },
+];

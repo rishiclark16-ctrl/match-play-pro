@@ -121,3 +121,8 @@ export function stepValue(p: HouseGamePrimitive, v: PrimitiveValue, dir: 1 | -1)
   if (cfg.max !== undefined) next = Math.min(cfg.max, next);
   return next;
 }
+
+/** The first-time tour waits for the describe screen, and never competes with the paywall. */
+export function wantsBuilderTour(s: { loading: boolean; gated: boolean; describing: boolean }): boolean {
+  return !s.loading && !s.gated && s.describing;
+}
