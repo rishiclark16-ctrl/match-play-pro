@@ -11,11 +11,55 @@ Branch `claude/friendly-davinci-nu41nj`, code in `native/`. The Capacitor app (`
 
 ## Switch gates (all required)
 
-1. Every Maestro flow in `native/.maestro` is green on CI, and there is a flow for each route in `.maestro/coverage.json`.
+1. Every Maestro flow in `native/.maestro` is green on CI, and there is a flow for each route in `native/.maestro/coverage.json`.
 2. Golden money identical: `bun scripts/check-engine.ts` (10/10) and the on-device engine-check flow.
 3. An offline round tested on a real course (score queue, resume, sync).
 4. A TestFlight period on the native build with real rounds.
 5. Same bundle id `dev.matchgolf.app`, and the Apple Watch blockers below are done.
+
+## Route parity: web → native (checked 2026-12-22 at 7571330)
+
+Read from `src/App.tsx` and `native/src/app`. "Done" means the screen exists with its main job, not that it has been tried on a device. Waves 6 and 7 were in progress when this was checked; refresh this table after they merge.
+
+| Web route | Native | Status | What's left |
+|---|---|---|---|
+| `/` | `(tabs)/index` | Partial | No delete round, no "invite your group" (App Store share) row |
+| `/auth` | `sign-in` | Partial | Email and Apple sign-in work; no landing screen (wave 6) |
+| `/play` | `play` | Partial | Team picker (wave 7) and Game Builder fixes (wave 6) show "coming soon" |
+| `/new-round` | `new-round` | Partial | No best-ball teams, team match options or mixed tees (wave 7); no house games or saved formats (wave 6) |
+| `/join` | `join`, `join/[code]` | Partial | No QR scan (wave 7) |
+| `/round/:id` | `round/[id]` | Partial | Side bets, auto-press, game settings, money breakdown, offline banner (wave 6); round chat and reactions (wave 6); no score or completion pushes |
+| `/round/:id/leaderboard` | `round/[id]/leaderboard` | Done | |
+| `/round/:id/complete` | `round/[id]/complete` | Partial | No round-completion or big-settlement pushes, no review prompt |
+| `/round/:id/dashboard` | `round/[id]/dashboard` | Done | |
+| `/watch/:roundId` | `watch/[roundId]` | Done | |
+| `/tournament/new`, `/tournament/:id` | `tournament/new`, `tournament/[id]` | Done | v1 only (v2 `live.ts`, `fetchMyTournaments` not ported) |
+| `/profile` | `(tabs)/profile` | Partial | No home course picker (clear only), no tee preference |
+| `/profile/:profileId` | `profile/[id]` | Done | |
+| `/friends`, `/social` | `(tabs)/social` | Partial | Contacts friend-add and QR show/scan (wave 7) |
+| `/groups` | Social tab, `groups/[id]` | Partial | Read-only: create/edit, tab settle-up, season leaderboard (wave 7) |
+| `/groups/:groupId/house-game/*` (new, confirm, edit) | none | Missing | AI Game Builder (wave 6) |
+| `/my-formats`, `/my-formats/new`, `/confirm`, `/:formatId/edit` | none | Missing | AI Game Builder (wave 6) |
+| `/stats` | `(tabs)/stats` | Done | |
+| `/rounds` | `rounds` | Done | |
+| `/onboarding` (and the app tutorials) | none | Missing | Wave 6 (onboarding); tutorials not assigned |
+| `/privacy-policy`, `/terms-of-service`, `/support` | links to matchgolf.info | Partial | In-app pages are wave 6. Check that the linked URLs load before release |
+| `*` (404) | Expo Router default | Partial | No branded not-found screen |
+
+Also on the web and not yet native: universal links (broken on web too: no AASA file) and the "friend started a round" push. Native-only: `engine-check`, `dev/ui`.
+
+## Switch blockers that remain
+
+The gates above still apply. On top of them:
+
+1. **Feature parity:** the "Missing" and "Partial" rows above.
+2. **App Store build:** no release pipeline for `native/` yet (EAS profiles in `native/eas.json`, or a fastlane lane like `ci_beta`); neither has been run.
+   - `native/app.json` is version `1.0.0`; it must be higher than the live store version (the 3.x train) and the build number must not collide.
+   - Signing for the app and the watch target (blockers 2–3 below) has not been tried, and `native.yml` builds unsigned.
+   - Set `ITSAppUsesNonExemptEncryption = false` (the current app's Info.plist has it; `app.json` doesn't).
+3. **Android FCM:** `send-push` sends through APNs only, so Android gets no push. Android also has no RevenueCat key (only the iOS one) and no CI build. Decide whether the switch is iOS first.
+4. **Sentry DSN:** owner decision. Without `EXPO_PUBLIC_SENTRY_DSN` in the release build nothing is reported; source maps also need `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`.
+5. **Device testing:** nothing has been tried on a real phone: Apple Sign-In, purchases and restore, push delivery and tap routing, voice input, watch pairing and scoring, offline round on a course, upgrading over the Capacitor app (the old app keeps its session and any unsynced scores in web view storage, which the native app doesn't read, so expect a new sign-in and check the offline queue case).
 
 ## Apple Watch: switch blockers (from the Watch session)
 
@@ -46,7 +90,9 @@ Branch `claude/friendly-davinci-nu41nj`, code in `native/`. The Capacitor app (`
 | Flows | `maestro test native/.maestro` (macOS only; scenario via `subflows/start.yaml`, saved data via `scripts/writes.js`) |
 | EAS (later) | `npx eas-cli build --profile development|preview|production` (`native/eas.json`) |
 
-CI: `.github/workflows/native.yml` (job `check` on Linux; job `maestro` on macos-15 for PRs/main/manual).
+CI: `.github/workflows/native.yml` (job `check` on Linux, incl. `bun test ./src`; job `maestro` on macos-26 for PRs/main/manual).
+
+Flows run in filename-number order: CI writes `native/.maestro/config.yaml` with `bun scripts/maestro-order.ts` (run it first locally too). `native/.maestro/coverage.json` lists each screen's flows or why it has none; `native/src/maestroCoverage.test.ts` fails on an unlisted screen or a missing flow (numbers in `expected` may be named before the file exists). Screenshots and the fake backend's request log are printed in the job log; decode with `scripts/maestro-screens-from-log.sh job.log out/`.
 
 ## testIDs the screens must provide (Maestro flows depend on them)
 
