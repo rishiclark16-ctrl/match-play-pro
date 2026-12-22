@@ -101,7 +101,10 @@ Use `testID` (becomes the iOS accessibility identifier) and keep an accessible l
 | testID | Where | Used by |
 |---|---|---|
 | `engine-check-screen` | Engine check, reachable at `matchgolf://engine-check`; shows the text `N/N golden rounds match` | 01 |
+| `auth-open-signin`, `auth-open-signup` | Landing: open the email form (`auth-back` returns) | 02, 03, 17 |
 | `auth-email`, `auth-password`, `auth-submit` | Email sign-in fields and button | 02, 03 |
+| `onboarding-screen`, `onboarding-next`, `onboarding-skip`, `onboarding-photo`, `onboarding-phone`, `onboarding-handicap`, `onboarding-tee-<colour>`, `onboarding-course-input`, `onboarding-course-N` | First-run questions | 17 |
+| `privacy-screen` | Privacy Policy | 17 |
 | `home-screen` | Home root, visible once signed in | 02, 03 |
 | `round-card-live` | Home card for a live round (first one = the QA live round) | 03 |
 | `scorecard-hole-13` (pattern `scorecard-hole-N`) | Scorecard header showing the current hole; the QA live round resumes on hole 13 | 03 |
@@ -180,3 +183,8 @@ Mac-free, manual only. Nothing runs on push; the Capacitor app (`testflight.yml`
 **Config parity** (`bun scripts/check-ios-config.ts`, `--prebuilt ios` for a prebuilt project; logic + tests in `src/config/iosConfigParity.ts`): `matchgolf` URL scheme, every `NS*UsageDescription` the Capacitor app has, `ITSAppUsesNonExemptEncryption=false`, display name "MATCH Golf", no ATS arbitrary loads, background modes (only push beyond the Capacitor app's), entitlements (Sign in with Apple, `applinks/webcredentials:matchgolf.dev`, `aps-environment` production), RevenueCat key equals the Xcode build setting. Fixed in `app.json`: camera, contacts, photos and speech usage strings, encryption flag, associated domains, display name, ATS, and `expo-audio` `enableBackgroundPlayback: false` (it added an `audio` background mode, an App Review 2.5.4 risk).
 
 **Not proven (never run):** the workflow itself; cloud-managed signing of the Expo project + watch target (same mechanism as `ci_beta`, different project); the Release archive with `withSentry` (map upload is skipped without Sentry secrets); `app_store_build_number(live: true)` lookup; the App Store Connect upload. Checked on Linux only: `ruby -c`, YAML parse, prebuild into a temp copy → config check + watch check pass, `MARKETING_VERSION = 3.7` on all targets. The App Store listing, screenshots and review submission still go through `appstore.yml` (`submit-release` with the native build's number).
+## Wave 6: first run
+- `/sign-in` is the landing (`features/auth/AuthLanding.tsx`, web `AuthLanding`; static demo with Reduce Motion, Forest ground, no videos) and opens the email form. Sign-up/sign-in errors come from `@/lib/authErrors`.
+- `/onboarding` (`features/onboarding/`): name (required) → photo (`expo-image-picker`) → phone → handicap → tees → home course. Once ever: `seenStore.ts` ports `tutorialsSeen` (keep in step); AuthGate redirects only when the profile says not onboarded and this phone never finished, and never from a public route.
+- `/privacy-policy`, `/terms-of-service`, `/support`: public; copy lives in `features/legal/content.ts` (a test fails when the web pages drift).
+- Not ported: the app tutorial after onboarding, the client-side sign-in rate limit, creating a missing profile row.

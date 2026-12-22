@@ -1,0 +1,86 @@
+appId: dev.matchgolf.app
+name: "First run - landing, privacy, onboarding once"
+tags: [auth, onboarding]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"onboarded":false}' }
+- extendedWaitUntil:
+    visible:
+      id: "auth-open-signin"
+    timeout: 60000
+- takeScreenshot: 17-landing
+- tapOn: "Privacy Policy"
+- extendedWaitUntil:
+    visible:
+      id: "privacy-screen"
+    timeout: 10000
+- takeScreenshot: 17-privacy
+- tapOn: "Back"
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-screen"
+    timeout: 30000
+# The name comes pre-filled; Next sits above the keyboard.
+- takeScreenshot: 17-name
+- tapOn:
+    id: "onboarding-next"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-photo"
+    timeout: 10000
+- tapOn:
+    id: "onboarding-skip"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-phone"
+    timeout: 10000
+- inputText: "5551234567"
+- tapOn:
+    id: "onboarding-next"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-handicap"
+    timeout: 10000
+- tapOn:
+    id: "onboarding-next"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-tee-blue"
+    timeout: 10000
+- tapOn:
+    id: "onboarding-tee-blue"
+- tapOn:
+    id: "onboarding-next"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-course-input"
+    timeout: 10000
+- tapOn:
+    id: "onboarding-course-input"
+- inputText: "sonoma"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-course-0"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-course-0"
+- takeScreenshot: 17-course
+- tapOn:
+    id: "onboarding-next"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('profiles:PATCH') >= 0}
+# Once ever: relaunch goes straight home.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 60000
+- assertNotVisible:
+    id: "onboarding-screen"

@@ -75,6 +75,14 @@
           "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud.",
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MATCH uses your photos so you can set a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud."
+        }
       ]
     ],
     "experiments": {

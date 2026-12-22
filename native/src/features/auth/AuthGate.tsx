@@ -3,21 +3,24 @@ import { useEffect } from 'react';
 import { usePathname, useRouter } from 'expo-router';
 import { useAuth } from '../../data';
 import { LoadingState } from '../../ui';
-import { isPublicRoute } from './publicRoutes';
+import { useOnboardingNeeded } from '../onboarding/useOnboardingNeeded';
+import { gateRedirect, isPublicRoute } from './publicRoutes';
 
-/** Signed out → /sign-in (except public dev routes); signed in on /sign-in → home. */
+/**
+ * Signed out → /sign-in (except public routes); signed in on /sign-in → home;
+ * a golfer who has never finished onboarding → /onboarding.
+ */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, userId } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const isPublic = isPublicRoute(pathname);
-  const onSignIn = pathname === '/sign-in';
+  const needsOnboarding = useOnboardingNeeded(userId);
+  const target = gateRedirect({ status, pathname, needsOnboarding });
 
   useEffect(() => {
-    if (status === 'signed_out' && !isPublic && !onSignIn) router.replace('/sign-in');
-    else if (status === 'signed_in' && onSignIn) router.replace('/');
-  }, [status, isPublic, onSignIn, router]);
+    if (target) router.replace(target);
+  }, [target, router]);
 
-  if (status === 'loading' && !isPublic) return <LoadingState />;
+  if (status === 'loading' && !isPublicRoute(pathname)) return <LoadingState />;
   return <>{children}</>;
 }
