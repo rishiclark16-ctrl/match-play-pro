@@ -55,14 +55,14 @@ export function parseTournament(text: string): TournamentDraft {
   const skinsFee = /\$\s?(\d+)\s*(?:for |in )?(?:the )?skins|skins (?:for |at )?\$\s?(\d+)/.exec(t);
   if (/skins/.test(t)) c.skins = { fee: skinsFee ? Number(skinsFee[1] ?? skinsFee[2]) : 0, net: !/gross skins/.test(t) };
 
-  const prize = (re: RegExp) => { const m = re.exec(t); return m ? Number(m[1]) : 0; };
+  const prize = (re: RegExp, after?: RegExp) => { const m = re.exec(t) ?? (after ? after.exec(t) : null); return m ? Number(m[1]) : 0; };
   if (/closest|ctp|nearest the pin|kp\b/.test(t)) {
     const hole = /(?:closest|ctp|nearest the pin)[^.,]*?(?:on|at) (?:hole |#|number )?(\d{1,2})\b/.exec(t);
-    c.contests.push({ id: 'ctp', type: 'ctp', holes: hole ? [Number(hole[1])] : 'par3s', prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?(?:closest|ctp)/), winners: {} });
+    c.contests.push({ id: 'ctp', type: 'ctp', holes: hole ? [Number(hole[1])] : 'par3s', prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?(?:closest|ctp)/, /(?:closest|ctp|nearest the pin)[^,$]*?(?:for |at )?\$\s?(\d+)/), winners: {} });
   }
   if (/long(?:est)? drive/.test(t)) {
     const hole = /long(?:est)? drive[^.,]*?(?:on|at) (?:hole |#|number )?(\d{1,2})\b/.exec(t);
-    c.contests.push({ id: 'ld', type: 'long_drive', holes: [hole ? Number(hole[1]) : 18], prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?long/), winners: {} });
+    c.contests.push({ id: 'ld', type: 'long_drive', holes: [hole ? Number(hole[1]) : 18], prize: prize(/\$\s?(\d+)\s*(?:for )?(?:the )?long/, /long(?:est)? drive[^,$]*?(?:for |at )?\$\s?(\d+)/), winners: {} });
     if (!hole) notes.push('Long drive on 18 (say a hole to change it)');
   }
   if (/countback|match(?:ing)? cards/.test(t)) c.tiebreak = 'countback';
