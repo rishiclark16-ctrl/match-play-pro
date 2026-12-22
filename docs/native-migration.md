@@ -72,7 +72,8 @@ More are added with each flow (settle-up, play builder, paywall). Flow files mus
 - **Watch pairing**: needs the config plugin and Swift Expo Module above (the Capacitor plugin `WatchBridgePlugin.swift` doesn't exist in the prebuild project).
 - **RevenueCat**: `react-native-purchases` (replaces `RevenueCatPlugin.swift`); entitlement `Pro`, same products.
 - **Push**: `expo-notifications` or native APNs with the existing `send-push` function; token registration to replace the Capacitor plugin.
-- **Sentry**: `@sentry/react-native` (replaces the lazy web SDK facade).
+- **Sentry** (done, `native/src/services/sentry.ts`): set `EXPO_PUBLIC_SENTRY_DSN` in release builds (nothing is sent without it). Source maps and dSYMs upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set (`native/plugins/withSentry.js`).
+- **PostHog** (done, `native/src/services/analytics.ts`): same project and event names as the web app; off in development and against a local backend. Round creation must call `trackRoundCreated`.
 - **Apple Sign-In**: `expo-apple-authentication` with `signInWithIdToken`; the iPad presentation patch may not be needed. Not automatable in Maestro (flows use email).
 - **Offline queue**: IndexedDB (`offlineDb.ts`) → AsyncStorage/SQLite with the same per-hole latest-wins replay.
 - **Voice scoring**: audio capture (`expo-audio`) to the `speech-to-text` edge function.
