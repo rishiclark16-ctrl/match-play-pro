@@ -18,9 +18,11 @@ import { finishRoundOnServer, type FinishClient } from './finishRound';
 import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import { useAuth } from './auth';
 import { useWatchPartyBroadcast } from './useWatchPartyBroadcast';
-import { trackHoleScored } from '../services/analytics';
-import { applyRealtime, applyScore, canScoreFor, replayQueue, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
-import { addToQueue, readCache, readQueue, removeFromQueue, writeCache } from './storage';
+import { applyRealtime, applyScore, canScoreFor, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
+import { addToQueue, readCache, readQueue, writeCache } from './storage';
+import { flushRound } from './queueFlusher';
+import { scoreFlushDeps } from './scoreSender';
+import { pendingFinishMessage } from './finishRound';
 
 type Raw = Omit<RoundData, 'canScore'> & { createdBy: string | null; scorekeeperIds: string[] };
 
@@ -58,7 +60,6 @@ export function useRound(roundId: string): UseRound {
   const [error, setError] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const hasData = useRef(false);
-  const flushing = useRef(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -85,27 +86,11 @@ export function useRound(roundId: string): UseRound {
     }
   }, [roundId]);
 
-  const send = useCallback(async (e: QueuedScore) => {
-    const q = e.strokes == null
-      ? supabase.from('scores').delete().eq('round_id', e.roundId).eq('player_id', e.playerId).eq('hole_number', e.holeNumber)
-      : supabase.from('scores').upsert({
-          round_id: e.roundId, player_id: e.playerId, hole_number: e.holeNumber, strokes: e.strokes,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'player_id,hole_number' });
-    const { error: err } = await q;
-    if (err) throw err;
-    if (e.strokes != null) trackHoleScored(e.roundId, e.holeNumber);
-  }, []);
-
-  /** Replays the queue: only the latest per hole is stored, so only that is sent. */
+  /** Replays the queue (shared per-round lock with the app-wide flusher). */
   const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
-    try {
-      await replayQueue(await readQueue(roundId), send, removeFromQueue);
-      setPendingCount((await readQueue(roundId)).length);
-    } finally { flushing.current = false; }
-  }, [roundId, send]);
+    await flushRound(roundId, scoreFlushDeps);
+    setPendingCount((await readQueue(roundId)).length);
+  }, [roundId]);
 
   useEffect(() => { hasData.current = false; setRaw(null); load().then(flush); }, [load, flush]);
 
@@ -137,6 +122,8 @@ export function useRound(roundId: string): UseRound {
           return { ...prev, players };
         });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'presses', filter: `round_id=eq.${roundId}` }, () => { load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'prop_bets', filter: `round_id=eq.${roundId}` }, () => { load(); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rounds', filter: `id=eq.${roundId}` }, () => { load(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -150,6 +137,11 @@ export function useRound(roundId: string): UseRound {
   }, [roundId, flush]);
 
   const finishRound = useCallback(async (): Promise<WriteResult> => {
+    // Never finish with scores still on the phone: settle-up would miss them.
+    await flushRound(roundId, scoreFlushDeps).catch(() => {});
+    const left = (await readQueue(roundId)).length;
+    setPendingCount(left);
+    if (left > 0) return { ok: false, message: pendingFinishMessage(left) };
     const res = await finishRoundOnServer(supabase as unknown as FinishClient, roundId);
     if (!res.ok) return { ok: false, message: res.message };
     setRaw(prev => prev && { ...prev, round: { ...prev.round, status: 'complete' } });

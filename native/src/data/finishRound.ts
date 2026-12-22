@@ -5,6 +5,10 @@
  */
 export const NOT_SCOREKEEPER_MESSAGE = 'Only the scorekeeper can finish the round';
 
+/** Shown when Finish round is tapped with scores still queued on the phone. */
+export const pendingFinishMessage = (n: number) =>
+  `${n} ${n === 1 ? 'score' : 'scores'} still saving. Check your signal and try again.`;
+
 interface PgError { code?: string; message?: string }
 export interface FinishClient {
   rpc(fn: 'finish_round', args: { p_round_id: string }): PromiseLike<{ error: PgError | null }>;
