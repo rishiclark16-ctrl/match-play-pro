@@ -1,9 +1,17 @@
 # iOS asks "Open in "MATCH"?" when a test opens a matchgolf:// link. The prompt
-# belongs to SpringBoard, so it outlives clearState and blocks the next flow too.
+# belongs to SpringBoard, comes up a moment after openLink (so a plain `when visible`
+# check runs too early), and outlives clearState, blocking the next flow too.
+# Wait for it, tap Open, then make sure MATCH is in front without restarting it.
 appId: dev.matchgolf.app
 ---
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
+- launchApp:
+    stopApp: false
