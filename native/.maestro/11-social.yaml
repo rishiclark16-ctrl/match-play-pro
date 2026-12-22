@@ -1,0 +1,79 @@
+# Social tab: report a friend's round, block them (their round disappears), then
+# accept a friend request and open a friend's profile.
+appId: dev.matchgolf.app
+name: "Social - report and block from the feed, accept a request, open a profile"
+tags: [social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"social":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Social.*"
+- extendedWaitUntil:
+    visible:
+      id: "feed-more-0"
+    timeout: 20000
+- takeScreenshot: 11-social-feed
+- tapOn:
+    id: "feed-more-0"
+- tapOn:
+    id: "moderation-report"
+- tapOn:
+    id: "report-reason-spam"
+- tapOn:
+    id: "report-submit"
+- extendedWaitUntil:
+    visible:
+      id: "report-done"
+    timeout: 15000
+- takeScreenshot: 11-social-reported
+- tapOn:
+    id: "report-done"
+- extendedWaitUntil:
+    visible:
+      id: "feed-more-0"
+    timeout: 10000
+- tapOn:
+    id: "feed-more-0"
+- tapOn:
+    id: "moderation-block"
+- takeScreenshot: 11-social-block
+- tapOn:
+    id: "block-confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "feed-more-0"
+    timeout: 15000
+- tapOn:
+    id: "segment-friends"
+- extendedWaitUntil:
+    visible:
+      id: "request-accept-0"
+    timeout: 15000
+- takeScreenshot: 11-social-friends
+- tapOn:
+    id: "request-accept-0"
+- extendedWaitUntil:
+    notVisible:
+      id: "request-accept-0"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "friend-0"
+    direction: DOWN
+- tapOn:
+    id: "friend-0"
+- extendedWaitUntil:
+    visible:
+      id: "profile-more"
+    timeout: 15000
+- takeScreenshot: 11-social-profile
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('content_reports:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('user_blocks:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('friendships:DELETE') >= 0}
+- assertTrue: ${output.calls.indexOf('friendships:PATCH') >= 0}

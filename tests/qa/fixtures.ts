@@ -95,6 +95,9 @@ export interface BackendOptions {
   houseGame?: boolean;
   /** true: Sam has one saved AI game format ("Saturday Nassau"). */
   formats?: boolean;
+  /** true: Lee Park has asked to be Sam's friend, Jack's finished round is in the feed
+   *  and James has a round coming up (native Social tab). */
+  social?: boolean;
 }
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
@@ -157,8 +160,11 @@ export function buildState(opts: BackendOptions = {}) {
     })(),
     players: [...playersFor(R_LIVE).map(p => (opts.guestTim && p.id === 'p4' ? { ...p, profile_id: null } : p)), ...playersFor(R_DONE)],
     scores: [...scoresFor(R_LIVE, 12), ...scoresFor(R_DONE, 18)],
-    profiles: [profile, ...friendProfiles],
-    friendships: friendProfiles.map(f => ({ id: `fs-${f.id}`, user_id: UID, friend_id: f.id, status: 'accepted', created_at: now, accepted_at: now })),
+    profiles: [profile, ...friendProfiles, ...(opts.social ? [{ id: 'u-lee', full_name: 'Lee Park', handicap: 15.2, avatar_url: null, friend_code: 'LEE7', home_course_name: null }] : [])],
+    friendships: [
+      ...friendProfiles.map(f => ({ id: `fs-${f.id}`, user_id: UID, friend_id: f.id, status: 'accepted', created_at: now, accepted_at: now })),
+      ...(opts.social ? [{ id: 'fs-u-lee', user_id: 'u-lee', friend_id: UID, status: 'pending', created_at: now, accepted_at: null }] : []),
+    ],
     golf_groups: opts.groups ? [{ id: GROUP_ID, name: 'Saturday Skins', description: null, owner_id: UID, created_at: now, updated_at: now }] : [],
     group_members: opts.groups
       ? [UID, 'u-jack', 'u-james', 'u-tim'].map((pid, i) => ({ id: `gm-${i}`, group_id: GROUP_ID, profile_id: pid, guest_name: null, guest_handicap: null, order_index: i, created_at: now }))
@@ -212,6 +218,14 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     return ok(m.length ? [{ spectator_count: 2, message_count: m.length, first_message_body: m[0].body ?? null, first_message_author: m[0].author_name ?? null }] : []);
   }
   if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return ok(opts.watchMessages ?? []);
+  if (opts.social && u.includes('/rest/v1/rpc/get_social_feed_rounds')) {
+    return ok([{ round_id: R_DONE, course_name: 'Sonoma GC (II)', completed_at: now, creator_id: 'u-jack', creator_name: 'Jack Turner',
+      creator_avatar: null, participant_ids: people.map(p => p.profile), participant_names: people.map(p => p.name), comment_count: 0, games }]);
+  }
+  if (opts.social && u.includes('/rest/v1/rpc/get_upcoming_rounds')) {
+    return ok([{ round_id: '55555555-5555-5555-5555-555555555555', course_name: 'Harding Park', tee_time: '2027-01-09T16:00:00Z', creator_id: 'u-james',
+      creator_name: 'James Reid', participant_ids: [UID, 'u-james'], participant_names: ['Sam Carter', 'James Reid'], message_count: 0, created_at: now }]);
+  }
   if (u.includes('/rest/v1/rpc/lookup_round_by_join_code')) {
     const code = String((req.body as { code?: string } | null)?.code ?? '').toUpperCase();
     const r = tables.rounds.find(x => x.id === R_LIVE);
