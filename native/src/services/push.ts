@@ -1,12 +1,13 @@
 /**
  * Push notifications for the native app.
  *
- * send-push (supabase/functions/send-push) talks to APNs directly with raw
+ * send-push (supabase/functions/send-push) talks to APNs and FCM directly with raw
  * device tokens from `device_tokens` (profile_id, token unique, platform,
- * last_seen_at). So we register the raw APNs token from
- * `getDevicePushTokenAsync()`, NOT an Expo push token, into the same table
+ * last_seen_at). So we register the raw token from `getDevicePushTokenAsync()`
+ * (APNs on iPhone, FCM on Android), NOT an Expo push token, into the same table
  * with the same upsert the Capacitor app uses (onConflict: token, so a phone
- * that changes account is reassigned). send-push needs no change.
+ * that changes account is reassigned). `platform` tells send-push which service
+ * to use. An Android build without google-services.json gets no token.
  *
  * Permission is never asked at launch: call `requestPushPermission()` at a
  * moment that explains itself (after the first round is created, or the
@@ -16,9 +17,10 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '../supabase';
+import { toPushPermission, type PushPermission } from './pushPermission';
 
 export type PushResult = { success: true; error?: undefined } | { success: false; error: string };
-export type PushPermission = 'granted' | 'denied' | 'prompt';
+export type { PushPermission };
 
 const TOKEN_KEY = 'match.push.deviceToken';
 const DENIED_AT_KEY = 'match.push.deniedAt';
@@ -30,6 +32,18 @@ function fail(e: unknown): PushResult {
 
 function platform(): 'ios' | 'android' | null {
   return Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
+}
+
+/** Same id as `channel_id` in send-push's FCM message. */
+const ANDROID_CHANNEL_ID = 'default';
+
+/** Android 8+ shows pushes in a channel, and Android 13 only asks once one exists. */
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
+    name: 'MATCH',
+    importance: Notifications.AndroidImportance.HIGH,
+  });
 }
 
 /** Foreground pushes show a banner (and go to the list), no sound change. */
@@ -52,9 +66,7 @@ export async function checkPushPermission(): Promise<PushPermission> {
   if (!platform()) return 'denied';
   try {
     const { status, canAskAgain } = await Notifications.getPermissionsAsync();
-    if (status === 'granted') return 'granted';
-    if (status === 'denied' && !canAskAgain) return 'denied';
-    return status === 'denied' ? 'denied' : 'prompt';
+    return toPushPermission(Platform.OS, status, canAskAgain);
   } catch {
     return 'denied';
   }
@@ -76,6 +88,7 @@ export async function registerDeviceToken(userId: string): Promise<PushResult> {
   const p = platform();
   if (!p) return { success: false, error: 'unsupported platform' };
   try {
+    await ensureAndroidChannel();
     const { data: token } = await Notifications.getDevicePushTokenAsync();
     if (typeof token !== 'string' || !token) return { success: false, error: 'no token' };
     const { error } = await supabase
@@ -96,6 +109,7 @@ export async function registerDeviceToken(userId: string): Promise<PushResult> {
 export async function requestPushPermission(userId: string): Promise<PushResult> {
   if (!platform()) return { success: false, error: 'unsupported platform' };
   try {
+    await ensureAndroidChannel();
     const { status } = await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowBadge: true, allowSound: true },
     });
