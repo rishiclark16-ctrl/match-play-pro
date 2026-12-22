@@ -16,6 +16,8 @@ import { Avatar, MoreButton, Notice, SectionLabel } from './parts';
 
 const TEES: Record<string, string> = { back: 'Black', blue: 'Blue', white: 'White', gold: 'Gold', red: 'Red' };
 
+const toPar = (n: number) => (n > 0 ? `+${n}` : n === 0 ? 'E' : `${n}`);
+
 interface Profile {
   id: string; full_name: string | null; handicap: number | null; home_course_name: string | null;
   tee_preference: string | null; created_at: string | null;
@@ -140,7 +142,7 @@ export function PublicProfileScreen({ id }: { id: string }) {
                 <Stat label="Rounds" value={`${stats.roundsPlayed}`} />
                 <Stat label="Average to par, per hole" value={avg == null ? '–' : `${avg > 0 ? '+' : ''}${avg.toFixed(2)}`} />
                 <Stat label="Birdies or better" value={`${stats.scoreDistribution.birdies + stats.scoreDistribution.eagles}`} />
-                <Stat label="Best round" value={stats.bestRound ? `${stats.bestRound.score} · ${stats.bestRound.courseName}` : '–'} />
+                <Stat label="Best round, to par" value={stats.bestRound ? `${toPar(stats.bestRound.score)} · ${stats.bestRound.courseName}` : '–'} />
               </Card>
             )}
         <Card>
