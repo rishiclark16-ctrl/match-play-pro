@@ -121,7 +121,7 @@ function Grid({ dash }: { dash: Dashboard }) {
   cols.push({ key: 'tot', w: SUM_W, label: 'Tot', par: dash.parTotal, get: r => r.total || null, sum: true });
   const cell = (w: number, txt: string, opts: { bold?: boolean; tone?: string; bg?: string; small?: boolean } = {}) => (
     <View style={{ width: w, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: opts.bg }}>
-      <Text style={{ fontSize: opts.small ? 11 : 13, fontFamily: opts.bold ? font.bold : font.medium, color: opts.tone ?? color.ink }}>{txt}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: opts.small ? 11 : 13, fontFamily: opts.bold ? font.bold : font.medium, color: opts.tone ?? color.ink }}>{txt}</Text>
     </View>
   );
   return (

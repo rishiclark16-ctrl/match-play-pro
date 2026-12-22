@@ -71,14 +71,14 @@ export function NewTournamentScreen() {
             <Field label="Name" testID="tournament-name" value={name} onChangeText={v => setName(v.slice(0, 80))}
               placeholder="Member-guest, Myrtle trip…" />
             <View style={{ gap: space.row }}>
-              <Text variant="body">Scoring</Text>
+              <Text variant="body" accessibilityRole="header">Scoring</Text>
               <ChipRow options={FORMATS} value={format} onChange={setFormat} />
               <Text variant="caption" muted>{FORMATS.find(f => f.id === format)?.hint}</Text>
             </View>
             <Field label="Entry fee per player ($)" testID="tournament-fee" value={fee} onChangeText={v => setFee(cleanFee(v))} keyboardType="decimal-pad" />
             {entryFee > 0 ? (
               <View style={{ gap: space.row }}>
-                <Text variant="body">About how many players?</Text>
+                <Text variant="body" accessibilityRole="header">About how many players?</Text>
                 <ChipRow options={FIELD_SIZES.map(n => ({ id: n, label: n === 24 ? '17+' : String(n) }))} value={field} onChange={setField} />
                 <Text variant="caption" muted>Pays {payoutLines(0, payouts).map(p => p.share).join(' / ')} of the pot. Ties split the places they cover.</Text>
               </View>

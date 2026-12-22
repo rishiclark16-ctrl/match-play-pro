@@ -41,7 +41,7 @@ export function ModerationSheet({ message, userId, onClose }: { message: ChatMes
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        <View testID="report-sheet" style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <View testID="report-sheet" accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <Text variant="title" style={{ fontSize: 22, lineHeight: 28 }} accessibilityRole="header">{mode === 'menu' ? name : 'Report'}</Text>
           {mode === 'menu' ? (
             <>

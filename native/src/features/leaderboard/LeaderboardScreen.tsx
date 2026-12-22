@@ -83,13 +83,13 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
             <View accessible accessibilityLabel={`${r.position === '–' ? '' : `Position ${r.position}, `}${r.name}, ${r.thru ? `${toParText(r.toPar)}, thru ${r.thru}` : 'not started'}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={[styles.pos, r.isLeader && { backgroundColor: color.forest }]}>
-                <Text variant="label" tone={r.isLeader ? color.onForest : color.mutedText}>{r.position}</Text>
+                <Text variant="label" maxFontSizeMultiplier={1.3} tone={r.isLeader ? color.onForest : color.mutedText}>{r.position}</Text>
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="body" numberOfLines={1}>{r.name}</Text>
                 <Text variant="caption" muted>{r.thru ? `Thru ${r.thru} · ${r.strokes} ${mode === 'net' ? 'net' : 'strokes'}` : 'Not started'}</Text>
               </View>
-              <Text variant="score" tone={r.thru ? (r.toPar < 0 ? color.forest : color.ink) : color.dash} style={{ fontSize: 24 }}>
+              <Text variant="score" tone={r.thru ? (r.toPar < 0 ? color.forest : color.ink) : color.mutedText} style={{ fontSize: 24 }}>
                 {r.thru ? toParText(r.toPar) : '–'}
               </Text>
             </View>
@@ -99,12 +99,12 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
         {cards.map(c => (
           <Card key={c.key} testID={`game-card-${c.key}`} style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <Text variant="body" style={{ fontFamily: font.bold, flexShrink: 1 }}>{c.title}</Text>
+              <Text variant="body" accessibilityRole="header" style={{ fontFamily: font.bold, flexShrink: 1 }}>{c.title}</Text>
               {c.stake > 0 ? <Text variant="caption" muted>${c.stake}</Text> : null}
             </View>
             {c.status ? <Text variant="label" tone={color.forest}>{c.status}</Text> : null}
             {c.lines.map(l => (
-              <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View key={l.id} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{l.name}</Text>
                 {l.detail ? <Text variant="caption" muted numberOfLines={1}>{l.detail}</Text> : null}
                 <Money amount={l.amount} style={{ minWidth: 56, textAlign: 'right' }} />
@@ -115,10 +115,10 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
 
         {mix.total > 0 ? (
           <Card>
-            <Text variant="label">Round so far</Text>
+            <Text variant="label" accessibilityRole="header">Round so far</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
               {([['Birdies', mix.birdies], ['Pars', mix.pars], ['Bogeys', mix.bogeys], ['Doubles+', mix.doubles]] as const).map(([label, n]) => (
-                <View key={label} style={{ alignItems: 'center', flex: 1 }}>
+                <View key={label} accessible accessibilityLabel={`${label}: ${n}`} style={{ alignItems: 'center', flex: 1 }}>
                   <Text variant="score" style={{ fontSize: 22 }}>{n}</Text>
                   <Text variant="caption" muted>{label}</Text>
                 </View>
@@ -129,7 +129,7 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
 
         {rules.length ? (
           <Card style={{ gap: 6 }}>
-            <Text variant="body">Custom rules</Text>
+            <Text variant="body" accessibilityRole="header">Custom rules</Text>
             <Text variant="caption" muted>Settle manually</Text>
             {rules.map(r => (
               <View key={r.id} style={{ flexDirection: 'row', gap: 8 }}>
@@ -149,5 +149,5 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
 
 const styles = StyleSheet.create({
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  pos: { width: 36, height: 36, borderRadius: 999, backgroundColor: color.muted, alignItems: 'center', justifyContent: 'center' },
+  pos: { minWidth: 36, height: 36, borderRadius: 999, backgroundColor: color.muted, alignItems: 'center', justifyContent: 'center' },
 });

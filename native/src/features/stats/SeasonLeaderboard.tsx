@@ -35,7 +35,7 @@ export function SeasonLeaderboard() {
                 <Row key={r.id} n={n} rival={r} userId={userId} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} />
               ))}
               {rivals.length > COLLAPSED && (
-                <Pressable accessibilityRole="button" onPress={() => setAll(!all)} style={{ minHeight: touch.min, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={all ? 'Show less' : `${rivals.length - COLLAPSED} more`} onPress={() => setAll(!all)} style={{ minHeight: touch.min, alignItems: 'center', justifyContent: 'center' }}>
                   <Text variant="label">{all ? 'Show less' : `${rivals.length - COLLAPSED} more`}</Text>
                 </Pressable>
               )}
@@ -51,7 +51,7 @@ function Row({ rival, n, userId, open, onToggle }: { rival: Rival; n: number; us
       <Pressable testID={`season-rival-${n}`} accessibilityRole="button" accessibilityState={{ expanded: open }}
         accessibilityLabel={`${n + 1}, ${rival.name}, ${formatMoney(rival.net)}`} onPress={onToggle}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
-        <Text variant="caption" muted style={{ width: 18 }}>{`${n + 1}`}</Text>
+        <Text variant="caption" muted maxFontSizeMultiplier={1.4} style={{ minWidth: 18 }}>{`${n + 1}`}</Text>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1}>{rival.name}</Text>
           <Text variant="caption" muted>{`${rival.rounds} ${rival.rounds === 1 ? 'round' : 'rounds'} together`}</Text>

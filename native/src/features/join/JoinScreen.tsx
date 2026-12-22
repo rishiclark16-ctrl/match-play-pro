@@ -97,9 +97,9 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
             {seats.map((s, i) => (
               <Pressable key={s.player_id} testID={`seat-option-${i}`} accessibilityRole="button" accessibilityLabel={`I'm ${s.name}`}
                 disabled={!!claiming} onPress={() => claim(s)} style={({ pressed }) => [styles.seat, (pressed || claiming) && { opacity: 0.6 }]}>
-                <View style={styles.initial}><Text variant="body" tone={color.forest}>{s.name.trim().charAt(0).toUpperCase()}</Text></View>
+                <View style={styles.initial}><Text variant="body" allowFontScaling={false} tone={color.forest}>{s.name.trim().charAt(0).toUpperCase()}</Text></View>
                 <Text variant="body" numberOfLines={1} style={{ flex: 1, fontSize: 17 }}>{s.name}</Text>
-                {claiming === s.player_id ? <ActivityIndicator color={color.forest} /> : null}
+                {claiming === s.player_id ? <ActivityIndicator accessibilityLabel="Claiming your spot" color={color.forest} /> : null}
               </Pressable>
             ))}
             {error ? <Text accessibilityRole="alert" tone={color.loss}>{error}</Text> : null}
@@ -112,7 +112,7 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
             <Text variant="body" muted style={{ fontFamily: font.regular }}>Enter the round code to take your spot or watch live.</Text>
             <TextInput testID="join-code-input" accessibilityLabel="Round code" value={code} placeholder="XXXXXX" placeholderTextColor={color.mutedText}
               autoCapitalize="characters" autoCorrect={false} maxLength={CODE_LENGTH} returnKeyType="go" onSubmitEditing={() => submit()}
-              onChangeText={v => { setCode(cleanCode(v)); setError(null); }} style={styles.code} />
+              onChangeText={v => { setCode(cleanCode(v)); setError(null); }} style={styles.code} maxFontSizeMultiplier={1.4} />
             {error ? <Text accessibilityRole="alert" tone={color.loss} style={{ textAlign: 'center' }}>{error}</Text> : null}
             <View testID="join-continue">
               <Button label="Continue" loading={busy} disabled={code.length !== CODE_LENGTH} onPress={() => submit()} />
@@ -128,7 +128,7 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
 
 const styles = StyleSheet.create({
   code: {
-    height: 64, borderRadius: radius.card, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.surface,
+    minHeight: 64, borderRadius: radius.card, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.surface,
     textAlign: 'center', fontSize: 26, letterSpacing: 6, fontFamily: font.bold, color: color.ink,
   },
   seat: {

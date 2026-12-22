@@ -14,7 +14,7 @@ export function MicButton({ phase, onPress, label = 'Say it', testID, wide }: {
       accessibilityLabel={rec ? 'Stop recording' : busy ? 'Listening' : label} accessibilityState={{ busy }}
       style={{ minWidth: touch.min, minHeight: touch.min, paddingHorizontal: wide ? 16 : 0, borderRadius: radius.pill,
         backgroundColor: rec ? color.loss : color.forest, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
-      {busy ? <ActivityIndicator color={color.onForest} /> : <Text tone={color.onForest}>{rec ? '■' : '🎙'}</Text>}
+      {busy ? <ActivityIndicator color={color.onForest} /> : <Text allowFontScaling={false} tone={color.onForest}>{rec ? '■' : '🎙'}</Text>}
       {wide ? (
         <View><Text tone={color.onForest} style={{ fontFamily: font.semibold, fontWeight: '600' }}>{rec ? 'Stop' : busy ? 'Listening…' : label}</Text></View>
       ) : null}

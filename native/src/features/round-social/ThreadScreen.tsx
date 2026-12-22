@@ -94,7 +94,7 @@ export function ThreadScreen({ kind, roundId }: { kind: ThreadKind; roundId: str
                 {mine ? (
                   <Pressable testID={`post-delete-${i}`} accessibilityRole="button" accessibilityLabel={`Delete your ${noun}`}
                     onPress={() => remove(p.id)} style={styles.tap}>
-                    <Text style={{ color: color.mutedText, fontSize: 16 }}>✕</Text>
+                    <Text allowFontScaling={false} style={{ color: color.mutedText, fontSize: 16 }}>✕</Text>
                   </Pressable>
                 ) : (
                   <MoreButton testID={`post-more-${i}`} label={`More options for ${first}'s ${noun}`}
@@ -113,7 +113,7 @@ export function ThreadScreen({ kind, roundId }: { kind: ThreadKind; roundId: str
             onSubmitEditing={send} style={styles.input} />
           <Pressable testID="post-send" accessibilityRole="button" accessibilityLabel={`Send ${noun}`} disabled={!draft.trim() || busy} onPress={send}
             style={[styles.send, (!draft.trim() || busy) && { opacity: 0.4 }]}>
-            <Text variant="body" tone={color.onForest}>➤</Text>
+            <Text variant="body" allowFontScaling={false} tone={color.onForest}>➤</Text>
           </Pressable>
         </View>
       </View>

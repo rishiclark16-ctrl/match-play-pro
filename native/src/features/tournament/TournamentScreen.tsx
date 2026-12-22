@@ -38,7 +38,7 @@ export function TournamentScreen({ id }: { id: string }) {
       <ScrollView
         refreshControl={<RefreshControl refreshing={false} onRefresh={retry} tintColor={color.forest} />}
         contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 40, gap: space.section }}>
-        <HeroCard style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <HeroCard style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
           <View>
             <Text variant="label" tone={color.onForestMuted}>Code for other groups</Text>
             <Text variant="title" tone={color.lime} testID="tournament-code" style={{ letterSpacing: 3 }}>{t.joinCode}</Text>
@@ -62,7 +62,7 @@ export function TournamentScreen({ id }: { id: string }) {
                 <View key={r.key} accessible accessibilityLabel={`${r.position} ${r.name}, ${r.detail}${r.value ? `, ${r.value}` : ''}${r.payout ? `, pays ${r.payout}` : ''}`}
                   testID={`tournament-standing-${i}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: color.hairline }}>
-                  <Text muted style={{ width: 34 }}>{r.position}</Text>
+                  <Text muted maxFontSizeMultiplier={1.4} style={{ minWidth: 34 }}>{r.position}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1}>{r.name}</Text>
                     <Text variant="caption" muted>{r.detail}</Text>
@@ -77,9 +77,9 @@ export function TournamentScreen({ id }: { id: string }) {
 
         {t.entryFee > 0 ? (
           <Card>
-            <Text variant="label">Payouts · {dollars(t.entryFee)} a player</Text>
+            <Text variant="label" accessibilityRole="header">Payouts · {dollars(t.entryFee)} a player</Text>
             {payoutLines(pot, t.payouts).map(p => (
-              <View key={p.place} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
+              <View key={p.place} accessible style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
                 <Text>{p.place} · {p.share}</Text>
                 {p.amount ? <Text style={{ fontFamily: font.bold }}>{p.amount}</Text> : null}
               </View>

@@ -25,25 +25,25 @@ export function StatsScreen() {
         <HeroCard>
           <View testID="stats-money" accessible accessibilityLabel={`All-time money ${v.money.label}`}>
             <Text variant="label" tone={color.onForestMuted}>All-time money</Text>
-            <Money amount={v.money.amount} variant="display" tone={v.money.amount >= 0 ? color.lime : color.onForest} />
+            <Money amount={v.money.amount} adjustsFontSizeToFit variant="display" tone={v.money.amount >= 0 ? color.lime : color.onForest} />
           </View>
         </HeroCard>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.row }}>
           {v.tiles.map(t => <Tile key={t.key} t={t} />)}
         </View>
         <Card>
-          <Text variant="label">Scoring</Text>
+          <Text variant="label" accessibilityRole="header">Scoring</Text>
           {v.distribution.map(b => (
-            <View key={b.key} testID={`stats-dist-${b.key}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
-              <Text style={{ width: 72 }}>{b.label}</Text>
+            <View key={b.key} accessible accessibilityLabel={`${b.label}: ${b.count}`} testID={`stats-dist-${b.key}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
+              <Text maxFontSizeMultiplier={1.4} style={{ minWidth: 72 }}>{b.label}</Text>
               <View style={{ flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: color.muted, overflow: 'hidden' }}>
                 <View style={{ width: `${Math.round(b.share * 100)}%`, height: '100%', backgroundColor: color.forest }} />
               </View>
-              <Text style={{ width: 36, textAlign: 'right' }}>{b.count}</Text>
+              <Text maxFontSizeMultiplier={1.4} style={{ minWidth: 36, textAlign: 'right' }}>{b.count}</Text>
             </View>
           ))}
         </Card>
-        {v.records.length ? <Text variant="label">Records</Text> : null}
+        {v.records.length ? <Text variant="label" accessibilityRole="header">Records</Text> : null}
         {v.records.map(r => (
           <Card key={r.key}>
             <Text variant="caption" muted>{r.label}</Text>
@@ -58,7 +58,7 @@ export function StatsScreen() {
   return (
     <ScrollView testID="stats-screen" style={{ flex: 1, backgroundColor: color.ground }}
       contentContainerStyle={{ padding: space.gutter, paddingTop: insets.top + 12, gap: space.section, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={s.refresh} />}>
+      refreshControl={<RefreshControl refreshing={false} onRefresh={s.refresh} tintColor={color.forest} />}>
       <Text variant="title" accessibilityRole="header">Stats</Text>
       {body}
       <SeasonLeaderboard />
@@ -75,7 +75,7 @@ function Tile({ t }: { t: StatTile }) {
     <View testID={`stats-tile-${t.key}`} accessible accessibilityLabel={`${t.label} ${t.value}${t.sub ? `, ${t.sub}` : ''}`}
       style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.hairline, padding: 14, gap: 2 }}>
       <Text variant="caption" muted>{t.label}</Text>
-      <Text variant="title" style={{ fontSize: 26, lineHeight: 32 }}>{t.value}</Text>
+      <Text variant="title" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 26, lineHeight: 32 }}>{t.value}</Text>
       {t.sub ? <Text variant="caption" muted>{t.sub}</Text> : null}
     </View>
   );

@@ -63,14 +63,14 @@ export function WatchPartyScreen({ roundId }: { roundId: string }) {
             <View style={{ flexDirection: 'row', justifyContent: m.self ? 'flex-end' : 'flex-start', alignItems: 'flex-end' }}>
               <View style={{ maxWidth: '75%', alignItems: m.self ? 'flex-end' : 'flex-start' }}>
                 {m.showSender ? <Text variant="caption" muted>{m.authorName.split(' ')[0]}{m.isPlayer ? ' 🏌️' : ''}{m.time ? `  ${m.time}` : ''}</Text> : null}
-                <View style={[styles.bubble, { backgroundColor: m.self ? color.forest : color.muted }]}>
+                <View accessible accessibilityLabel={`${m.self ? 'You' : m.authorName.split(' ')[0]}: ${m.body}`} style={[styles.bubble, { backgroundColor: m.self ? color.forest : color.muted }]}>
                   <Text variant="body" tone={m.self ? color.onForest : color.ink} style={{ fontFamily: font.regular }}>{m.body}</Text>
                 </View>
               </View>
               {!m.self ? (
                 <Pressable testID={`moderation-menu-${i}`} accessibilityRole="button" accessibilityLabel={`More options for ${m.authorName.split(' ')[0]}'s message`}
                   onPress={() => setTarget(m)} style={{ minWidth: touch.min, minHeight: touch.min, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text variant="body" muted>⋯</Text>
+                  <Text variant="body" muted allowFontScaling={false}>⋯</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -84,7 +84,7 @@ export function WatchPartyScreen({ roundId }: { roundId: string }) {
             value={input} onChangeText={setInput} maxLength={BODY_MAX} returnKeyType="send" onSubmitEditing={send} style={styles.input} />
           <Pressable testID="watch-send" accessibilityRole="button" accessibilityLabel="Send message" disabled={!input.trim() || chat.sending} onPress={send}
             style={[styles.send, (!input.trim() || chat.sending) && { opacity: 0.4 }]}>
-            <Text variant="body" tone={color.onForest}>➤</Text>
+            <Text variant="body" allowFontScaling={false} tone={color.onForest}>➤</Text>
           </Pressable>
         </View>
       </View>
@@ -111,7 +111,7 @@ function ScoreHeader({ roundId, watching, complete }: { roundId: string; watchin
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.gutter, gap: space.row, paddingVertical: 8 }}>
         {rows.map(r => (
-          <View key={r.id} style={styles.tile}>
+          <View key={r.id} accessible accessibilityLabel={`${r.name}, ${r.thru ? `${toParText(r.toPar)}, ${r.strokes} strokes` : 'not started'}`} style={styles.tile}>
             <Text variant="caption" numberOfLines={1}>{r.name.split(' ')[0]}</Text>
             <Text variant="body" tone={r.toPar < 0 ? color.forest : color.ink}>{r.thru ? `${toParText(r.toPar)} (${r.strokes})` : '–'}</Text>
           </View>

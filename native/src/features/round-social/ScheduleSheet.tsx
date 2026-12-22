@@ -65,14 +65,14 @@ export function ScheduleSheet({ me, friends, onClose, onScheduled }: {
         <View style={styles.picked}>
           <Text style={{ flex: 1 }} numberOfLines={2}>{courseName(course)}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Change course" onPress={() => { setCourse(null); setDetails(null); }} style={styles.tap}>
-            <Text style={{ color: color.mutedText, fontSize: 18 }}>✕</Text>
+            <Text allowFontScaling={false} style={{ color: color.mutedText, fontSize: 18 }}>✕</Text>
           </Pressable>
         </View>
       ) : (
         <Field testID="schedule-course" label="Search golf courses" placeholder="Search golf courses" value={query} onChangeText={setQuery} />
       )}
       {results?.slice(0, 5).map((c, i) => (
-        <Pressable key={c.id} testID={`schedule-result-${i}`} accessibilityRole="button" onPress={() => pick(c)} style={styles.row}>
+        <Pressable key={c.id} testID={`schedule-result-${i}`} accessibilityRole="button" accessibilityLabel={courseName(c)} onPress={() => pick(c)} style={styles.row}>
           <Text numberOfLines={1} style={{ flex: 1 }}>{courseName(c)}</Text>
         </Pressable>
       ))}

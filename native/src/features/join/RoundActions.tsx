@@ -53,7 +53,7 @@ export function RoundActions({ data, holdInvite = false }: {
   const showQr = !isDemo && !spectator && round.status !== 'complete' && !!round.joinCode;
   if (!showBoard && !spectator && !inviteReady && !showQr) return null;
   return (
-    <View style={{ flexDirection: 'row', gap: space.gutter, marginBottom: 6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.gutter, marginBottom: 6 }}>
       {showBoard && link('Leaderboard ›', 'scorecard-leaderboard', () => router.push({ pathname: '/round/[id]/leaderboard', params: { id: round.id } }))}
       {spectator && link('Watch party ›', 'scorecard-watch', () => router.push({ pathname: '/watch/[roundId]', params: { roundId: round.id } }))}
       {inviteReady && link('Invite group', 'scorecard-invite', () => setOpen(true))}
