@@ -11,6 +11,44 @@ import {
 import { hapticSuccess, hapticWarning } from '@/lib/haptics';
 import { logger } from '@/lib/logger';
 import { toast } from 'sonner';
+import { replayScoreQueue, singleFlight } from '@/lib/scoreQueueReplay';
+import { useOnResume } from '@/hooks/useOnResume';
+
+type SyncListener = (syncing: boolean) => void;
+const syncListeners = new Set<SyncListener>();
+const countListeners = new Set<() => void>();
+
+/** One app-wide replay of the queue; concurrent calls share it (plus one rerun). */
+const replayAll = singleFlight(async () => {
+  syncListeners.forEach(l => l(true));
+  try {
+    const r = await replayScoreQueue({
+      load: getUnsyncedScores,
+      send: async (sc) => {
+        const { error } = await supabase.from('scores').upsert(
+          { round_id: sc.roundId, player_id: sc.playerId, hole_number: sc.holeNumber, strokes: sc.strokes },
+          { onConflict: 'player_id,hole_number' }, // the only unique constraint on scores (Notion 09.2 M11)
+        );
+        if (error) throw error;
+      },
+      done: (sc) => markScoreSynced(sc.id),
+      hasUser: async () => !!(await supabase.auth.getSession()).data.session?.user,
+      onDrop: (sc, err) => logger.error('[OfflineSync] dropped a queued score the server refused', err, {
+        data: { roundId: sc.roundId, holeNumber: sc.holeNumber },
+      }),
+    });
+    await cleanupSyncedScores().catch(() => {});
+    if (r.sent > 0 && !r.stopped) { hapticSuccess(); toast.success('Scores synced successfully'); }
+    else if (r.stopped && r.sent > 0) { hapticWarning(); toast.error(`Synced ${r.sent} scores — will retry the rest`); }
+    return r;
+  } catch (err) {
+    logger.error('[OfflineSync] score sync failed', err);
+    return { sent: 0, dropped: 0, stopped: true };
+  } finally {
+    syncListeners.forEach(l => l(false));
+    countListeners.forEach(l => l());
+  }
+});
 
 // Extended ServiceWorkerRegistration with Background Sync APIs (not in standard TS types)
 interface SyncManager {
@@ -117,90 +155,24 @@ export function useOfflineSync(): UseOfflineSyncReturn {
   const [backgroundSyncSupported] = useState(isBackgroundSyncSupported);
   const swConfigured = useRef(false);
 
+  useEffect(() => {
+    const onSync: SyncListener = (v) => setIsSyncing(v);
+    syncListeners.add(onSync);
+    return () => { syncListeners.delete(onSync); };
+  }, []);
+
   // Update pending count
   const updatePendingCount = useCallback(async () => {
     const count = await getPendingCount();
     setPendingCount(count);
   }, []);
 
-  // Sync all pending scores to server
+  // Sync all pending scores to server: every round, one replay at a time (app-wide,
+  // so nothing is stranded on the phone). Rules live in lib/scoreQueueReplay.
   const syncNow = useCallback(async () => {
-    if (!isOnline || isSyncing) return;
-
-    setIsSyncing(true);
-
-    try {
-      const unsyncedScores = await getUnsyncedScores();
-
-      if (unsyncedScores.length === 0) {
-        setIsSyncing(false);
-        return;
-      }
-
-      // Only the latest entry per player and hole is sent; older entries for the same
-      // hole are marked done. (Replaying them in any order could overwrite a correction.)
-      const latest = new Map<string, (typeof unsyncedScores)[number]>();
-      for (const sc of unsyncedScores) {
-        const k = `${sc.playerId}:${sc.holeNumber}`;
-        const prev = latest.get(k);
-        if (!prev || sc.timestamp > prev.timestamp) latest.set(k, sc);
-      }
-      const superseded = unsyncedScores.filter(sc => latest.get(`${sc.playerId}:${sc.holeNumber}`) !== sc);
-
-      let syncedCount = 0;
-      let lastError: unknown = null;
-      for (const score of latest.values()) {
-        try {
-          const { error } = await supabase
-            .from('scores')
-            .upsert(
-              {
-                round_id: score.roundId,
-                player_id: score.playerId,
-                hole_number: score.holeNumber,
-                strokes: score.strokes,
-              },
-              {
-                onConflict: 'player_id,hole_number', // the only unique constraint on scores (Notion 09.2 M11)
-              }
-            );
-
-          if (error) throw error;
-          await markScoreSynced(score.id);
-          syncedCount++;
-        } catch (err) {
-          // Individual score sync failed - stays queued, will retry later
-          lastError = err;
-        }
-      }
-
-      if (!lastError) {
-        for (const sc of superseded) await markScoreSynced(sc.id);
-      }
-
-      // Cleanup old synced scores
-      await cleanupSyncedScores();
-      await updatePendingCount();
-
-      if (lastError) {
-        logger.error('[OfflineSync] score sync failed', lastError);
-        hapticWarning();
-        toast.error(
-          syncedCount > 0
-            ? `Synced ${syncedCount} of ${latest.size} scores — will retry the rest`
-            : 'Scores not synced yet — will retry'
-        );
-      } else {
-        hapticSuccess();
-        toast.success('Scores synced successfully');
-      }
-    } catch {
-      hapticWarning();
-      toast.error('Failed to sync some scores');
-    } finally {
-      setIsSyncing(false);
-    }
-  }, [isOnline, isSyncing, updatePendingCount]);
+    if (!navigator.onLine) return;
+    await replayAll();
+  }, []);
 
   // Save a score (queues offline if no connection)
   const saveScoreOffline = useCallback(async (
@@ -287,6 +259,16 @@ export function useOfflineSync(): UseOfflineSyncReturn {
       window.removeEventListener(SCORE_QUEUED_EVENT, handleQueued);
     };
   }, [updatePendingCount, backgroundSyncSupported]);
+
+  useEffect(() => {
+    countListeners.add(updatePendingCount);
+    return () => { countListeners.delete(updatePendingCount); };
+  }, [updatePendingCount]);
+
+  // Launch: replay the whole queue (every round) once. Resume, visible tab and
+  // reconnect replay it again.
+  useEffect(() => { syncNow(); }, [syncNow]);
+  useOnResume(() => { syncNow(); });
 
   // Auto-sync when coming back online
   useEffect(() => {
