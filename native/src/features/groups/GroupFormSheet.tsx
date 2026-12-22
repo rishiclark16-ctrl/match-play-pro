@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { supabase } from '../../supabase';
 import { Button, Text } from '../../ui';
 import { color, font } from '../../theme/tokens';
+import { signedNumberKeyboard } from '../../ui/keyboards';
 import { createGroup, type Group, type NewMember } from '../social/groups';
 import type { Friend } from '../social/friends';
 import { Action, Field, FormSheet, PersonRow } from '../social/parts';
@@ -68,7 +69,7 @@ export function GroupFormSheet({ userId, friends, group, onClose, onSaved }: {
       ))}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Field testID="group-guest" label="Guest name" placeholder="Guest name" value={guest} onChangeText={setGuest} onSubmitEditing={addGuest} maxLength={50} style={{ flex: 1 }} />
-        <Field testID="group-guest-hcp" label="Guest handicap" placeholder="HCP" value={hcp} onChangeText={setHcp} keyboardType="numbers-and-punctuation" maxLength={5} style={{ width: 70 }} />
+        <Field testID="group-guest-hcp" label="Guest handicap" placeholder="HCP" value={hcp} onChangeText={setHcp} keyboardType={signedNumberKeyboard} maxLength={5} style={{ width: 70 }} />
         <Action testID="group-guest-add" label="Add" tone="muted" disabled={!guest.trim()} onPress={addGuest} />
       </View>
       {error && <Text tone={color.loss}>{error}</Text>}
