@@ -1,0 +1,21 @@
+# Results of the finished QA foursome (offline demo, no backend, no sign-in):
+# settle-up pays Sam, and the standings show Sam up $22.
+appId: dev.matchgolf.app
+name: "Results - settle-up and standings on the demo round"
+tags: [money, results]
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- openLink: matchgolf://round/demo/complete
+- runFlow: subflows/accept-open-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "results-screen"
+    timeout: 60000
+- assertVisible: ".*pays Sam Carter.*"
+- takeScreenshot: 09-results-settle-up
+- scrollUntilVisible:
+    element: ".*Sam Carter 73.*\\+\\$22.*"
+    direction: DOWN
+- takeScreenshot: 09-results-standings

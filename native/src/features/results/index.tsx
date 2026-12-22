@@ -11,7 +11,7 @@ import { Button, Card, HeroCard, Money, ScreenHeader, Text } from '../../ui';
 import { CustomRules, GhostPot, HouseGame, JunkBets, Notices } from './ExtraSections';
 import { GroupTab } from './GroupTab';
 import { shareViewAsImage } from './shareImage';
-import { buildResults, dollars, resultsShareText, type Results } from './model';
+import { buildResults, dollars, formatMoney, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
   roundId: string; useRoundHook: (id: string) => UseRound; onViewScorecard: () => void;
@@ -111,7 +111,9 @@ function Standings({ r }: { r: Results }) {
     <Card>
       <Text variant="label">{r.useNet ? 'Final standings · net' : 'Final standings'}</Text>
       {r.standings.map(s => (
-        <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}>
+        <View key={s.id} testID="standing-row" accessible
+          accessibilityLabel={`${s.place}. ${s.name} ${s.gross}${r.useNet && s.net != null ? ` net ${s.net}` : ''}, ${formatMoney(s.money, { signed: true })}`}
+          style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}>
           <Text style={{ width: 22 }} muted>{s.place}</Text>
           <Text style={{ flex: 1 }} numberOfLines={1}>{s.name}</Text>
           <Text style={{ fontVariant: ['tabular-nums'] }}>{s.gross}</Text>
