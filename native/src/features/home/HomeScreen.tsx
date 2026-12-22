@@ -23,6 +23,12 @@ export function HomeScreen() {
       <>
         {list.stale ? <Text variant="caption" muted>Offline · showing saved rounds</Text> : null}
         {live ? <LiveHero round={live} onPress={() => open(live.id)} /> : null}
+        <View testID="home-join">
+          <Card onPress={() => router.push('/join')} accessibilityLabel="Join a round with a code">
+            <Text variant="body">Join a round</Text>
+            <Text variant="caption" muted>Got a code from a friend?</Text>
+          </Card>
+        </View>
         <View testID="home-tournament">
           <Card onPress={() => router.push('/tournament/new')} accessibilityLabel="Tournament. Every group, one leaderboard">
             <Text variant="body">Tournament</Text>

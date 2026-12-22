@@ -14,6 +14,7 @@ import { holeView, liveMoney, openingHole, shortName, stepScore, totalHolesOf, t
 import { Card, PlayerScoreRow, styles as s } from './parts';
 import { useDemoRound } from './useDemoRound';
 import { WolfBar } from './WolfBar';
+import { RoundActions } from '../join/RoundActions';
 import { TournamentButton } from '../tournament/TournamentButton';
 
 export { useDemoRound } from './useDemoRound';
@@ -96,6 +97,7 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
           </Text>
           <TournamentButton roundId={data.round.id} />
         </View>
+        <RoundActions data={data} />
         {(pendingCount > 0 || stale) && (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.limeTint, borderRadius: radius.button, padding: 12, marginBottom: 10 }}>
             <Text style={{ fontSize: 15, color: color.ink, fontFamily: font.medium, fontWeight: '500' }}>
