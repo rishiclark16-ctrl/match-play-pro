@@ -147,3 +147,9 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `/round/[id]/leaderboard` (money and results from `computeRoundMoney`), `/watch/[roundId]` (chat, report/block). Watch-party notifications now open `/watch/:id`.
 - `data/moderation.ts` mirrors web `useModeration` (keep in step); social screens should use it.
 - testIDs: `home-join`, `join-code-input`, `join-continue`, `seat-picker`, `seat-option-N`, `seat-watch`, `invite-send-N`, `invite-done`, `scorecard-leaderboard`, `scorecard-watch`, `standing-N`, `game-card-<type>`, `watch-party-screen`, `watch-input`, `watch-send`, `moderation-menu-N`. Flows 12, 13.
+
+## Wave 7: QR, links, push parity
+- `features/qr/`: `parseQr` (join / friend / bare code), scanner (`expo-camera`, needs a native rebuild), QR display (`react-native-qrcode-svg` + `react-native-svg`). Mounted on Join, Home, Friends tab (scan + "My QR code") and the scorecard's `RoundActions` ("Show QR"). The camera can't run in the simulator: scanning is untested on a device.
+- `app/+native-intent.ts` → `features/links/deepLinks.ts` rewrites `matchgolf://` links (native copy of `routeForDeepLink`, keep in step). Universal links are not configured (`matchgolf.dev` serves no AASA).
+- `data/roundPush.ts`: "X is on the course" after `createRound`, "Friends teed off" on the first score (`useWatchPartyBroadcast` in `useRound`).
+- testIDs: `home-scan-qr`, `join-scan-qr`, `friend-scan-qr`, `friend-my-qr`, `scorecard-join-qr`, `join-qr`, `friend-qr`, `qr-scanner`, `qr-cancel`. Flow 21.
