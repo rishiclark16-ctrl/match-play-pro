@@ -6,13 +6,23 @@
  * Small on purpose: the social screens may want the same module.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import type { ReportReason, ReportTargetType } from '@/hooks/useModeration';
-import { REPORT_REASONS } from '@/lib/moderationText';
 import { track } from '../services/analytics';
 
-export type { ReportReason, ReportTargetType };
+// Copied, not imported: the web hook and moderationText pull in web-only modules.
+export type ReportTargetType = 'profile' | 'watch_party_message' | 'round_message' | 'round_comment' | 'feed_round';
+export type ReportReason = 'harassment' | 'hate' | 'sexual' | 'spam' | 'violence' | 'other';
 export const REPORT_DETAILS_MAX = 500;
-export { REPORT_REASONS };
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'harassment', label: 'Harassment or bullying' },
+  { value: 'hate', label: 'Hate speech' },
+  { value: 'sexual', label: 'Sexual content' },
+  { value: 'spam', label: 'Spam' },
+  { value: 'violence', label: 'Violence or threats' },
+  { value: 'other', label: 'Something else' },
+];
+export const REPORT_THANKS = "Thanks. We'll review it within 24 hours.";
+export const BLOCK_WARNING =
+  "You won't see their messages, comments or rounds, and they can't send you friend requests or notifications.";
 
 /** The slice of the Supabase client used here (a stand-in in tests). */
 export interface ModerationDb { from: (table: string) => any }
