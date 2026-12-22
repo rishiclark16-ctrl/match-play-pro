@@ -1,0 +1,45 @@
+/**
+ * Pure parts of the speech-to-text request, kept in step with web
+ * src/lib/speechProvider.ts (same edge function, same headers).
+ */
+export interface TranscriptResult { transcript: string; alternatives: string[]; confidence: number }
+
+function jwtAlg(token: string): string | null {
+  try {
+    const part = token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = part + '='.repeat((4 - (part.length % 4)) % 4);
+    return JSON.parse(atob(pad)).alg ?? null;
+  } catch { return null; }
+}
+
+/**
+ * The edge relay rejects ES256 JWTs (Apple Sign-In), so like web: send the anon
+ * key as Bearer and the user's token in X-User-Token when the alg isn't HS256.
+ */
+export function speechHeaders(accessToken: string, apiKey: string, contentType: string, playerNames: string[]): Record<string, string> {
+  const alg = jwtAlg(accessToken);
+  const useAnon = alg !== null && alg !== 'HS256';
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${useAnon ? apiKey : accessToken}`,
+    'Content-Type': contentType,
+    'X-Player-Names': playerNames.join(','),
+    apikey: apiKey,
+  };
+  if (useAnon) headers['X-User-Token'] = accessToken;
+  return headers;
+}
+
+/** iOS/Android recordings from expo-audio's HIGH_QUALITY preset are AAC in .m4a. */
+export function contentTypeForUri(uri: string): string {
+  const ext = uri.split('?')[0].split('.').pop()?.toLowerCase();
+  if (ext === 'm4a' || ext === 'mp4' || ext === 'aac') return 'audio/mp4';
+  if (ext === 'webm') return 'audio/webm';
+  if (ext === 'wav') return 'audio/wav';
+  if (ext === '3gp') return 'audio/3gpp';
+  return 'audio/mp4';
+}
+
+export async function errorMessage(res: { text: () => Promise<string> }): Promise<string> {
+  const body = await res.text().catch(() => '');
+  try { return JSON.parse(body).error || 'Transcription failed'; } catch { return 'Transcription failed'; }
+}

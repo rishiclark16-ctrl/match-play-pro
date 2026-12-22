@@ -9,7 +9,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "dev.matchgolf.app",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "MATCH uses the microphone so you can say scores and rounds out loud."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -38,7 +41,13 @@
         }
       ],
       "./plugins/withWatchApp",
-      "./plugins/withSentry"
+      "./plugins/withSentry",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

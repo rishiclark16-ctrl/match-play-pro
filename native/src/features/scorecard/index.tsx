@@ -15,6 +15,7 @@ import { Card, PlayerScoreRow, styles as s } from './parts';
 import { useDemoRound } from './useDemoRound';
 import { WolfBar } from './WolfBar';
 import { RoundActions } from '../join/RoundActions';
+import { VoiceScoring } from '../voice';
 import { TournamentButton } from '../tournament/TournamentButton';
 
 export { useDemoRound } from './useDemoRound';
@@ -112,6 +113,8 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
         )}
 
         <Hero hole={hole} total={total} par={view.par} yards={view.yards} si={view.si} onPrev={() => go(hole - 1)} onNext={() => go(hole + 1)} />
+
+        {canScore && !data.round.id.startsWith('demo') ? <VoiceScoring players={players.map(p => ({ id: p.id, name: p.name }))} hole={hole} par={view.par} setScore={setScore} /> : null}
 
         <Card style={{ marginTop: space.section, padding: 0, gap: 0, overflow: 'hidden' }}>
           {view.rows.map(r => (

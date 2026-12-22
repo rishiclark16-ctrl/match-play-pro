@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSpeech } from '../../services/speech';
+import { MicButton, appendTranscript } from '../voice';
 import { canTeeOff, type RoundDraft } from '@/lib/roundPlan/buildDraft';
 import type { DraftFix } from '@/lib/roundPlan/types';
 import { Button, Card, Chip, Sheet, Text } from '../../ui';
@@ -72,6 +74,23 @@ export function PlayScreen() {
   );
 }
 
+function PlayMic({ text, setText, disabled }: { text: string; setText: (s: string) => void; disabled: boolean }) {
+  const speech = useSpeech();
+  const onPress = async () => {
+    if (disabled) return;
+    if (speech.phase === 'recording') {
+      const t = await speech.stop();
+      if (t) setText(appendTranscript(text, t));
+    } else if (speech.phase === 'idle') await speech.start();
+  };
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 4 }}>
+      <MicButton testID="play-mic" phase={speech.phase} label="Speak" onPress={() => void onPress()} />
+      {speech.error ? <Text variant="caption" tone={color.loss}>{speech.error}</Text> : null}
+    </View>
+  );
+}
+
 function Composer({ text, setText, thinking, ready, failure, onSubmit, bottom }: {
   text: string; setText: (s: string) => void; thinking: boolean; ready: boolean; failure: string | null; onSubmit: () => void; bottom: number;
 }) {
@@ -84,11 +103,7 @@ function Composer({ text, setText, thinking, ready, failure, onSubmit, bottom }:
           placeholder="Sonoma with Jack and Mike, $5 Nassau" placeholderTextColor={color.mutedText}
           style={{ minHeight: 96, fontFamily: font.medium, fontSize: 18, color: color.ink, textAlignVertical: 'top' }} />
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-          {/* Voice comes later (speech-to-text); the button is here so the layout doesn't move. */}
-          <Pressable testID="play-mic" accessibilityRole="button" accessibilityLabel="Speak (coming soon)" disabled
-            style={{ minWidth: touch.min, minHeight: touch.min, borderRadius: radius.pill, backgroundColor: color.muted, alignItems: 'center', justifyContent: 'center', opacity: 0.6 }}>
-            <Text>🎙</Text>
-          </Pressable>
+          <PlayMic text={text} setText={setText} disabled={thinking} />
         </View>
       </View>
       {failure ? <Text tone={color.loss}>{failure}</Text> : null}
