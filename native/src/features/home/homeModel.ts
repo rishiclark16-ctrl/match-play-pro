@@ -5,7 +5,8 @@ export interface HomeSections { live: RoundSummary | null; recent: RoundSummary[
 /** Newest live round becomes the hero; everything else is "Recent". */
 export function splitHome(rounds: RoundSummary[]): HomeSections {
   const live = rounds.find(r => r.status === 'active') ?? null;
-  return { live, recent: rounds.filter(r => r !== live) };
+  // Scheduled ('pending') rounds are listed under Social, Upcoming, as on the web.
+  return { live, recent: rounds.filter(r => r !== live && r.status !== 'pending') };
 }
 
 export function roundMeta(r: RoundSummary): string {

@@ -61,7 +61,8 @@ export function SocialScreen() {
         {tab === 'feed' && <FeedTab items={feedItems}
           failed={feed.failed} onRetry={feed.reload} userId={userId} openProfile={openProfile} onMore={setSubject} />}
         {tab === 'upcoming' && <UpcomingTab rounds={upcoming.data && withoutBlocked(upcoming.data, blockedIds, (r) => r.creatorId)}
-          failed={upcoming.failed} onRetry={upcoming.reload} />}
+          failed={upcoming.failed} onRetry={upcoming.reload} userId={userId}
+          friends={withoutBlocked(friends.data?.friends ?? [], blockedIds, (f) => f.id).map((f) => ({ id: f.id, name: f.fullName ?? 'Friend', handicap: f.handicap }))} />}
         {tab === 'friends' && <FriendsTab data={friends.data} failed={friends.failed} reload={friends.reload} userId={userId}
           blockedIds={blockedIds} openProfile={openProfile} onMore={setSubject} />}
         {tab === 'groups' && <GroupsTab groups={groups.data} failed={groups.failed} reload={groups.reload} userId={userId}
