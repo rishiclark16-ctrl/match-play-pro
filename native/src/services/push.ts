@@ -30,8 +30,17 @@ function fail(e: unknown): PushResult {
   return { success: false, error: e instanceof Error ? e.message : String(e) };
 }
 
+/** send-push only speaks APNs. Flip to true once the deployed function sends FCM. */
+export const ANDROID_PUSH_READY = false;
+
 function platform(): 'ios' | 'android' | null {
-  return Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
+  if (Platform.OS === 'ios') return 'ios';
+  return Platform.OS === 'android' && ANDROID_PUSH_READY ? 'android' : null;
+}
+
+/** False where a registered token would never receive anything. */
+export function pushSupported(): boolean {
+  return platform() !== null;
 }
 
 /** Same id as `channel_id` in send-push's FCM message. */

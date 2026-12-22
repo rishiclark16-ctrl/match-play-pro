@@ -9,7 +9,7 @@ import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Card, Text } from '../../ui';
 import { color, radius, touch } from '../../theme/tokens';
 import { supabase } from '../../supabase';
-import { checkPushPermission, requestPushPermission, shouldPromptForPush, type PushPermission } from '../../services/push';
+import { checkPushPermission, pushSupported, requestPushPermission, shouldPromptForPush, type PushPermission } from '../../services/push';
 import { NOTIFICATION_OPTIONS, mergePreferences, type NotificationPreferences } from './preferences';
 
 export function NotificationSettings({ userId }: { userId: string }) {
@@ -52,7 +52,7 @@ export function NotificationSettings({ userId }: { userId: string }) {
     if (error) { setPrefs(prev); setSaveError("Couldn't save. Check your connection."); }
   }, [prefs, userId]);
 
-  if (permission === null) return null;
+  if (!pushSupported() || permission === null) return null;
   const caption = permission === 'granted' ? 'Enabled' : permission === 'denied' ? 'Blocked in Settings' : 'Not enabled';
 
   return (

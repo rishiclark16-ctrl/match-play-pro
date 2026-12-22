@@ -89,6 +89,16 @@ describe('device token', () => {
     for (const k of disk.keys()) disk.set(k, String(Date.now() - 31 * 864e5));
     expect(await push.shouldPromptForPush()).toBe(true);
   });
+  test('Android registers nothing and asks nothing until send-push speaks FCM', async () => {
+    Platform.OS = 'android';
+    expect(push.ANDROID_PUSH_READY).toBe(false);
+    expect(push.pushSupported()).toBe(false);
+    expect((await push.registerDeviceToken('u1')).success).toBe(false);
+    expect((await push.requestPushPermission('u1')).success).toBe(false);
+    await push.refreshPushRegistration('u1');
+    expect(await push.shouldPromptForPush()).toBe(false);
+    expect(writes).toHaveLength(0);
+  });
   test('does nothing on other platforms', async () => {
     Platform.OS = 'web';
     expect((await push.registerDeviceToken('u1')).success).toBe(false);
