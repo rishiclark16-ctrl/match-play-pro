@@ -1,0 +1,48 @@
+# Say it and play: Home -> type the round -> review (fake plan-round answers the
+# Sonoma foursome: $20 team match + $2 Sixes) -> Tee off -> the new scorecard.
+# Checks the round and players were saved.
+appId: dev.matchgolf.app
+name: "Setup - say it and play creates a round"
+tags: [setup, smoke]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "home-composer"
+- extendedWaitUntil:
+    visible:
+      id: "play-input"
+    timeout: 10000
+- tapOn:
+    id: "play-input"
+- inputText: "Sonoma with Jack, Jim and Tim, $20 team match and $2 sixes"
+- hideKeyboard
+- tapOn:
+    id: "play-submit"
+- extendedWaitUntil:
+    visible:
+      id: "play-tee-off"
+    timeout: 30000
+- assertVisible: ".*Sonoma Gc.*"
+- assertVisible: ".*Sixes.*"
+- takeScreenshot: 07-review
+- tapOn:
+    id: "play-tee-off"
+# First round from this phone asks for notifications (iOS alert).
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-1"
+    timeout: 30000
+- takeScreenshot: 07-scorecard
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rounds:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('players:POST') >= 0}
