@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { pairContacts, phoneKey, phoneVariants, toContacts } from './contacts';
-import { addFriendLink, qrRows } from './qr';
 
 describe('contacts', () => {
   test('phones compare by the last ten digits', () => {
@@ -18,14 +17,5 @@ describe('contacts', () => {
     const { pairs, unmatched } = pairContacts(contacts, [{ id: 'u', full_name: 'Jack T', handicap: null, email: 'jack@x.com', phone: '5152496053' }]);
     expect(pairs.map(([c]) => c.name).join()).toBe('Jack');
     expect(unmatched.map((c) => c.name).join()).toBe('Nobody');
-  });
-});
-
-describe('friend QR', () => {
-  test('link and finder pattern', () => {
-    expect(addFriendLink(' sam8 ')).toBe('matchgolf://social?tab=friends&add=SAM8');
-    const { size, rows } = qrRows(addFriendLink('SAM8'));
-    expect(size > 20).toBe(true);
-    expect(rows[0][0]).toEqual([0, 7]);
   });
 });

@@ -90,10 +90,10 @@ tags: [social]
     id: "segment-friends"
 - scrollUntilVisible:
     element:
-      id: "friends-my-code"
+      id: "friend-my-qr"
     direction: DOWN
 - tapOn:
-    id: "friends-my-code"
+    id: "friend-my-qr"
 - extendedWaitUntil:
     visible:
       id: "my-friend-code"
