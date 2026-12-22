@@ -240,4 +240,4 @@ Purchases are iPhone only (`supported()` in `services/purchases.ts`), so Android
 
 ### Before a Play release
 
-Upload keystore and an AAB with all ABIs (the template signs release builds with the debug key); Play data safety and account-deletion forms; Apple sign-in isn't offered on Android (email only, so Apple-only accounts can't sign in there); walk every screen on a device (keyboard avoidance is only set for iOS); Maestro on an emulator.
+Upload keystore and an AAB with all ABIs (the template signs release builds with the debug key); Play data safety and account-deletion forms; Apple sign-in isn't offered on Android (email only, so Apple-only accounts can't sign in there); walk every screen on a device (keyboard avoidance, including inside sheets, has not been seen on an Android device; five screens in auth/profile/builder still avoid the keyboard on iPhone only); Maestro on an emulator.
