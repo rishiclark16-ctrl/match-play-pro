@@ -1,0 +1,26 @@
+# A link to a screen that doesn't exist shows the 404, and "Back to Home" leaves it.
+appId: dev.matchgolf.app
+name: "Links - an unknown link shows the 404"
+tags: [links]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- openLink: "matchgolf://nowhere"
+- runFlow: subflows/accept-open-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "not-found-screen"
+    timeout: 15000
+- takeScreenshot: 26-not-found
+- tapOn:
+    id: "not-found-home"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000

@@ -1,0 +1,62 @@
+# Home: keep, then delete, the live round and a finished one (the rounds DELETE is
+# sent), then open the share sheet from "Invite your group". The sheet belongs to
+# iOS, so it is the last step.
+appId: dev.matchgolf.app
+name: "Home - delete rounds and invite your group"
+tags: [home]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "home-delete-live"
+    timeout: 20000
+- tapOn:
+    id: "home-delete-live"
+- extendedWaitUntil:
+    visible: "Delete this round\\?"
+    timeout: 5000
+- tapOn: "Keep it"
+- assertVisible:
+    id: "home-delete-live"
+- tapOn:
+    id: "home-delete-live"
+- takeScreenshot: 25-delete-confirm
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible:
+      id: "home-delete-live"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "home-delete"
+    direction: DOWN
+- tapOn:
+    id: "home-delete"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible:
+      id: "home-delete"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "No rounds yet.*"
+    direction: DOWN
+- takeScreenshot: 25-no-rounds
+- runScript: scripts/writes.js
+- assertTrue: ${output.writes.filter(function (w) { return w.table === 'rounds' && w.method === 'DELETE'; }).length === 2}
+- scrollUntilVisible:
+    element:
+      id: "home-invite"
+    direction: UP
+- tapOn:
+    id: "home-invite"
+- extendedWaitUntil:
+    visible: "Copy"
+    timeout: 15000
+- takeScreenshot: 25-invite-share

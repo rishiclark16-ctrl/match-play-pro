@@ -1,0 +1,60 @@
+# Home's "Friends playing now" and "Watching live": open the friend's watch party and
+# send a message, then follow their scorecard, which is view only.
+appId: dev.matchgolf.app
+name: "Home - follow a friend's live round and its watch party"
+tags: [home, social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"followed":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "friend-watch-0"
+    direction: DOWN
+- assertVisible: "Friends playing now"
+- scrollUntilVisible:
+    element:
+      id: "watching-card"
+    direction: DOWN
+- assertVisible: "Watching live"
+- takeScreenshot: 27-home-followed
+- scrollUntilVisible:
+    element:
+      id: "friend-watch-0"
+    direction: UP
+- tapOn:
+    id: "friend-watch-0"
+- extendedWaitUntil:
+    visible:
+      id: "watch-leave"
+    timeout: 20000
+- tapOn:
+    id: "watch-input"
+- inputText: "Go Jack"
+- tapOn:
+    id: "watch-send"
+- takeScreenshot: 27-watch-party
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "friend-live-0"
+    direction: DOWN
+- tapOn:
+    id: "friend-live-0"
+- extendedWaitUntil:
+    visible: "View only.*"
+    timeout: 20000
+- takeScreenshot: 27-view-only
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('watch_party_members:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('watch_party_messages:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('round_spectators:POST') >= 0}

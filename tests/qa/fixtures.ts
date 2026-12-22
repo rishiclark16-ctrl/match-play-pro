@@ -104,7 +104,15 @@ export interface BackendOptions {
   ledger?: boolean;
   /** true: the season leaderboard and head-to-head RPCs return money against Jack and James. */
   season?: boolean;
+  /** true: Jack is playing a round without Sam ("Presidio GC") and Sam watches Lee's
+   *  ("Harding Park"): Home's "Friends playing now" and "Watching live". */
+  followed?: boolean;
+  /** true: score saves fail with 503 (the app keeps them queued). */
+  scoresDown?: boolean;
 }
+
+export const R_FRIEND = '66666666-6666-6666-6666-666666666666';
+export const R_WATCH = '77777777-7777-7777-7777-777777777777';
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
 export const HOUSE_GAME_PRIMITIVES = [
@@ -193,9 +201,26 @@ export function buildState(opts: BackendOptions = {}) {
     group_settlements: [],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
+  if (opts.followed) addFollowedRounds(tables);
   return { opts, tier, user, session, tables, writes: [] as Write[] };
 }
 export type MockState = ReturnType<typeof buildState>;
+
+/** Two live rounds Sam isn't playing in: a friend's, and one Sam is spectating. */
+function addFollowedRounds(tables: Record<string, Record<string, unknown>[]>) {
+  const add = (id: string, course: string, creator: string, seats: [string, string, string][]) => {
+    tables.rounds.push({ ...round(id, 'active', []), course_name: course, created_by: creator, scorekeeper_ids: [creator], join_code: null });
+    for (const [i, [pid, name, profile]] of seats.entries()) {
+      tables.players.push({ ...playersFor(id)[i], id: pid, name, profile_id: profile });
+      for (let hole = 1; hole <= 6; hole++) {
+        tables.scores.push({ id: `${pid}-${hole}`, player_id: pid, round_id: id, hole_number: hole, strokes: holeInfo[hole - 1].par, created_at: now, updated_at: now });
+      }
+    }
+  };
+  add(R_FRIEND, 'Presidio GC', 'u-jack', [['f1', 'Jack Turner', 'u-jack'], ['f2', 'James Reid', 'u-james']]);
+  add(R_WATCH, 'Harding Park', 'u-lee', [['w1', 'Lee Park', 'u-lee']]);
+  tables.round_spectators = [{ id: 'rs-1', round_id: R_WATCH, profile_id: UID, joined_at: now }];
+}
 
 /** Answers one Supabase request (auth, functions, RPC, REST) from the state. */
 export function handleRequest(state: MockState, req: MockRequest): MockResponse {
@@ -227,6 +252,8 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
   }
   if (u.includes('/functions/v1/parse-house-game')) return ok({ primitives: HOUSE_GAME_PRIMITIVES });
   if (u.includes('/functions/v1/')) return ok({});
+  if (opts.followed && u.includes('/rest/v1/rpc/is_friend_of_any_player')) return ok(true);
+  if (opts.scoresDown && method !== 'GET' && /\/rest\/v1\/scores\b/.test(u)) return ok({ message: 'Service Unavailable' }, 503);
   if (u.includes('/rest/v1/rpc/get_watch_party_stats')) {
     const m = opts.watchMessages ?? [];
     return ok(m.length ? [{ spectator_count: 2, message_count: m.length, first_message_body: m[0].body ?? null, first_message_author: m[0].author_name ?? null }] : []);

@@ -7,7 +7,9 @@
     "/": [
       "02-sign-in.yaml",
       "03-score-entry.yaml",
-      "07-say-it-and-play.yaml"
+      "07-say-it-and-play.yaml",
+      "25-home-delete-invite.yaml",
+      "27-friends-watching.yaml"
     ],
     "/sign-in": [
       "02-sign-in.yaml",
@@ -28,7 +30,8 @@
       "04-wolf-pick.yaml",
       "05-clear-score.yaml",
       "06-finish-round.yaml",
-      "13-invite-group.yaml"
+      "13-invite-group.yaml",
+      "29-offline-queue.yaml"
     ],
     "/round/[id]/complete": [
       "09-results.yaml"
@@ -65,9 +68,12 @@
       "23-profile-edit.yaml"
     ],
     "/groups/[id]": [
-      "20-groups.yaml"
+      "20-groups.yaml",
+      "28-tab-to-zero.yaml"
     ],
-    "/watch/[roundId]": "No flow yet: opened from a spectated scorecard, Home friend rows and watch-party pushes.",
+    "/watch/[roundId]": [
+      "27-friends-watching.yaml"
+    ],
     "/dev/ui": "developer-only UI kit, linked from Home in __DEV__ builds",
     "/round/[id]/chat": [
       "19-round-chat.yaml"
