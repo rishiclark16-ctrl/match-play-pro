@@ -100,6 +100,10 @@ export interface BackendOptions {
   social?: boolean;
   /** true: Jack has posted in the live round's chat (native round chat). */
   roundChat?: boolean;
+  /** true (with groups): the group has a running tab (Jack and James owe Sam). */
+  ledger?: boolean;
+  /** true: the season leaderboard and head-to-head RPCs return money against Jack and James. */
+  season?: boolean;
 }
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
@@ -182,6 +186,11 @@ export function buildState(opts: BackendOptions = {}) {
     round_messages: opts.roundChat
       ? [{ id: 'rm-jack', round_id: R_LIVE, author_id: 'u-jack', body: 'Press is on. Good luck.', created_at: now, profiles: { full_name: 'Jack Turner' } }]
       : [],
+    group_ledger_entries: opts.groups && opts.ledger
+      ? ([[UID, 30], ['u-jack', -20], ['u-james', -10]] as const).map(([pid, amount], i) => ({ id: `le-${i}`, group_id: GROUP_ID, round_id: R_DONE, profile_id: pid,
+          amount, game_breakdown: { match: amount }, created_at: now, rounds: { course_name: 'Sonoma GC (II)', created_at: now } }))
+      : [],
+    group_settlements: [],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
   return { opts, tier, user, session, tables, writes: [] as Write[] };
@@ -222,6 +231,13 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
     const m = opts.watchMessages ?? [];
     return ok(m.length ? [{ spectator_count: 2, message_count: m.length, first_message_body: m[0].body ?? null, first_message_author: m[0].author_name ?? null }] : []);
   }
+  if (opts.season && u.includes('/rest/v1/rpc/get_season_leaderboard')) {
+    return ok([
+      { friend_profile_id: 'u-jack', friend_name: 'Jack Turner', friend_avatar: null, net_amount: 40, round_count: 3 },
+      { friend_profile_id: 'u-james', friend_name: 'James Reid', friend_avatar: null, net_amount: -12, round_count: 2 },
+    ]);
+  }
+  if (opts.season && u.includes('/rest/v1/rpc/get_head_to_head')) return ok([{ wins: 2, losses: 1, pushes: 0, net_amount: 40, round_count: 3 }]);
   if (u.includes('/rest/v1/rpc/get_watch_party_messages')) return ok(opts.watchMessages ?? []);
   if (opts.social && u.includes('/rest/v1/rpc/get_social_feed_rounds')) {
     return ok([{ round_id: R_DONE, course_name: 'Sonoma GC (II)', completed_at: now, creator_id: 'u-jack', creator_name: 'Jack Turner',
@@ -276,6 +292,11 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
   if (m) {
     if (method !== 'GET' && method !== 'HEAD') {
       state.writes.push({ table: m[1], method, body: req.body });
+      // Editing a group replaces its members, so the old rows have to go.
+      if (method === 'DELETE' && m[1] === 'group_members') {
+        const gone = new Set(filterRows(tables.group_members ?? [], u));
+        tables.group_members = tables.group_members.filter(r => !gone.has(r));
+      }
       // PATCH returns the updated rows, like PostgREST with return=representation.
       if (method === 'PATCH' && req.body && typeof req.body === 'object') {
         const rows = filterRows(tables[m[1]] ?? [], u);

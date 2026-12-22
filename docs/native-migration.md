@@ -158,3 +158,8 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `/play` review: "Pick the teams" fix opens `features/play/TeamPickSheet.tsx` (`teamPairings`) and applies `teamsFor` overrides.
 - Maestro `native/.maestro/22-team-setup.yaml` (not run yet).
 - Vegas birdie flip has no toggle (the engine applies it always, as on web).
+## Wave 7: groups, contacts, friend QR, season standings
+- `features/groups/`: create/edit (`GroupFormSheet`), delete, running tab with settle-up (`ledger.ts`, `GroupTab`). There is no "leave group" (nor on the web: only the owner sees a group). **Differs from the web on purpose:** a recorded payment reduces the debt. The web's `useGroupLedger` moves the payer further down, so settling there doubles balances (still to fix in `src/`).
+- `features/friends/`: contacts matching (`expo-contacts`, matched on the last 10 digits) and a QR of `matchgolf://social?tab=friends&add=CODE` (`qrcode-generator`, drawn with Views), which fills the code field.
+- `features/stats/SeasonLeaderboard.tsx`: `get_season_leaderboard`; tap a friend for `get_head_to_head`.
+- testIDs: `group-edit`, `group-delete`, `group-guest-hcp`, `group-guest-add`, `group-your-tab`, `tab-player-N`, `tab-settle-N`, `settle-cash|venmo|cashapp`, `group-settle-all(-confirm)`, `friends-contacts`, `friends-my-code`, `my-friend-code`, `contacts-sync`, `season-rival-N`, `head-to-head`. Flow 20 (fixture options `ledger`, `season`).
