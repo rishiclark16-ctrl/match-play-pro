@@ -1,0 +1,9 @@
+# iOS asks "Open in "MATCH"?" when a test opens a matchgolf:// link. The prompt
+# belongs to SpringBoard, so it outlives clearState and blocks the next flow too.
+appId: dev.matchgolf.app
+---
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"

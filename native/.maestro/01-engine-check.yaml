@@ -1,0 +1,12 @@
+appId: dev.matchgolf.app
+name: "Engine check - golden money rounds match on device"
+tags: [smoke, engine]
+---
+- launchApp:
+    clearState: true
+- openLink: matchgolf://engine-check
+- runFlow: subflows/accept-open-link.yaml
+- extendedWaitUntil:
+    visible: "10/10 golden rounds match"
+    timeout: 60000
+- takeScreenshot: 01-engine-check

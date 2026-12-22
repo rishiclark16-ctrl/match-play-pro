@@ -1,0 +1,40 @@
+# The scorekeeper finishes the round from the last hole. The fake backend answers the
+# finish_round RPC, so the flow checks the call was made and the card shows "Round finished".
+appId: dev.matchgolf.app
+name: "Scoring - the scorekeeper finishes the round"
+tags: [scoring]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-13"
+    timeout: 20000
+- repeat:
+    times: 5
+    commands:
+      - tapOn: "Next hole.*"
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-18"
+    timeout: 10000
+- tapOn: "Finish round"
+- extendedWaitUntil:
+    visible: "Finish the round?"
+    timeout: 5000
+- takeScreenshot: 06-finish-confirm
+- tapOn: "Finish round"
+- extendedWaitUntil:
+    visible: "Round finished"
+    timeout: 15000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rpc/finish_round:POST') >= 0}

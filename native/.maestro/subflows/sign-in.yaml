@@ -1,0 +1,16 @@
+# Email sign-in. The fake backend accepts golf1234 for sam@example.com.
+# Needs the testIDs listed in docs/native-migration.md ("Auth").
+appId: dev.matchgolf.app
+---
+- extendedWaitUntil:
+    visible:
+      id: "auth-email"
+    timeout: 60000
+- tapOn:
+    id: "auth-email"
+- inputText: "sam@example.com"
+- tapOn:
+    id: "auth-password"
+- inputText: ${PASSWORD || "golf1234"}
+- tapOn:
+    id: "auth-submit"

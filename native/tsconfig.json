@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/lib/logger": ["./src/shims/logger.ts"],
+      "@/integrations/supabase/client": ["./src/watch/shims/supabase-client.ts"],
+      "@capacitor/core": ["./src/watch/shims/capacitor-core.ts"],
+      "@/*": ["../src/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../src/types/**/*.ts"]
+}

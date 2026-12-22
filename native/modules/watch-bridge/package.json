@@ -1,0 +1,7 @@
+{
+  "name": "watch-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "MATCH: iPhone side of WatchConnectivity with the MATCH Apple Watch app"
+}
