@@ -1,6 +1,6 @@
 /** "⋯" on someone else's message: report it (reason + details) or block its author. Its own Modal so the keyboard doesn't cover the details box. */
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BLOCK_WARNING, REPORT_DETAILS_MAX, REPORT_REASONS, REPORT_THANKS, useModeration, type ReportReason } from '../../data/moderation';
 import { Button, Text } from '../../ui';
@@ -39,7 +39,7 @@ export function ModerationSheet({ message, userId, onClose }: { message: ChatMes
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View testID="report-sheet" style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <Text variant="title" style={{ fontSize: 22, lineHeight: 28 }} accessibilityRole="header">{mode === 'menu' ? name : 'Report'}</Text>

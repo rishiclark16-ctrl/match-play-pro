@@ -3,7 +3,7 @@
  * Mirrors src/pages/NewRound.tsx (CourseStep, PlayersStep, FormatStep) on the web.
  */
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { PersonalGameFormat } from '@/types/houseGame';
 import { SavedFormatPicker } from '../builder/SavedFormatPicker';
@@ -72,7 +72,7 @@ export function NewRoundScreen() {
   };
 
   return (
-    <KeyboardAvoidingView testID="setup-screen" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID="setup-screen" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <View style={{ paddingTop: Math.max(insets.top, 20) + 4, paddingHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable testID="setup-back" accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ minWidth: touch.min, minHeight: touch.min, justifyContent: 'center' }}>
           <Text variant="label" tone={color.forest}>‹ Back</Text>

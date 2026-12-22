@@ -1,6 +1,6 @@
 /** Spectator chat with a live score header (web: pages/WatchParty.tsx). */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useRound } from '../../data';
@@ -43,7 +43,7 @@ export function WatchPartyScreen({ roundId }: { roundId: string }) {
   };
 
   return (
-    <KeyboardAvoidingView testID="watch-party-screen" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID="watch-party-screen" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScreenHeader title={title} back right={!party.complete && party.member ? (
         <Pressable testID="watch-leave" accessibilityRole="button" accessibilityLabel="Leave watch party" onPress={leave}
           style={{ minHeight: touch.min, minWidth: touch.min, alignItems: 'center', justifyContent: 'center' }}>

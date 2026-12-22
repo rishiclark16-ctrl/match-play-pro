@@ -1,6 +1,6 @@
 /** Join a round by code, then pick your seat ("Which one are you?") or just watch. */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../data';
@@ -83,7 +83,7 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
   if (status !== 'signed_in') return <LoadingState />;
 
   return (
-    <KeyboardAvoidingView testID="join-screen" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID="join-screen" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScreenHeader title="Join a round" back />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 32, gap: space.section }}>
         {seats ? (

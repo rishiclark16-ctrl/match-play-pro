@@ -1,6 +1,6 @@
 /** Start a tournament, or put your group into one with its code. */
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createTournament, defaultPayouts, lookupTournament, setRoundTournament } from '@/lib/tournament/api';
@@ -61,7 +61,7 @@ export function NewTournamentScreen() {
   });
 
   return (
-    <KeyboardAvoidingView testID="tournament-new" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID="tournament-new" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScreenHeader title="Tournament" subtitle="Every group, one leaderboard" back />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 24, gap: space.section }}>
         <ChipRow options={[{ id: 'start', label: 'Start one' }, { id: 'join', label: 'I have a code' }]} value={mode}

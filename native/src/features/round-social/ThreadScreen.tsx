@@ -3,7 +3,7 @@
  * App Review 1.2: ⋯ on others' posts reports or blocks; blocked authors are hidden.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../data';
 import { useBlockedIds, withoutBlocked } from '../../data/moderation';
@@ -68,7 +68,7 @@ export function ThreadScreen({ kind, roundId }: { kind: ThreadKind; roundId: str
   };
 
   return (
-    <KeyboardAvoidingView testID={`round-${kind}-screen`} behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID={`round-${kind}-screen`} behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScreenHeader title={title} back />
       {!shown ? (failed
         ? <View style={{ flex: 1 }}><EmptyState title={`Couldn't load the ${chat ? 'chat' : 'comments'}`} body="Check your signal." actionLabel="Try again" onAction={reload} /></View>

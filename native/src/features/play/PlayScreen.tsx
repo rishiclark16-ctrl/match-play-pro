@@ -3,7 +3,7 @@
  * Mirrors src/pages/QuickRound.tsx + components/play/* on the web.
  */
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSpeech } from '../../services/speech';
@@ -53,7 +53,7 @@ export function PlayScreen() {
   const back = () => (b.phase === 'review' ? b.reset() : router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <KeyboardAvoidingView testID="play-screen" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: color.ground }}>
+    <KeyboardAvoidingView testID="play-screen" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>
       <View style={{ paddingTop: Math.max(insets.top, 20) + 4, paddingHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center' }}>
         <Pressable testID="play-back" accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ minWidth: touch.min, minHeight: touch.min, justifyContent: 'center' }}>
           <Text variant="label" tone={color.forest}>‹ Back</Text>
