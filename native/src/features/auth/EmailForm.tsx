@@ -2,11 +2,15 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { AppleButton } from './AppleButton';
 import { emailSignIn, emailSignUp } from './emailAuth';
+import { createAuthLimiter } from './rateLimit';
 import { passwordRequirements, passwordStrength, validateAuth, type AuthErrors, type AuthMode } from './model';
+
+const limiter = createAuthLimiter(AsyncStorage);
 
 /** Email sign-up / sign-in (web Auth form sheet). */
 export function EmailForm({ mode, onMode, onClose, onApple, appleBusy, appleError }: {
@@ -33,6 +37,8 @@ export function EmailForm({ mode, onMode, onClose, onApple, appleBusy, appleErro
     setErrors(found); setFormError(null); setNotice(null);
     if (Object.keys(found).length) return;
     setBusy(true);
+    const limited = await limiter.check(signup ? 'sign up' : 'sign in');
+    if (limited) { setBusy(false); setFormError(limited); return; }
     const res = signup ? await emailSignUp(email, password, fullName) : await emailSignIn(email, password);
     // On success the gate moves on; on anything else say why.
     setBusy(false);
