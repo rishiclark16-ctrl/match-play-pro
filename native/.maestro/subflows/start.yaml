@@ -5,3 +5,4 @@ appId: dev.matchgolf.app
 - launchApp:
     clearState: true
     clearKeychain: true
+- runFlow: accept-open-link.yaml

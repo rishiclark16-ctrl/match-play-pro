@@ -5,6 +5,7 @@ tags: [smoke, engine]
 - launchApp:
     clearState: true
 - openLink: matchgolf://engine-check
+- runFlow: subflows/accept-open-link.yaml
 - extendedWaitUntil:
     visible: "10/10 golden rounds match"
     timeout: 60000

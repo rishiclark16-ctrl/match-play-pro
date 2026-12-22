@@ -9,6 +9,7 @@ tags: [scoring, wolf]
     clearState: true
     clearKeychain: true
 - openLink: matchgolf://round/demo-wolf
+- runFlow: subflows/accept-open-link.yaml
 - extendedWaitUntil:
     visible:
       id: "scorecard-hole-4"
