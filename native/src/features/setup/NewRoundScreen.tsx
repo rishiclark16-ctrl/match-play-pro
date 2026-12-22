@@ -11,6 +11,7 @@ import { Button, Card, Chip, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { usePaywall, useSubscription } from '../subscription';
 import { useNewRound } from './useNewRound';
+import { BestBallTeams, GameOptions, NineChoice, PlayerHandicaps } from './SetupExtrasUI';
 import { GAME_INFO, SETUP_GAMES, canAddPlayer, courseLabel, nassauNote, playerGate, proBlock, setupProblem, type SetupGame } from './setupModel';
 
 type Step = 'course' | 'players' | 'games';
@@ -107,6 +108,7 @@ export function NewRoundScreen() {
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {([18, 9] as const).map(h => <Chip key={h} label={`${h} holes`} active={s.holes === h} onPress={() => r.update(x => ({ ...x, holes: h }))} />)}
                     </View>
+                    <NineChoice s={s} x={r.extras} set={r.setExtras} />
                     <Text testID="setup-course-picked" variant="caption" muted>{courseLabel(s)}</Text>
                   </View>
                 ) : null}
@@ -134,6 +136,7 @@ export function NewRoundScreen() {
                     </View>
                   </Card>
                 ))}
+                {s.players.length > 1 || s.course ? <PlayerHandicaps s={s} x={r.extras} set={r.setExtras} /> : null}
                 <Text variant="label">Add a guest</Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TextInput testID="setup-guest-input" accessibilityLabel="Guest name" value={guest} onChangeText={setGuest} placeholder="Name" placeholderTextColor={color.mutedText}
@@ -151,7 +154,11 @@ export function NewRoundScreen() {
             ) : null}
 
             {step === 'games' ? (
-              <Games r={r} onToggle={toggleGame} limits={limits} openPaywall={paywall.open} />
+              <>
+                <Games r={r} onToggle={toggleGame} limits={limits} openPaywall={paywall.open} />
+                <BestBallTeams s={s} x={r.extras} set={r.setExtras} />
+                <GameOptions s={s} x={r.extras} set={r.setExtras} />
+              </>
             ) : null}
 
             {r.error ? <Text testID="setup-error" tone={color.loss}>{r.error}</Text> : null}

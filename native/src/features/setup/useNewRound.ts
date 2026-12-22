@@ -9,6 +9,7 @@ import { trackRoundCreated } from '../../services/analytics';
 import { generateId } from '@/types/golf';
 import { getCourseDetailsApi, searchCoursesApi } from '../play/courseApi';
 import type { CourseCandidate } from '@/lib/roundPlan/courseMatch';
+import { applyExtras, DEFAULT_EXTRAS, extrasProblem, type SetupExtras } from './setupExtras';
 import { guestCount, initialSetup, setupProblem, toCreateInput, type SetupPlayer, type SetupState } from './setupModel';
 
 export interface Friend { profileId: string; name: string; handicap: number | null }
@@ -30,6 +31,7 @@ export function useNewRound() {
   const [searching, setSearching] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [extras, setExtras] = useState<SetupExtras>(DEFAULT_EXTRAS);
 
   useEffect(() => {
     if (!userId) return;
@@ -62,16 +64,17 @@ export function useNewRound() {
   /** Returns the new round id, or null with `error` set. */
   const start = useCallback(async (): Promise<string | null> => {
     if (!state) return null;
-    const problem = setupProblem(state);
+    const problem = setupProblem(state) ?? extrasProblem(state, extras);
     if (problem) { setError(problem); return null; }
     setCreating(true); setError(null);
-    const input = toCreateInput(state, generateId(), generateId);
+    const tees = state.course?.tees?.male?.length ? state.course.tees.male : state.course?.tees?.female ?? [];
+    const input = applyExtras(toCreateInput(state, generateId(), generateId), state, extras, tees);
     const res = await createRound(input);
     setCreating(false);
     if (!res.ok) { setError(res.error); return null; }
     trackRoundCreated({ roundId: res.roundId, guests: guestCount(state), holes: input.holes, playerCount: input.players.length, gameTypes: input.games.map(g => g.type), hasStakes: input.games.some(g => (g.stakes ?? 0) > 0) });
     return res.roundId;
-  }, [state]);
+  }, [state, extras]);
 
-  return { state, update, friends, results, searching, search, pickCourse, creating, error, setError, start };
+  return { extras, setExtras, state, update, friends, results, searching, search, pickCourse, creating, error, setError, start };
 }
