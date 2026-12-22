@@ -151,7 +151,7 @@ Actions → **App Store** → task `submit-release`, `app_version` = 3.8 (your n
 
 ### 4.6 Right after (O)
 
-- App Store Connect → the version: choose phased release and/or manual release if wanted (0.5). NOT VERIFIED that both stay editable after submission; if not, set them before pressing submit in 4.5 by running only `product-pages.mjs prepare` first.
+- App Store Connect → the version: choose phased release and/or manual release if wanted (0.5). Set manual release only **after** submitting: the script sets the release type to automatic on every submit. NOT VERIFIED that both can still be changed while waiting for review.
 - **Once approved and released:** C changes `testflight.yml` to manual dispatch only (PR), so pushes to `main` stop uploading Capacitor builds. Don't delete it. Don't do this earlier: you may need a Capacitor hotfix while the native app is in review.
 - Watch Sentry, PostHog, `ai_round_fallback`, webhook deliveries and support mail for a week.
 
