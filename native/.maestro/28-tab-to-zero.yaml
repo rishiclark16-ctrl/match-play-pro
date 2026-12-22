@@ -1,0 +1,88 @@
+# Group tab: every payment moves the balances toward zero (Sam +$30, then +$20,
+# then even) and nobody is left owing.
+appId: dev.matchgolf.app
+name: "Groups - settling up takes every balance to zero"
+tags: [social, money]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"groups":true,"ledger":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Social.*"
+- tapOn:
+    id: "segment-groups"
+- extendedWaitUntil:
+    visible:
+      id: "group-0"
+    timeout: 20000
+- tapOn:
+    id: "group-0"
+- extendedWaitUntil:
+    visible:
+      id: "group-your-tab"
+    timeout: 20000
+- assertVisible:
+    id: "group-your-tab"
+    text: "\\+\\$30"
+# Balances are sorted: Sam +30, James -10, Jack -20.
+- scrollUntilVisible:
+    element:
+      id: "tab-settle-1"
+    direction: DOWN
+- tapOn:
+    id: "tab-settle-1"
+- extendedWaitUntil:
+    visible:
+      id: "settle-cash"
+    timeout: 10000
+- tapOn:
+    id: "settle-cash"
+- extendedWaitUntil:
+    notVisible:
+      id: "settle-cash"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "group-your-tab"
+    direction: UP
+- extendedWaitUntil:
+    visible:
+      id: "group-your-tab"
+      text: "\\+\\$20"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "group-settle-all"
+    direction: DOWN
+- tapOn:
+    id: "group-settle-all"
+- scrollUntilVisible:
+    element:
+      id: "group-settle-all-confirm"
+    direction: DOWN
+- tapOn:
+    id: "group-settle-all-confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "group-settle-all-confirm"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "group-your-tab"
+    direction: UP
+- extendedWaitUntil:
+    visible:
+      id: "group-your-tab"
+      text: "Even"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "All square.*"
+    direction: DOWN
+- assertNotVisible: ".*owes.*"
+- takeScreenshot: 28-all-square
+- runScript: scripts/writes.js
+- assertTrue: ${output.writes.filter(function (w) { return w.table === 'group_settlements'; }).length === 2}
