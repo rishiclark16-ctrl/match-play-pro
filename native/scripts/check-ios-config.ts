@@ -1,3 +1,4 @@
+// @ts-nocheck -- bun script (node built-ins, untyped plist); logic is typed in src/config/iosConfigParity.ts
 /**
  * Checks the native app's iOS config against the shipped Capacitor app:
  * URL scheme, usage strings, export compliance, display name, ATS, background modes,

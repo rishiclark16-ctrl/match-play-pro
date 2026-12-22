@@ -163,3 +163,20 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `features/friends/`: contacts matching (`expo-contacts`, matched on the last 10 digits) and a QR of `matchgolf://social?tab=friends&add=CODE` (`qrcode-generator`, drawn with Views), which fills the code field.
 - `features/stats/SeasonLeaderboard.tsx`: `get_season_leaderboard`; tap a friend for `get_head_to_head`.
 - testIDs: `group-edit`, `group-delete`, `group-guest-hcp`, `group-guest-add`, `group-your-tab`, `tab-player-N`, `tab-settle-N`, `settle-cash|venmo|cashapp`, `group-settle-all(-confirm)`, `friends-contacts`, `friends-my-code`, `my-friend-code`, `contacts-sync`, `season-rival-N`, `head-to-head`. Flow 20 (fixture options `ledger`, `season`).
+## Shipping the native build (wave 8)
+
+Mac-free, manual only. Nothing runs on push; the Capacitor app (`testflight.yml`, `ci_beta`) is still what ships.
+
+**What to run:** Actions → **Native TestFlight** (`.github/workflows/native-testflight.yml`) → Run workflow (optional "What to test" text). Same secrets as the Capacitor upload: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (Admin-role key).
+
+**What it does** (macos-26, newest stable Xcode like `native.yml`, fails on 26.2):
+1. `npm ci`; gate: golden money rounds, `scripts/check-ios-config.ts`, `bun test ./src`.
+2. `expo prebuild --clean` against production (no fake-backend URL), then `withWatchApp.js --check` and the config check on the prebuilt `ios/`; `pod install`; watch check again.
+3. `scripts/appstore/certs.mjs revoke-ci` (old "Created via API" dev certificates).
+4. `fastlane native_beta` (`native/fastlane/Fastfile`, run from `native/` with `BUNDLE_GEMFILE=../ios/App/Gemfile`): API-key auth; refuses if `expo.version` in `app.json` is not above the live App Store version (an approved version's train is closed); build number = latest TestFlight build for that version + 1, set on the app and MatchWatch targets; registers `dev.matchgolf.app.watchkitapp` if needed; automatic (cloud-managed) signing on team YPMSN56J9D; archive + export; `watch_ipa_check.rb` (now takes the IPA's app folder, `Payload/MATCH.app`); `upload_to_testflight` without waiting for processing. IPA + dSYMs kept 14 days.
+
+**Version:** `native/app.json` `expo.version` is **3.7** (live train is 3.6). Bump it when 3.7 ships from the Capacitor app first. The Capacitor and native builds share Apple's build-number sequence per version, so either can upload.
+
+**Config parity** (`bun scripts/check-ios-config.ts`, `--prebuilt ios` for a prebuilt project; logic + tests in `src/config/iosConfigParity.ts`): `matchgolf` URL scheme, every `NS*UsageDescription` the Capacitor app has, `ITSAppUsesNonExemptEncryption=false`, display name "MATCH Golf", no ATS arbitrary loads, background modes (only push beyond the Capacitor app's), entitlements (Sign in with Apple, `applinks/webcredentials:matchgolf.dev`, `aps-environment` production), RevenueCat key equals the Xcode build setting. Fixed in `app.json`: camera, contacts, photos and speech usage strings, encryption flag, associated domains, display name, ATS, and `expo-audio` `enableBackgroundPlayback: false` (it added an `audio` background mode, an App Review 2.5.4 risk).
+
+**Not proven (never run):** the workflow itself; cloud-managed signing of the Expo project + watch target (same mechanism as `ci_beta`, different project); the Release archive with `withSentry` (map upload is skipped without Sentry secrets); `app_store_build_number(live: true)` lookup; the App Store Connect upload. Checked on Linux only: `ruby -c`, YAML parse, prebuild into a temp copy → config check + watch check pass, `MARKETING_VERSION = 3.7` on all targets. The App Store listing, screenshots and review submission still go through `appstore.yml` (`submit-release` with the native build's number).
