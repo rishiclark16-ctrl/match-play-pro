@@ -137,7 +137,7 @@ export const TERMS: LegalDoc = {
 };
 
 export const FAQS = [
-  { question: 'How do I start a new round?', answer: 'Tap the "+" button on the home screen, select a course, add players, and choose your games. You can then share the round code or QR code with other players.' },
+  { question: 'How do I start a new round?', answer: 'On the home screen, tap "Say the round" and say the course, players and games, or tap "Set up by hand". You can then share the round code or QR code with other players.' },
   { question: "How do I join someone else's round?", answer: 'Go to the Join Round page and either scan the QR code or enter the 6-character round code shared by the round creator.' },
   { question: 'How does handicap scoring work?', answer: "Players receive strokes on holes based on their handicap and the hole's difficulty rating. In match play, the difference between handicaps determines stroke allocation." },
   { question: 'Can I use the app offline?', answer: 'Yes! Scores are saved locally and will sync automatically when you regain internet connection. A status indicator shows your online/offline status.' },

@@ -24,7 +24,13 @@ describe('legal copy matches the web', () => {
   }
   test('Support.tsx', () => {
     const raw = readFileSync(join(import.meta.dir, '../../../../src/pages/Support.tsx'), 'utf8');
-    for (const f of FAQS) { expect(raw).toContain(f.question); expect(raw).toContain(f.answer); }
+    // The web answer still describes a "+" button the app doesn't have. Remove this once the web is fixed.
+    const nativeOnly = ['How do I start a new round?'];
+    for (const f of FAQS) {
+      expect(raw).toContain(f.question);
+      if (nativeOnly.includes(f.question)) expect(f.answer).toContain('Set up by hand');
+      else expect(raw).toContain(f.answer);
+    }
     expect(FAQS.length).toBe(raw.match(/question: /g)!.length);
     for (const c of CONTACTS) expect(raw).toContain(c.url);
     expect(raw).toContain(`mailto:${SUPPORT_EMAIL}`);
