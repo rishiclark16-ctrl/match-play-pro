@@ -32,4 +32,22 @@ describe('results model', () => {
     expect(t).toContain('Settle up:');
     expect(t).toContain('pays');
   });
+  test('junk bets: winner collects the stake from each other player', () => {
+    const data = demoCompleteData();
+    const bet = (type: 'greenie' | 'ctp', winnerId: string) => ({ id: type, roundId: data.round.id, type, holeNumber: 3, stakes: 2, winnerId, createdAt: new Date() });
+    const r = buildResults({ ...data, propBets: [bet('greenie', 'p1'), bet('ctp', 'p2')] });
+    expect(r.extras.junk.map(j => j.id)).toEqual(['greenie']);
+    expect(r.extras.junkSummary.map(e => e.net)).toEqual([6, -2, -2, -2]);
+  });
+  test('house game: its own payments, custom rules listed', () => {
+    const data = demoCompleteData();
+    const games = [{ id: 'h', type: 'house' as const, stakes: 0, activePrimitives: [
+      { id: 'format_skins', value: null }, { id: 'unit_value', value: 1 },
+      { id: 'custom_beer', value: null, custom: true as const, label: 'Loser buys beer' },
+    ] }];
+    const r = buildResults({ ...data, round: { ...data.round, games } });
+    expect(r.extras.customRules.map(c => c.label)).toEqual(['Loser buys beer']);
+    expect(r.extras.houseStandings).toHaveLength(4);
+    expect(r.extras.houseGame.length).toBeGreaterThan(0);
+  });
 });

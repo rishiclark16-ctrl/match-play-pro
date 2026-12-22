@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UseRound } from '../../data/contracts';
 import { color, space } from '../../theme/tokens';
 import { Button, Card, HeroCard, Money, ScreenHeader, Text } from '../../ui';
+import { CustomRules, GhostPot, HouseGame, JunkBets, Notices } from './ExtraSections';
 import { buildResults, dollars, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
@@ -34,8 +35,13 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
       <ScreenHeader title="Results" subtitle={results.courseName} back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 180 + insets.bottom, gap: space.section }}>
         <Winner r={results} />
+        <Notices notices={results.extras.notices} />
         <SettleUp r={results} />
         <Standings r={results} />
+        <GhostPot entries={results.extras.ghostEntries} total={results.ghostPot} />
+        <HouseGame extras={results.extras} courseName={results.courseName} date={state.data.round.createdAt} />
+        <CustomRules rules={results.extras.customRules} />
+        <JunkBets extras={results.extras} />
         {results.games.map(g => (
           <Card key={g.game}>
             <Text variant="label">{g.game}</Text>
@@ -79,7 +85,6 @@ function SettleUp({ r }: { r: Results }) {
             <Text tone={color.forest} style={{ fontVariant: ['tabular-nums'] }}>{s.label}</Text>
           </View>
         ))}
-      {r.ghostPot > 0.004 && <Text muted style={{ marginTop: 6 }}>{`Ghost pot: ${dollars(r.ghostPot)}, settled outside the round.`}</Text>}
     </Card>
   );
 }

@@ -3,6 +3,8 @@
  * from computeRoundMoney (same as web settle-up). Ghost money is left off like web.
  */
 import { computeRoundMoney, formatMoney, splitGhostMoney } from './engineBits';
+import { buildExtras, type Extras } from './extras';
+import type { NetSettlement } from './engineBits';
 import type { RoundData } from '../../data/contracts';
 import type { MoneyBreakdown, PlayerWithScores } from '../../engine';
 
@@ -16,6 +18,9 @@ export interface Results {
   winners: Standing[];
   tie: boolean;
   settle: SettleRow[];
+  /** Every payment incl. ghosts, as buildLedgerEntries expects (group tab). */
+  settlements: NetSettlement[];
+  extras: Extras;
   ghostPot: number;
   games: GameLine[];
   /** Real players' totals (ghosts left off). */
@@ -54,6 +59,7 @@ export function buildResults(data: RoundData): Results {
   }
   return {
     courseName: data.round.courseName, useNet, standings, winners, tie: winners.length > 1, settle, ghostPot: potAmount, games,
+    settlements: m.settlements, extras: buildExtras(data, m),
     totals: real.map(p => ({ id: p.id, name: p.name, amount: m.totals.get(p.id) ?? 0 })),
   };
 }
