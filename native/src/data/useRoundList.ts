@@ -32,8 +32,8 @@ export function useRoundList(limit = 20): LoadState<RoundSummary[]> & { refresh:
       const rounds = [...(mine.data ?? []), ...(shared ?? [])];
       const ids = rounds.map(r => r.id);
       const [pl, sc] = ids.length ? await Promise.all([
-        supabase.from('players').select('round_id, name, order_index, is_ghost').in('round_id', ids),
-        supabase.from('scores').select('round_id, hole_number').in('round_id', ids),
+        supabase.from('players').select('id, round_id, name, order_index, is_ghost').in('round_id', ids),
+        supabase.from('scores').select('round_id, hole_number, player_id').in('round_id', ids),
       ]) : [{ data: [] }, { data: [] }];
       setState({ status: 'ready', stale: false, data: buildRoundSummaries(rounds, pl.data ?? [], sc.data ?? [], limit) });
     } catch (e) {
