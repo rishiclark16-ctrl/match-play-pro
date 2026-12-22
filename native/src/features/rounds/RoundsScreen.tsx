@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth, useRoundList } from '../../data';
-import { supabase } from '../../supabase';
-import { confirmDeleteRound } from './deleteRound';
+import { useMyRoundIds } from './useMyRoundIds';
+import { DeleteRoundLink } from './DeleteRoundLink';
 import { Card, Chip, EmptyState, LoadingState, ScreenHeader, Text } from '../../ui';
-import { color, space, touch } from '../../theme/tokens';
+import { color, space } from '../../theme/tokens';
 import { roundMeta } from '../home/homeModel';
 import { filterRounds, groupByMonth, roundHref, type RoundsFilter } from './roundsModel';
 
@@ -18,14 +18,7 @@ export function RoundsScreen() {
   const [filter, setFilter] = useState<RoundsFilter>('all');
   // Only the creator can delete a round.
   const { userId } = useAuth();
-  const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    if (!userId) return;
-    let live = true;
-    supabase.from('rounds').select('id').eq('created_by', userId).limit(200)
-      .then(({ data }) => { if (live && data) setMine(new Set(data.map(r => r.id))); }, () => {});
-    return () => { live = false; };
-  }, [userId]);
+  const mine = useMyRoundIds(userId, list.status === 'ready' ? list.data : null);
 
   let body: React.ReactNode;
   if (list.status === 'loading') body = <LoadingState />;
@@ -44,13 +37,7 @@ export function RoundsScreen() {
                 <Text variant="caption" muted>{r.status === 'active' ? 'Live · ' : ''}{roundMeta(r)}</Text>
               </Card>
             </View>
-            {mine.has(r.id) ? (
-              <Pressable testID="rounds-delete" accessibilityRole="button" accessibilityLabel={`Delete ${r.courseName}`}
-                onPress={() => confirmDeleteRound(r.id, userId!, r.courseName, () => {})}
-                style={{ alignSelf: 'flex-end', minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', alignItems: 'flex-end' }}>
-                <Text variant="label" tone={color.loss}>Delete</Text>
-              </Pressable>
-            ) : null}
+            {mine.has(r.id) ? <DeleteRoundLink testID="rounds-delete" roundId={r.id} userId={userId!} courseName={r.courseName} /> : null}
           </View>
         ))}
       </View>

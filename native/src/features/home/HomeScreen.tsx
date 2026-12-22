@@ -6,6 +6,8 @@ import { useAuth, useRoundList, type RoundSummary } from '../../data';
 import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
 import { color, space } from '../../theme/tokens';
 import { splitHome, roundMeta } from './homeModel';
+import { useMyRoundIds } from '../rounds/useMyRoundIds';
+import { DeleteRoundLink } from '../rounds/DeleteRoundLink';
 import { ScanButton } from '../qr/ScanButton';
 import { TourModal } from '../tutorial/TourModal';
 import { APP_STEPS } from '../tutorial/copy';
@@ -19,6 +21,9 @@ export function HomeScreen() {
   const { tour } = useLocalSearchParams<{ tour?: string }>();
   const appTour = useTour('app', userId, tour === '1');
   const list = useRoundList();
+  const mine = useMyRoundIds(userId, list.status === 'ready' ? list.data : null);
+  const deleteLink = (r: RoundSummary, testID: string) =>
+    userId && mine.has(r.id) ? <DeleteRoundLink testID={testID} roundId={r.id} userId={userId} courseName={r.courseName} /> : null;
   const open = (id: string) => router.push({ pathname: '/round/[id]', params: { id } });
 
   let body: React.ReactNode;
@@ -29,7 +34,7 @@ export function HomeScreen() {
     body = (
       <>
         {list.stale ? <Text variant="caption" muted>Offline · showing saved rounds</Text> : null}
-        {live ? <LiveHero round={live} onPress={() => open(live.id)} /> : null}
+        {live ? <View><LiveHero round={live} onPress={() => open(live.id)} />{deleteLink(live, 'home-delete-live')}</View> : null}
         <View testID="home-join">
           <Card onPress={() => router.push('/join')} accessibilityLabel="Join a round with a code">
             <Text variant="body">Join a round</Text>
@@ -45,11 +50,14 @@ export function HomeScreen() {
         </View>
         {recent.length ? <Text variant="label" style={{ marginTop: 8 }}>Recent</Text> : null}
         {recent.map(r => (
-          <View key={r.id} testID={r.status === 'active' ? 'round-card-live' : 'round-card'}>
-            <Card onPress={() => open(r.id)} accessibilityLabel={`Open ${r.courseName}`}>
-              <Text variant="body">{r.courseName}</Text>
-              <Text variant="caption" muted>{roundMeta(r)}</Text>
-            </Card>
+          <View key={r.id}>
+            <View testID={r.status === 'active' ? 'round-card-live' : 'round-card'}>
+              <Card onPress={() => open(r.id)} accessibilityLabel={`Open ${r.courseName}`}>
+                <Text variant="body">{r.courseName}</Text>
+                <Text variant="caption" muted>{roundMeta(r)}</Text>
+              </Card>
+            </View>
+            {deleteLink(r, 'home-delete')}
           </View>
         ))}
         {!live && !recent.length ? <EmptyState title="No rounds yet" body="Tap Say the round to start one." /> : null}
