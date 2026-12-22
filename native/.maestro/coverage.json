@@ -61,9 +61,13 @@
       "08-tournament.yaml"
     ],
     "/join/[code]": "no flow: same screen as /join (flow 12 uses the ?code= form)",
-    "/profile": "no flow yet: pending wave 6/7",
-    "/groups/[id]": "no flow yet: pending wave 6/7",
-    "/watch/[roundId]": "no flow yet: pending wave 6/7",
+    "/profile": [
+      "23-profile-edit.yaml"
+    ],
+    "/groups/[id]": [
+      "20-groups.yaml"
+    ],
+    "/watch/[roundId]": "No flow yet: opened from a spectated scorecard, Home friend rows and watch-party pushes.",
     "/dev/ui": "developer-only UI kit, linked from Home in __DEV__ builds",
     "/round/[id]/chat": [
       "19-round-chat.yaml"

@@ -17,47 +17,44 @@ Branch `claude/friendly-davinci-nu41nj`, code in `native/`. The Capacitor app (`
 4. A TestFlight period on the native build with real rounds.
 5. Same bundle id `dev.matchgolf.app`, and the Apple Watch blockers below are done.
 
-## Route parity: web → native (checked 2026-12-22 at 7571330)
+## Route parity: web → native (checked 2026-12-22 after waves 6-10)
 
-Read from `src/App.tsx` and `native/src/app`. "Done" means the screen exists with its main job, not that it has been tried on a device. Waves 6 and 7 were in progress when this was checked; refresh this table after they merge.
+Read from `src/App.tsx` and `native/src/app`. "Done" means the screen exists with its main job, not that it has been tried on a device.
 
 | Web route | Native | Status | What's left |
 |---|---|---|---|
-| `/` | `(tabs)/index` | Partial | No delete round, no "invite your group" (App Store share) row |
-| `/auth` | `sign-in` | Partial | Email and Apple sign-in work; no landing screen (wave 6) |
-| `/play` | `play` | Partial | Team picker (wave 7) and Game Builder fixes (wave 6) show "coming soon" |
-| `/new-round` | `new-round` | Partial | No best-ball teams, team match options or mixed tees (wave 7); no house games or saved formats (wave 6) |
-| `/join` | `join`, `join/[code]` | Partial | No QR scan (wave 7) |
-| `/round/:id` | `round/[id]` | Partial | Side bets, auto-press, game settings, money breakdown, offline banner (wave 6); round chat and reactions (wave 6); no score or completion pushes |
+| `/` | `(tabs)/index` | Done | No Active / Watching / Rounds counts strip; "Shared" rounds are listed with your own under Recent |
+| `/auth` | `sign-in` | Done | Static demo card, no videos; no client-side sign-in rate limit |
+| `/play` | `play` | Done | |
+| `/new-round` | `new-round` | Done | A group's house game isn't added automatically |
+| `/join` | `join`, `join/[code]` | Done | QR scanning untested on a device |
+| `/round/:id` | `round/[id]`, `round/[id]/chat`, `round/[id]/comments` | Done | Another phone's new side bets and presses depend on those tables being in the realtime publication (not checked) |
 | `/round/:id/leaderboard` | `round/[id]/leaderboard` | Done | |
-| `/round/:id/complete` | `round/[id]/complete` | Partial | No round-completion or big-settlement pushes, no review prompt |
+| `/round/:id/complete` | `round/[id]/complete` | Done | |
 | `/round/:id/dashboard` | `round/[id]/dashboard` | Done | |
 | `/watch/:roundId` | `watch/[roundId]` | Done | |
-| `/tournament/new`, `/tournament/:id` | `tournament/new`, `tournament/[id]` | Done | v1 only (v2 `live.ts`, `fetchMyTournaments` not ported) |
-| `/profile` | `(tabs)/profile` | Partial | No home course picker (clear only), no tee preference |
+| `/tournament/new`, `/tournament/:id` | `tournament/new`, `tournament/[id]` | Done | v1 only (web `src/lib/tournament` on this branch has no v2 either) |
+| `/profile` | `(tabs)/profile` | Done | |
 | `/profile/:profileId` | `profile/[id]` | Done | |
-| `/friends`, `/social` | `(tabs)/social` | Partial | Contacts friend-add and QR show/scan (wave 7) |
-| `/groups` | Social tab, `groups/[id]` | Partial | Read-only: create/edit, tab settle-up, season leaderboard (wave 7) |
-| `/groups/:groupId/house-game/*` (new, confirm, edit) | none | Missing | AI Game Builder (wave 6) |
-| `/my-formats`, `/my-formats/new`, `/confirm`, `/:formatId/edit` | none | Missing | AI Game Builder (wave 6) |
+| `/friends`, `/social` | `(tabs)/social` | Done | |
+| `/groups` | Social tab, `groups/[id]` | Done | |
+| `/groups/:groupId/house-game/*` (new, confirm, edit) | `groups/[id]/house-game/new`, `edit` (confirm is a step of `new`) | Done | No AI builder tour |
+| `/my-formats`, `/new`, `/confirm`, `/:formatId/edit` | `my-formats`, `new`, `[id]/edit` | Done | No public/shared toggle, cloning or "active round" warning; no AI builder tour |
 | `/stats` | `(tabs)/stats` | Done | |
 | `/rounds` | `rounds` | Done | |
-| `/onboarding` (and the app tutorials) | none | Missing | Wave 6 (onboarding); tutorials not assigned |
-| `/privacy-policy`, `/terms-of-service`, `/support` | links to matchgolf.info | Partial | In-app pages are wave 6. Check that the linked URLs load before release |
-| `*` (404) | Expo Router default | Partial | No branded not-found screen |
+| `/onboarding` (and the app tutorials) | `onboarding` | Done | App and scorecard tours; no AI builder tour; no missing-profile-row creation |
+| `/privacy-policy`, `/terms-of-service`, `/support` | same | Done | |
+| `*` (404) | `+not-found` | Done | |
 
-Also on the web and not yet native: universal links (broken on web too: no AASA file) and the "friend started a round" push. Native-only: `engine-check`, `dev/ui`.
+Not native and not a route: universal links (broken on web too: no AASA file). Native-only: `engine-check`, `dev/ui`.
 
 ## Switch blockers that remain
 
 The gates above still apply. On top of them:
 
-1. **Feature parity:** the "Missing" and "Partial" rows above.
-2. **App Store build:** no release pipeline for `native/` yet (EAS profiles in `native/eas.json`, or a fastlane lane like `ci_beta`); neither has been run.
-   - `native/app.json` is version `1.0.0`; it must be higher than the live store version (the 3.x train) and the build number must not collide.
-   - Signing for the app and the watch target (blockers 2–3 below) has not been tried, and `native.yml` builds unsigned.
-   - Set `ITSAppUsesNonExemptEncryption = false` (the current app's Info.plist has it; `app.json` doesn't).
-3. **Android FCM:** `send-push` sends through APNs only, so Android gets no push. Android also has no RevenueCat key (only the iOS one) and no CI build. Decide whether the switch is iOS first.
+1. **Feature parity:** every route has a native screen; the "What's left" notes above are the known differences.
+2. **App Store build:** a dispatch-only pipeline exists (`native-testflight.yml`, lane `native_beta`, see "Shipping the native build") but has never been run, so signing of the app and watch targets is unproven.
+3. **Android:** config, CI build and FCM code exist; nothing is deployed and there is no RevenueCat on Android (see "Android"). Decide whether the switch is iOS first.
 4. **Sentry DSN:** owner decision. Without `EXPO_PUBLIC_SENTRY_DSN` in the release build nothing is reported; source maps also need `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`.
 5. **Device testing:** nothing has been tried on a real phone: Apple Sign-In, purchases and restore, push delivery and tap routing, voice input, watch pairing and scoring, offline round on a course, upgrading over the Capacitor app (the old app keeps its session and any unsynced scores in web view storage, which the native app doesn't read, so expect a new sign-in and check the offline queue case).
 
@@ -70,7 +67,7 @@ The gates above still apply. On top of them:
 5. In `xcodebuild` never pass `-sdk iphonesimulator`; use `-destination 'generic/platform=iOS Simulator'` (the flag breaks the embedded watch build). `native.yml` follows this.
 6. Do not change `testflight.yml` or `appstore.yml` (the 3.6 release with the watch is pending). `native.yml` is separate and pins Xcode 26.3 like them.
 
-`native.yml` does not build the watch yet: its prebuild has no MatchWatch target until blocker 2 is done.
+Blockers 2 and 4 are built (`plugins/withWatchApp.js`, `modules/watch-bridge`) but have not been signed or paired on hardware from the native app.
 
 ### Deep links (must keep working)
 
@@ -121,7 +118,7 @@ More are added with each flow (settle-up, play builder, paywall). Flow files mus
 
 ## Open issues
 
-- **Watch pairing**: needs the config plugin and Swift Expo Module above (the Capacitor plugin `WatchBridgePlugin.swift` doesn't exist in the prebuild project).
+- **Watch pairing** (built, untested on hardware): `modules/watch-bridge` + `plugins/withWatchApp.js`.
 - **RevenueCat**: `react-native-purchases` (replaces `RevenueCatPlugin.swift`); entitlement `Pro`, same products.
 - **Push**: `expo-notifications` or native APNs with the existing `send-push` function; token registration to replace the Capacitor plugin.
 - **Sentry** (done, `native/src/services/sentry.ts`): set `EXPO_PUBLIC_SENTRY_DSN` in release builds (nothing is sent without it). Source maps and dSYMs upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set (`native/plugins/withSentry.js`).
