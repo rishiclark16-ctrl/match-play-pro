@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, EmptyState, HeroCard, LoadingState, Money, Text } from '../../ui';
 import { color, radius, space } from '../../theme/tokens';
 import { useStats } from './useStats';
+import { SeasonLeaderboard } from './SeasonLeaderboard';
 import { buildStatsView, type StatTile } from './statsModel';
 
 export function StatsScreen() {
@@ -60,6 +61,7 @@ export function StatsScreen() {
       refreshControl={<RefreshControl refreshing={false} onRefresh={s.refresh} />}>
       <Text variant="title" accessibilityRole="header">Stats</Text>
       {body}
+      <SeasonLeaderboard />
       <Card testID="stats-all-rounds" onPress={() => router.push('/rounds')} accessibilityLabel="All rounds">
         <Text variant="body">All rounds</Text>
         <Text variant="caption" muted>Every round you've played</Text>
