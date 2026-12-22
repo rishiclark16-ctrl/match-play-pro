@@ -7,6 +7,8 @@ import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from
 import { color, space } from '../../theme/tokens';
 import { splitHome, roundMeta } from './homeModel';
 import { InviteRow } from './InviteRow';
+import { FollowedSections } from './FollowedSections';
+import { useFollowedRounds } from './useFollowedRounds';
 import { useMyRoundIds } from '../rounds/useMyRoundIds';
 import { DeleteRoundLink } from '../rounds/DeleteRoundLink';
 import { ScanButton } from '../qr/ScanButton';
@@ -22,6 +24,7 @@ export function HomeScreen() {
   const { tour } = useLocalSearchParams<{ tour?: string }>();
   const appTour = useTour('app', userId, tour === '1');
   const list = useRoundList();
+  const followed = useFollowedRounds(userId);
   const mine = useMyRoundIds(userId, list.status === 'ready' ? list.data : null);
   const deleteLink = (r: RoundSummary, testID: string) =>
     userId && mine.has(r.id) ? <DeleteRoundLink testID={testID} roundId={r.id} userId={userId} courseName={r.courseName} /> : null;
@@ -50,6 +53,7 @@ export function HomeScreen() {
           </Card>
         </View>
         <InviteRow userId={userId} />
+        <FollowedSections followed={followed} userId={userId} />
         {recent.length ? <Text variant="label" style={{ marginTop: 8 }}>Recent</Text> : null}
         {recent.map(r => (
           <View key={r.id}>
@@ -70,7 +74,7 @@ export function HomeScreen() {
   return (
     <View testID="home-screen" style={{ flex: 1, backgroundColor: color.ground }}>
       <ScrollView
-        refreshControl={<RefreshControl refreshing={false} onRefresh={list.refresh} tintColor={color.forest} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => { list.refresh(); followed.refresh(); }} tintColor={color.forest} />}
         contentContainerStyle={{ padding: space.gutter, paddingTop: Math.max(insets.top, 20) + 8, gap: space.row, paddingBottom: 32 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Rounds</Text>
