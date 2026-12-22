@@ -1,13 +1,7 @@
 {
   "_doc": "Every route file under native/src/app (except _layout) is listed here by its route: either the flows that reach it, or a written reason. 'expected' holds flow numbers that may be named before their file exists. src/maestroCoverage.test.ts enforces this.",
   "expected": {
-    "15": "pending wave 6/7",
-    "16": "pending wave 6/7",
-    "17": "pending wave 6/7",
-    "18": "pending wave 6/7",
-    "20": "pending wave 6/7",
-    "21": "pending wave 6/7",
-    "22": "pending wave 6/7"
+    "18": "pending wave 6/7"
   },
   "routes": {
     "/": [
@@ -74,6 +68,27 @@
     "/round/[id]/chat": [
       "19-round-chat.yaml"
     ],
-    "/round/[id]/comments": "Opened from feed cards; no flow yet (shares ThreadScreen with chat, covered by 19-round-chat.yaml)."
+    "/round/[id]/comments": "Opened from feed cards; no flow yet (shares ThreadScreen with chat, covered by 19-round-chat.yaml).",
+    "/privacy-policy": "Legal screen opened from the landing and Profile; text checked by a unit test against web.",
+    "/terms-of-service": "Legal screen; text checked by a unit test against web.",
+    "/support": "Support screen; text checked by a unit test against web.",
+    "/onboarding": [
+      "17-onboarding.yaml"
+    ],
+    "/my-formats/new": [
+      "15-builder-format.yaml"
+    ],
+    "/my-formats": [
+      "15-builder-format.yaml"
+    ],
+    "/my-formats/[id]/edit": [
+      "15-builder-format.yaml"
+    ],
+    "/groups/[id]/house-game/edit": [
+      "16-group-house-game.yaml"
+    ],
+    "/groups/[id]/house-game/new": [
+      "16-group-house-game.yaml"
+    ]
   }
 }
