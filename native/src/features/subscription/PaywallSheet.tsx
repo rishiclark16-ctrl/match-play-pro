@@ -8,20 +8,22 @@ import { Button, Sheet, Text } from '../../ui';
 import { color, font, radius, touch } from '../../theme/tokens';
 import * as purchases from '../../services/purchases';
 import type { PurchaseOffering, PurchasePackage } from './model';
-import { PRIVACY_URL, PRO_FEATURES, TERMS_URL, annualSavingsPercent, paywallHeadline } from './model';
+import { PRIVACY_URL, PRO_FEATURES, PURCHASE_PENDING_MESSAGE, TERMS_URL, annualSavingsPercent, paywallHeadline } from './model';
 
-interface Props { visible: boolean; feature?: string; onClose: () => void; onUnlocked: () => void }
+interface Props { visible: boolean; feature?: string; onClose: () => void; onUnlocked: () => void; onPending: () => void }
 
-export function PaywallSheet({ visible, feature, onClose, onUnlocked }: Props) {
+export function PaywallSheet({ visible, feature, onClose, onUnlocked, onPending }: Props) {
   const [offering, setOffering] = useState<PurchaseOffering | null>(null);
   const [loadingOffers, setLoadingOffers] = useState(false);
   const [plan, setPlan] = useState<'annual' | 'monthly'>('annual');
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setMessage(null);
+    setPending(false);
     setLoadingOffers(true);
     purchases.getOfferings().then(setOffering).finally(() => setLoadingOffers(false));
   }, [visible]);
@@ -37,14 +39,16 @@ export function PaywallSheet({ visible, feature, onClose, onUnlocked }: Props) {
     setBusy('buy'); setMessage(null);
     const r = await purchases.purchasePackage(chosen.identifier);
     setBusy(null);
-    if (r.success) onUnlocked();
+    if (r.pending) { setPending(true); onPending(); }
+    else if (r.success) onUnlocked();
     else if (!r.cancelled) setMessage(r.error ?? 'Purchase failed');
   };
   const restore = async () => {
     setBusy('restore'); setMessage(null);
     const r = await purchases.restorePurchases();
     setBusy(null);
-    if (r.success) onUnlocked(); else setMessage(r.error ?? 'Restore failed');
+    if (r.pending) { setPending(true); onPending(); }
+    else if (r.success) onUnlocked(); else setMessage(r.error ?? 'Restore failed');
   };
 
   return (
@@ -72,9 +76,12 @@ export function PaywallSheet({ visible, feature, onClose, onUnlocked }: Props) {
         )}
       </View>
 
+      {pending && <Text accessibilityLiveRegion="polite">{PURCHASE_PENDING_MESSAGE}</Text>}
       {message && <Text tone={color.loss} accessibilityLiveRegion="polite">{message}</Text>}
-      <Button label={chosen ? `Continue · ${chosen.localizedPrice}` : 'Continue'} onPress={buy}
-        disabled={!chosen || busy !== null} loading={busy === 'buy'} />
+      {pending ? <Button label="Done" onPress={onClose} /> : (
+        <Button label={chosen ? `Continue · ${chosen.localizedPrice}` : 'Continue'} onPress={buy}
+          disabled={!chosen || busy !== null} loading={busy === 'buy'} />
+      )}
       <Text variant="caption" muted style={{ textAlign: 'center' }}>
         Renews automatically until cancelled. Cancel any time in Settings.
       </Text>

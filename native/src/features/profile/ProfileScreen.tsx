@@ -9,6 +9,7 @@ import { color, font, radius, space, touch } from '../../theme/tokens';
 import { NotificationSettings, unregisterDeviceToken } from '../push';
 import { usePaywall, useSubscription } from '../subscription';
 import { managementUrl, presentCodeRedemptionSheet, restorePurchases } from '../../services/purchases';
+import { PURCHASE_PENDING_MESSAGE } from '../subscription/model';
 import { useProfileForm } from './useProfileForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { AvatarPicker } from './AvatarPicker';
@@ -103,7 +104,7 @@ function PlanCard() {
     const r = await restorePurchases();
     await refresh().catch(() => {});
     setBusy(false);
-    setMsg(r.success ? 'Purchases restored.' : r.error ?? 'Nothing to restore.');
+    setMsg(r.pending ? PURCHASE_PENDING_MESSAGE : r.success ? 'Purchases restored.' : r.error ?? 'Nothing to restore.');
   };
   const manage = async () => {
     const url = await managementUrl();

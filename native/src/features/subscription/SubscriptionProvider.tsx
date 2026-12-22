@@ -62,7 +62,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       <PaywallCtx.Provider value={api}>
         {children}
         <PaywallSheet visible={paywall.visible} feature={paywall.feature} onClose={api.close}
-          onUnlocked={() => { setRcPro(true); refresh(); api.close(); }} />
+          onUnlocked={() => { setRcPro(true); refresh(); api.close(); }} onPending={refresh} />
       </PaywallCtx.Provider>
     </SubCtx.Provider>
   );

@@ -64,7 +64,9 @@ export interface PurchaseOffering {
 export interface CustomerInfo {
   isPro: boolean; activeSubscription: string | null; expirationDate: string | null; willRenew: boolean; managementUrl: string | null;
 }
-export interface PurchaseResult { success: boolean; cancelled?: boolean; customerInfo?: CustomerInfo; error?: string }
+/** `pending`: Apple says Pro but our server hasn't recorded it yet (the webhook will). */
+export interface PurchaseResult { success: boolean; pending?: boolean; cancelled?: boolean; customerInfo?: CustomerInfo; error?: string }
+export const PURCHASE_PENDING_MESSAGE = 'Your purchase is being confirmed. This usually takes a few seconds.';
 
 /** Minimal shapes of the SDK objects we read (structural, so tests need no SDK). */
 export interface SdkPackage { identifier: string; packageType?: string; product: { identifier: string; priceString: string; price: number; currencyCode: string } }
