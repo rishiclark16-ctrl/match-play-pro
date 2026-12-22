@@ -6,6 +6,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { headerNames } from '@/lib/speechHeaders';
 
 export interface TranscriptResult {
   transcript: string;
@@ -82,7 +83,7 @@ export async function transcribeAudio(
   const headers: Record<string, string> = {
     'Authorization': `Bearer ${bearerToken}`,
     'Content-Type': audioBlob.type || 'audio/webm;codecs=opus',
-    'X-Player-Names': playerNames.join(','),
+    'X-Player-Names': headerNames(playerNames),
     'apikey': apiKey,
   };
   if (userTokenHeader) {
