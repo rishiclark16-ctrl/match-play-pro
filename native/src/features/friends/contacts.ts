@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchRelationRows, normalizePhone, relationWith, type Relation } from '../social/friends';
-import { blockedIdsFor, loadBlockedUsers } from '../social/moderation';
+import { blockedIdsFor, loadBlockedUsers } from '../../data/moderation';
 
 export interface DeviceContact { id: string; name: string; emails: string[]; phones: string[] }
 export interface Match extends DeviceContact { profileId: string; profileName: string | null; handicap: number | null; status: Relation }

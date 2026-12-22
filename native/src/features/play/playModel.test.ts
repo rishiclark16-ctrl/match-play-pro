@@ -30,6 +30,7 @@ describe('play model', () => {
   it('maps fixes to screen actions', () => {
     expect(fixAction({ label: 'Leave out', apply: { dropKeys: ['vegas'] } }).kind).toBe('apply');
     expect(fixAction({ label: 'Search', open: 'course' }).kind).toBe('course');
+    expect(fixAction({ label: 'Build it', open: 'builder', target: 'loser buys beer' })).toEqual({ kind: 'builder', text: 'loser buys beer' });
     expect(fixAction({ label: 'Change', open: 'stake', target: 'skins' })).toEqual({ kind: 'stake', key: 'skins' });
     expect(fixAction({ label: 'Teams', open: 'teams' }).kind).toBe('unsupported');
     expect(fixAction({ label: 'Teams', open: 'teams', target: 'g1' })).toEqual({ kind: 'teams', key: 'g1' });

@@ -6,6 +6,7 @@
 import { buildGamesFromToggles } from '@/lib/buildGamesFromToggles';
 import { holeInfoFor, type CourseDetails, type CourseTee } from '@/lib/roundPlan/buildDraft';
 import type { GameConfig } from '@/types/golf';
+import type { PersonalGameFormat } from '@/types/houseGame';
 import type { CreateRoundInput } from '../../data/createRoundRows';
 import type { GameType, TierLimits } from '../subscription/model';
 
@@ -33,6 +34,8 @@ export interface SetupState {
   teamScoring: NonNullable<GameConfig['teamScoring']>;
   matchPayout: NonNullable<GameConfig['matchPayout']>;
   games: Record<SetupGame, GameToggle>;
+  /** A saved AI format to play as a house game (AI Game Builder). */
+  format?: PersonalGameFormat | null;
 }
 
 export const GAME_INFO: Record<SetupGame, { label: string; rule: string; defaultStake: string }> = {
@@ -101,7 +104,7 @@ export function buildSetupGames(s: SetupState, generateId: () => string): GameCo
     ninesEnabled: g.nines.on, ninesStakes: g.nines.stakes,
     defenderEnabled: g.defender.on, defenderStakes: g.defender.stakes,
     sixesEnabled: g.sixes.on, sixesStakes: g.sixes.stakes,
-    houseGame: null, houseGameEnabled: false, selectedPersonalFormat: null,
+    houseGame: null, houseGameEnabled: false, selectedPersonalFormat: s.format ?? null,
     holeCount: s.holes, generateId,
   });
   // Manual setup plays every game net, like the voice builder (games/net.ts gameIsNet).

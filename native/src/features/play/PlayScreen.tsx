@@ -37,6 +37,7 @@ export function PlayScreen() {
     else if (a.kind === 'paywall') paywall.open('Pro games');
     else if (a.kind === 'edit') b.reset();
     else if (a.kind === 'teams') setTeamKey(a.key);
+    else if (a.kind === 'builder') router.push({ pathname: '/my-formats/new', params: { prefill: a.text } } as never);
     else setHint('That fix is coming to the app soon. Say it again a different way for now.');
   };
 

@@ -144,6 +144,7 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
   };
   return (
     <View style={{ gap: 8, marginTop: 8 }}>
+      <MyGamesRow />
       <Text variant="label">Account</Text>
       <Card style={{ gap: 0 }}>
         {([['Terms of Service', '/terms-of-service'], ['Privacy Policy', '/privacy-policy'], ['Support', '/support']] as const).map(([label, path]) => (
@@ -169,3 +170,16 @@ const styles = StyleSheet.create({
   linkRow: { flexDirection: 'row', alignItems: 'center', minHeight: touch.min },
   input: { minHeight: touch.min, borderWidth: 1, borderColor: color.hairline, borderRadius: radius.button, paddingHorizontal: 12, fontFamily: font.semibold, fontSize: 16, color: color.ink, backgroundColor: color.ground },
 });
+
+/** AI Game Builder: the user's saved formats. */
+function MyGamesRow() {
+  const router = useRouter();
+  return (
+    <Card style={{ gap: 0 }}>
+      <Pressable testID="profile-my-games" accessibilityRole="button" accessibilityLabel="My games" style={styles.linkRow}
+        onPress={() => router.push('/my-formats' as never)}>
+        <Text variant="body" style={{ flex: 1 }}>My games</Text><Text variant="body" muted>›</Text>
+      </Pressable>
+    </Card>
+  );
+}

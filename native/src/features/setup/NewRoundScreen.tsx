@@ -2,9 +2,11 @@
  * Manual round setup: course -> players -> games -> Start round.
  * Mirrors src/pages/NewRound.tsx (CourseStep, PlayersStep, FormatStep) on the web.
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { PersonalGameFormat } from '@/types/houseGame';
+import { SavedFormatPicker } from '../builder/SavedFormatPicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { generateId } from '@/types/golf';
 import { Button, Card, Chip, Text } from '../../ui';
@@ -33,6 +35,9 @@ export function NewRoundScreen() {
   const [query, setQuery] = useState('');
   const [guest, setGuest] = useState('');
   const s = r.state;
+  const { formatId } = useLocalSearchParams<{ formatId?: string }>();
+  const update = r.update;
+  const pickFormat = useCallback((f: PersonalGameFormat | null) => update(x => ({ ...x, format: f })), [update]);
 
   const back = () => {
     const i = STEPS.indexOf(step);
@@ -158,6 +163,7 @@ export function NewRoundScreen() {
                 <Games r={r} onToggle={toggleGame} limits={limits} openPaywall={paywall.open} />
                 <BestBallTeams s={s} x={r.extras} set={r.setExtras} />
                 <GameOptions s={s} x={r.extras} set={r.setExtras} />
+                <SavedFormatPicker selectedId={s.format?.id ?? null} initialId={formatId} onSelect={pickFormat} />
               </>
             ) : null}
 

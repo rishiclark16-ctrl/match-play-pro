@@ -57,7 +57,7 @@ export function gameLine(g: GameConfig): string {
 }
 
 /** What a fix does on this screen: apply overrides, or open something. */
-export type FixAction = { kind: 'apply'; fix: DraftFix } | { kind: 'course' } | { kind: 'stake'; key: string } | { kind: 'paywall' } | { kind: 'edit' } | { kind: 'teams'; key: string } | { kind: 'unsupported' };
+export type FixAction = { kind: 'apply'; fix: DraftFix } | { kind: 'course' } | { kind: 'stake'; key: string } | { kind: 'paywall' } | { kind: 'edit' } | { kind: 'teams'; key: string } | { kind: 'builder'; text: string } | { kind: 'unsupported' };
 
 export function fixAction(f: DraftFix): FixAction {
   if (f.apply) return { kind: 'apply', fix: f };
@@ -67,7 +67,8 @@ export function fixAction(f: DraftFix): FixAction {
     case 'paywall': return { kind: 'paywall' };
     case 'edit': return { kind: 'edit' };
     case 'teams': return f.target ? { kind: 'teams', key: f.target } : { kind: 'unsupported' };
-    default: return { kind: 'unsupported' }; // builder: not built natively yet
+    case 'builder': return { kind: 'builder', text: f.target ?? '' };
+    default: return { kind: 'unsupported' };
   }
 }
 

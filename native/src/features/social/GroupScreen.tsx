@@ -10,6 +10,7 @@ import { useLoad } from './hooks';
 import { GroupActions } from '../groups/GroupActions';
 import { GroupTab } from '../groups/GroupTab';
 import { Notice, PersonRow, SectionLabel } from './parts';
+import { GroupHouseGameCard } from '../builder/GroupHouseGameCard';
 
 export function GroupScreen({ id }: { id: string }) {
   const router = useRouter();
@@ -35,6 +36,8 @@ export function GroupScreen({ id }: { id: string }) {
               </Card>
             </>
           )}
+          <SectionLabel>House game</SectionLabel>
+          <GroupHouseGameCard groupId={id} />
           {userId && <GroupTab groupId={id} groupName={g?.name ?? 'Your group'} userId={userId} />}
           {g && userId && <GroupActions group={g} userId={userId} onChanged={group.reload} />}
         </ScrollView>

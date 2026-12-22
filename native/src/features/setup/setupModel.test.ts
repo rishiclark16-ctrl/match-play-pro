@@ -40,6 +40,14 @@ describe('setupModel', () => {
     expect(g.every(x => x.useNet)).toBe(true);
     expect(g.map(x => x.type).sort()).toEqual(['custom', 'sixes', 'skins']);
   });
+  test('a saved AI format is played as a house game', () => {
+    const s = four();
+    s.format = { id: 'f1', ownerId: 'me', name: 'Saturday Nassau', description: '', isPublic: false, version: 1, createdAt: '', updatedAt: '',
+      activePrimitives: [{ id: 'format_nassau', value: null }, { id: 'settlement_unit_value', value: 5 }] };
+    const h = buildSetupGames(s, id).find(x => x.type === 'house')!;
+    expect(h.houseGameId).toBe('f1');
+    expect(h.stakes).toBe(5);
+  });
   test('team match options are stored and teams use player keys', () => {
     const s = four();
     s.matchPlay = true; s.matchFormat = 'fourball'; s.teamA = ['me', 'j']; s.teamScoring = 'aggregate'; s.matchPayout = 'per_hole';
