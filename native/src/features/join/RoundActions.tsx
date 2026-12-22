@@ -11,6 +11,7 @@ import type { RoundData } from '../../data/contracts';
 import { track } from '../../services/analytics';
 import { Text } from '../../ui';
 import { color, font, space, touch } from '../../theme/tokens';
+import { JoinQrLink } from '../qr/JoinQrLink';
 import { InviteSheet } from './InviteSheet';
 import { invitePrompted, markInvitePrompted } from './inviteStore';
 
@@ -45,12 +46,14 @@ export function RoundActions({ data }: { data: RoundData }) {
     </Pressable>
   );
   const showBoard = players.length > 1 && !isDemo;
-  if (!showBoard && !spectator && !inviteReady) return null;
+  const showQr = !isDemo && !spectator && round.status !== 'complete' && !!round.joinCode;
+  if (!showBoard && !spectator && !inviteReady && !showQr) return null;
   return (
     <View style={{ flexDirection: 'row', gap: space.gutter, marginBottom: 6 }}>
       {showBoard && link('Leaderboard ›', 'scorecard-leaderboard', () => router.push({ pathname: '/round/[id]/leaderboard', params: { id: round.id } }))}
       {spectator && link('Watch party ›', 'scorecard-watch', () => router.push({ pathname: '/watch/[roundId]', params: { roundId: round.id } }))}
       {inviteReady && link('Invite group', 'scorecard-invite', () => setOpen(true))}
+      {showQr && <JoinQrLink joinCode={round.joinCode} />}
       <InviteSheet visible={open} onClose={() => setOpen(false)} guests={guests} courseName={round.courseName}
         joinCode={round.joinCode} roundId={round.id} hostName={players.find(p => p.profileId === userId)?.name} />
     </View>

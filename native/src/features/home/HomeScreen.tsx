@@ -6,6 +6,7 @@ import { useAuth, useRoundList, type RoundSummary } from '../../data';
 import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
 import { color, space } from '../../theme/tokens';
 import { splitHome, roundMeta } from './homeModel';
+import { ScanButton } from '../qr/ScanButton';
 
 export function HomeScreen() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export function HomeScreen() {
             <Text variant="caption" muted>Got a code from a friend?</Text>
           </Card>
         </View>
+        <ScanButton testID="home-scan-qr" />
         <View testID="home-tournament">
           <Card onPress={() => router.push('/tournament/new')} accessibilityLabel="Tournament. Every group, one leaderboard">
             <Text variant="body">Tournament</Text>

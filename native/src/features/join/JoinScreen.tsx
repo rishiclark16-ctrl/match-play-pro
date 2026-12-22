@@ -9,6 +9,7 @@ import { color, font, radius, space, touch } from '../../theme/tokens';
 import { claimSeat, lookupRound, openSeats, watchAsSpectator, type Seat } from './joinData';
 import { CODE_LENGTH, cleanCode, isValidCode } from './model';
 import { savePendingJoin } from './pendingJoin';
+import { ScanButton } from '../qr/ScanButton';
 
 export function JoinScreen({ initialCode }: { initialCode?: string }) {
   const router = useRouter();
@@ -56,6 +57,13 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per auth change
   }, [status]);
+
+  // A link or scan while this screen is already open changes the code.
+  useEffect(() => {
+    if (status !== 'signed_in' || !started.current || !isValidCode(fromLink) || fromLink === code) return;
+    setSeats(null); setCode(fromLink); submit(fromLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new link
+  }, [fromLink]);
 
   const claim = async (seat: Seat) => {
     setClaiming(seat.player_id); setError(null);
@@ -105,6 +113,7 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
             <View testID="join-continue">
               <Button label="Continue" loading={busy} disabled={code.length !== CODE_LENGTH} onPress={() => submit()} />
             </View>
+            <ScanButton testID="join-scan-qr" onJoinCode={c => { setCode(c); setError(null); submit(c); }} />
             <Text variant="caption" muted style={{ textAlign: 'center' }}>You'll see scores update live as the scorekeeper enters them.</Text>
           </>
         )}

@@ -43,6 +43,14 @@
       "./plugins/withWatchApp",
       "./plugins/withSentry",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "MATCH uses the camera to scan QR codes so you can join a round or add a friend.",
+          "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud."

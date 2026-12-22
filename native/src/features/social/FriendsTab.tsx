@@ -10,6 +10,7 @@ import {
 } from './friends';
 import { Action, Field, MoreButton, Notice, PersonRow, SectionLabel, Segmented } from './parts';
 import type { Subject } from './ModerationSheet';
+import { FriendQrActions } from '../qr/FriendQrActions';
 
 type Mode = 'name' | 'code' | 'phone';
 const hcp = (h: number | null) => (h == null ? undefined : `Handicap ${h < 0 ? '+' + Math.abs(h) : h}`);
@@ -82,6 +83,7 @@ export function FriendsTab({ data, failed, reload, userId, blockedIds, openProfi
       )}
 
       <SectionLabel>Add a friend</SectionLabel>
+      <FriendQrActions onAdded={() => { reload(); }} />
       <Card style={{ gap: 10 }}>
         <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setValue(''); setMessage(null); }}
           options={[{ id: 'name', label: 'Name' }, { id: 'code', label: 'Code' }, { id: 'phone', label: 'Phone' }]} />
