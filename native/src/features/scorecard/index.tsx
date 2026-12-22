@@ -14,6 +14,7 @@ import { holeView, liveMoney, openingHole, shortName, stepScore, totalHolesOf, t
 import { Card, PlayerScoreRow, styles as s } from './parts';
 import { useDemoRound } from './useDemoRound';
 import { WolfBar } from './WolfBar';
+import { TournamentButton } from '../tournament/TournamentButton';
 
 export { useDemoRound } from './useDemoRound';
 
@@ -89,9 +90,12 @@ function Card_({ data, stale, pendingCount, setScore, finishRound, saveGames, in
   return (
     <View style={{ flex: 1, backgroundColor: color.ground }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: space.gutter, paddingBottom: 230 + insets.bottom }} {...pan.panHandlers}>
-        <Text style={{ fontSize: 15, color: color.mutedText, fontFamily: font.medium, fontWeight: '500', marginBottom: 10 }} numberOfLines={1}>
-          {data.round.courseName}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <Text style={{ flex: 1, fontSize: 15, color: color.mutedText, fontFamily: font.medium, fontWeight: '500' }} numberOfLines={1}>
+            {data.round.courseName}
+          </Text>
+          <TournamentButton roundId={data.round.id} />
+        </View>
         {(pendingCount > 0 || stale) && (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.limeTint, borderRadius: radius.button, padding: 12, marginBottom: 10 }}>
             <Text style={{ fontSize: 15, color: color.ink, fontFamily: font.medium, fontWeight: '500' }}>

@@ -23,6 +23,12 @@ export function HomeScreen() {
       <>
         {list.stale ? <Text variant="caption" muted>Offline · showing saved rounds</Text> : null}
         {live ? <LiveHero round={live} onPress={() => open(live.id)} /> : null}
+        <View testID="home-tournament">
+          <Card onPress={() => router.push('/tournament/new')} accessibilityLabel="Tournament. Every group, one leaderboard">
+            <Text variant="body">Tournament</Text>
+            <Text variant="caption" muted>Every group, one leaderboard</Text>
+          </Card>
+        </View>
         {recent.length ? <Text variant="label" style={{ marginTop: 8 }}>Recent</Text> : null}
         {recent.map(r => (
           <View key={r.id} testID={r.status === 'active' ? 'round-card-live' : 'round-card'}>
