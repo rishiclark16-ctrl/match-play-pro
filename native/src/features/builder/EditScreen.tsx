@@ -11,9 +11,10 @@ import { usePaywall, useSubscription } from '../subscription';
 import type { ActivePrimitive } from '@/types/houseGame';
 import { deleteFormat, loadFormats, loadHouseGame, saveFormat, saveHouseGame } from './api';
 import { NameField, RuleEditor } from './RuleEditor';
+import { PublicToggle } from './PublicToggle';
 import { buildActive, checkRules, defaultName, ruleWarnings, rulesFromActive, type BuilderMode, type RuleState } from './model';
 
-interface Source { id: string; name: string; description: string; activePrimitives: ActivePrimitive[]; version: number }
+interface Source { id: string; name: string; description: string; activePrimitives: ActivePrimitive[]; version: number; isPublic?: boolean }
 
 export function EditScreen({ mode, formatId }: { mode: BuilderMode; formatId?: string }) {
   const router = useRouter();
@@ -82,6 +83,12 @@ export function EditScreen({ mode, formatId }: { mode: BuilderMode; formatId?: s
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.gutter, gap: 12, paddingBottom: 40 }}>
             {source.description ? <Card><Text variant="caption" muted>"{source.description}"</Text></Card> : null}
             <NameField label={mode.kind === 'personal' ? 'Format name' : 'Game name'} value={name} onChange={setName} placeholder={defaultName(mode)} />
+            {mode.kind === 'personal' && userId ? (
+              <Card>
+                <PublicToggle testID="builder-public" userId={userId} formatId={source.id} name={name || source.name} isPublic={!!source.isPublic}
+                  onChange={v => setSource(x => (x ? { ...x, isPublic: v } : x))} />
+              </Card>
+            ) : null}
             <RuleEditor rules={rules} setRules={setRules} saved={source.activePrimitives} warnings={warnings} />
             {mode.kind === 'personal' && (
               <Pressable testID="builder-delete" accessibilityRole="button" onPress={remove} style={{ minHeight: touch.min, alignItems: 'center', justifyContent: 'center' }}>

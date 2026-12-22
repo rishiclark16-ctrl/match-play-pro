@@ -68,6 +68,39 @@ export async function setFormatPublic(db: Db, userId: string, id: string, isPubl
   return !error;
 }
 
+/** Copy a format (mine, or a public one) into My games. Web cloneFormat: the copy is private. */
+export async function cloneFormat(db: Db, userId: string, sourceId: string): Promise<string | null> {
+  const { data: src, error } = await db.from('personal_game_formats').select('*').eq('id', sourceId).single();
+  if (error || !src) return null;
+  const f = toFormat(src as Row);
+  return saveFormat(db, userId, { name: f.name, description: f.description, activePrimitives: f.activePrimitives });
+}
+
+export interface GroupFormat { assignmentId: string; format: PersonalGameFormat }
+
+/** The format assigned to a group (one per group), as web useGroupFormats. */
+export async function loadGroupFormat(db: Db, groupId: string): Promise<GroupFormat | null> {
+  const { data, error } = await db.from('group_format_assignments')
+    .select('id, format_id, personal_game_formats ( id, owner_id, name, description, active_primitives, is_public, version, created_at, updated_at )')
+    .eq('group_id', groupId).maybeSingle();
+  if (error) throw error;
+  const row = data as Row | null;
+  const f = row?.personal_game_formats as Row | null | undefined;
+  return row && f ? { assignmentId: String(row.id), format: toFormat(f) } : null;
+}
+
+/** Group owner only (RLS). */
+export async function assignGroupFormat(db: Db, userId: string, groupId: string, formatId: string): Promise<boolean> {
+  const { error } = await db.from('group_format_assignments')
+    .upsert({ group_id: groupId, format_id: formatId, assigned_by: userId }, { onConflict: 'group_id' });
+  return !error;
+}
+
+export async function removeGroupFormat(db: Db, assignmentId: string): Promise<boolean> {
+  const { error } = await db.from('group_format_assignments').delete().eq('id', assignmentId);
+  return !error;
+}
+
 export async function loadHouseGame(db: Db, groupId: string): Promise<HouseGame | null> {
   const { data, error } = await db.from('house_games').select('*').eq('group_id', groupId).maybeSingle();
   if (error) throw error;

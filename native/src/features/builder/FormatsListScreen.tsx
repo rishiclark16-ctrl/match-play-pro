@@ -6,10 +6,13 @@ import { Button, Card, HeroCard, LoadingState, ScreenHeader, Text } from '../../
 import { color, font, space } from '../../theme/tokens';
 import { buildConfig, summarizeScoringConfig } from '@/engine/HouseGameEngine';
 import { useFormats } from './useFormats';
+import { PublicToggle } from './PublicToggle';
+import { useAuth } from '../../data';
 
 export function FormatsListScreen() {
   const router = useRouter();
-  const { formats, loading, failed, reload } = useFormats();
+  const { userId } = useAuth();
+  const { formats, loading, failed, reload, setFormats } = useFormats();
   useFocusEffect(useCallback(() => { void reload(); }, [reload]));
   const build = () => router.push('/my-formats/new' as never);
   return (
@@ -28,10 +31,18 @@ export function FormatsListScreen() {
             let summary = '';
             try { summary = summarizeScoringConfig(buildConfig(f.activePrimitives), 2).join(" · "); } catch { summary = ''; }
             return (
-              <Card key={f.id} testID={`format-item-${i}`} accessibilityLabel={`Edit ${f.name}`} onPress={() => router.push(`/my-formats/${f.id}/edit` as never)}>
-                <Text style={{ fontFamily: font.bold }}>{f.name}</Text>
-                <Text variant="caption" muted numberOfLines={2}>{summary || `${f.activePrimitives.length} rules`}</Text>
-              </Card>
+              <View key={f.id} style={{ gap: 4 }}>
+                <Card testID={`format-item-${i}`} accessibilityLabel={`Edit ${f.name}`} onPress={() => router.push(`/my-formats/${f.id}/edit` as never)}>
+                  <Text style={{ fontFamily: font.bold }}>{f.name}</Text>
+                  <Text variant="caption" muted numberOfLines={2}>{summary || `${f.activePrimitives.length} rules`}</Text>
+                </Card>
+                {userId ? (
+                  <View style={{ paddingHorizontal: 4 }}>
+                    <PublicToggle testID={`format-public-${i}`} userId={userId} formatId={f.id} name={f.name} isPublic={!!f.isPublic}
+                      onChange={v => setFormats(all => all.map(x => (x.id === f.id ? { ...x, isPublic: v } : x)))} />
+                  </View>
+                ) : null}
+              </View>
             );
           })}
           <Button testID="formats-build" label="Build a new game" variant="forest" onPress={build} />
