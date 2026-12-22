@@ -9,6 +9,7 @@ import type { UseRound } from '../../data/contracts';
 import { color, space } from '../../theme/tokens';
 import { Button, Card, HeroCard, Money, ScreenHeader, Text } from '../../ui';
 import { CustomRules, GhostPot, HouseGame, JunkBets, Notices } from './ExtraSections';
+import { GroupTab } from './GroupTab';
 import { buildResults, dollars, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
@@ -37,6 +38,7 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
         <Winner r={results} />
         <Notices notices={results.extras.notices} />
         <SettleUp r={results} />
+        <GroupTab roundId={roundId} courseName={results.courseName} settlements={results.settlements} players={state.data.players} />
         <Standings r={results} />
         <GhostPot entries={results.extras.ghostEntries} total={results.ghostPot} />
         <HouseGame extras={results.extras} courseName={results.courseName} date={state.data.round.createdAt} />
