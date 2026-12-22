@@ -78,6 +78,12 @@ export function useRound(roundId: string): UseRound {
       if (hasData.current) return;
       const cached = (await readCache(roundId)) as Raw | null;
       if (cached?.round) {
+        // JSON turned Dates into strings; bring them back so types hold.
+        const d = <T extends { createdAt: Date }>(x: T): T => ({ ...x, createdAt: new Date(x.createdAt) });
+        const r = cached.round as typeof cached.round & { presses?: { createdAt: Date }[] };
+        cached.round = { ...d(r), ...(r.presses ? { presses: r.presses.map(d) } : {}) } as unknown as typeof cached.round;
+        if (Array.isArray(cached.presses)) cached.presses = cached.presses.map(d as never) as never;
+        if (Array.isArray(cached.propBets)) cached.propBets = cached.propBets.map(d as never) as never;
         setRaw({ ...cached, scorekeeperIds: cached.scorekeeperIds ?? [], createdBy: cached.createdBy ?? null, scores: withPending(roundId, cached.scores, queue) });
         hasData.current = true;
         return;
