@@ -99,3 +99,9 @@ export function diff(f: ProfileForm, saved: ProfileRow): Partial<ProfilePatch> |
 
 export const DELETE_WORD = 'DELETE';
 export const canDelete = (typed: string) => typed.trim() === DELETE_WORD;
+
+/** Kept for onboarding (same rules as the profile name field). */
+export const MAX_NAME = 50;
+export function sanitizeName(input: string): string {
+  return input.replace(/<[^>]*>/g, '').replace(/[<>'"&]/g, '').trim();
+}

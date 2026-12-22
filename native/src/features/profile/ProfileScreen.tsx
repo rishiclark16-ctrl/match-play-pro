@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { useAuth } from '../../data';
 import { supabase } from '../../supabase';
 import { Button, Card, Chip, EmptyState, LoadingState, Text } from '../../ui';
@@ -136,7 +135,6 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
   const doSignOut = async () => { await unregisterDeviceToken(); await signOut(); };
   const doDelete = async () => {
     setDeleting(true); setError(null);
