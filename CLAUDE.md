@@ -882,7 +882,7 @@ Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
 
 - **Website (2026-12-22):** matchgolf.info home has a "Hole 2½ · Tournaments" section (`matchgolf` PR #4, `src/components/site/TournamentDemo.tsx`): a looping motion graphic of three groups scoring into one net leaderboard, then the $240 pot (12 × $20) split 50/30/20 using `defaultPayouts` and the tie rule (a tie for 2nd shares $60/$60). Live after the Workers build.
 - **Website `/tournaments` page (2026-12-22, `matchgolf` PR #8):** `src/pages/Tournaments.tsx` (demo, how it works, formats, payout table matching `defaultPayouts`, FAQ in `src/content/tournaments.ts` with FAQPage schema), prerendered and in the sitemap. Header, home nav and both footers link to it (PRs #5–#8).
-- **Tournament promo text** is queued: the scheduled 3.7 approval check sets `appstore/listing.json` `promotionalText` and runs `listing-promo` once 3.7 is READY_FOR_SALE.
+- **3.7 approved and live (READY_FOR_SALE), checked 2026-12-22 19:32 UTC**; submission `b5ed11ad` COMPLETE. Apple has closed the 3.7 TestFlight train, so `main` must go to 3.8 before its next upload. **Tournament promo text** set in `appstore/listing.json` and pushed with `listing-promo`: "New: tournaments. Start one, share the code, and every group adds its round. One leaderboard across the whole field, net, gross or Stableford."
 
 ## V2 Feature Status
 | Feature | Status | Notes |
