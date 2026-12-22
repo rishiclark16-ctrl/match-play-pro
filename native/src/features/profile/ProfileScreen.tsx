@@ -12,6 +12,7 @@ import { usePaywall, useSubscription } from '../subscription';
 import { managementUrl, presentCodeRedemptionSheet, restorePurchases } from '../../services/purchases';
 import { useProfileForm } from './useProfileForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { AvatarPicker } from './AvatarPicker';
 import { HomeCourseField } from './HomeCourseField';
 import { TeePicker } from './TeePicker';
 
@@ -25,6 +26,7 @@ export function ProfileScreen() {
   else if (!p.form || !userId) body = <LoadingState />;
   else body = (
     <>
+      <AvatarPicker userId={userId} name={p.form.name} url={p.saved?.avatar_url ?? null} onSaved={p.setAvatar} />
       <Text variant="label">Your details</Text>
       <Card style={{ gap: 12 }}>
         <Field testID="profile-name" label="Name" value={p.form.name} error={p.errors.name}
