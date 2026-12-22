@@ -57,7 +57,7 @@ export function gameLine(g: GameConfig): string {
 }
 
 /** What a fix does on this screen: apply overrides, or open something. */
-export type FixAction = { kind: 'apply'; fix: DraftFix } | { kind: 'course' } | { kind: 'stake'; key: string } | { kind: 'paywall' } | { kind: 'edit' } | { kind: 'unsupported' };
+export type FixAction = { kind: 'apply'; fix: DraftFix } | { kind: 'course' } | { kind: 'stake'; key: string } | { kind: 'paywall' } | { kind: 'edit' } | { kind: 'teams'; key: string } | { kind: 'unsupported' };
 
 export function fixAction(f: DraftFix): FixAction {
   if (f.apply) return { kind: 'apply', fix: f };
@@ -66,8 +66,20 @@ export function fixAction(f: DraftFix): FixAction {
     case 'stake': return f.target ? { kind: 'stake', key: f.target } : { kind: 'unsupported' };
     case 'paywall': return { kind: 'paywall' };
     case 'edit': return { kind: 'edit' };
-    default: return { kind: 'unsupported' }; // teams, builder: not built natively yet
+    case 'teams': return f.target ? { kind: 'teams', key: f.target } : { kind: 'unsupported' };
+    default: return { kind: 'unsupported' }; // builder: not built natively yet
   }
 }
 
 export const STAKE_QUICK = [1, 2, 5, 10, 20];
+
+/** The three 2v2 pairings of a foursome, first player's partner first (web TeamSheet). */
+export function teamPairings(players: { key: string; name: string }[]): { label: string; sub: string; teams: [string[], string[]] }[] {
+  if (players.length !== 4) return [];
+  const first = (n: string) => n.split(' ')[0];
+  const [a, ...rest] = players;
+  return rest.map(p => {
+    const others = rest.filter(o => o.key !== p.key);
+    return { label: `${first(a.name)} & ${first(p.name)}`, sub: `vs ${others.map(o => first(o.name)).join(' & ')}`, teams: [[a.key, p.key], others.map(o => o.key)] };
+  });
+}

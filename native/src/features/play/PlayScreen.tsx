@@ -14,6 +14,7 @@ import { Button, Card, Chip, Sheet, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { usePaywall } from '../subscription';
 import { useRoundBuilder } from './useRoundBuilder';
+import { TeamPickSheet } from './TeamPickSheet';
 import { EXAMPLES, STAKE_QUICK, courseNameFor, fixAction, gameLine } from './playModel';
 
 export function PlayScreen() {
@@ -24,6 +25,7 @@ export function PlayScreen() {
   const [text, setText] = useState('');
   const [courseOpen, setCourseOpen] = useState(false);
   const [stakeKey, setStakeKey] = useState<string | null>(null);
+  const [teamKey, setTeamKey] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
   const onFix = (f: DraftFix) => {
@@ -34,6 +36,7 @@ export function PlayScreen() {
     else if (a.kind === 'stake') setStakeKey(a.key);
     else if (a.kind === 'paywall') paywall.open('Pro games');
     else if (a.kind === 'edit') b.reset();
+    else if (a.kind === 'teams') setTeamKey(a.key);
     else setHint('That fix is coming to the app soon. Say it again a different way for now.');
   };
 
@@ -69,6 +72,8 @@ export function PlayScreen() {
           ) : null}
         </Sheet>
       ) : null}
+      <TeamPickSheet gameKey={teamKey} players={(b.draft?.players ?? []).map(p => ({ key: p.key, name: p.name }))} onClose={() => setTeamKey(null)}
+        onPick={(key, teams) => { setTeamKey(null); void b.update({ teamsFor: { [key]: teams } }); }} />
       <StakeSheet gameKey={stakeKey} onClose={() => setStakeKey(null)} onPick={(key, amount) => { setStakeKey(null); void b.update({ stakeFor: { [key]: amount } }); }} />
     </KeyboardAvoidingView>
   );

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import { buildDraft, canTeeOff, type DraftDeps } from '@/lib/roundPlan/buildDraft';
 import { localParse } from '@/lib/roundPlan/localParse';
-import { draftToCreateInput, fixAction, gameLine } from './playModel';
+import { draftToCreateInput, fixAction, teamPairings, gameLine } from './playModel';
 import { buildRoundRows } from '../../data/createRoundRows';
 
 const holes = Array.from({ length: 18 }, (_, i) => ({ par: 4, yardage: 380, handicap: i + 1 }));
@@ -32,5 +32,16 @@ describe('play model', () => {
     expect(fixAction({ label: 'Search', open: 'course' }).kind).toBe('course');
     expect(fixAction({ label: 'Change', open: 'stake', target: 'skins' })).toEqual({ kind: 'stake', key: 'skins' });
     expect(fixAction({ label: 'Teams', open: 'teams' }).kind).toBe('unsupported');
+    expect(fixAction({ label: 'Teams', open: 'teams', target: 'g1' })).toEqual({ kind: 'teams', key: 'g1' });
+  });
+});
+
+describe('teamPairings', () => {
+  it('offers three pairings for a foursome', () => {
+    const ps = ['Sam Hill', 'Jack', 'Mike', 'Tim'].map((n, i) => ({ key: `p${i}`, name: n }));
+    const out = teamPairings(ps);
+    expect(out.map(o => o.label)).toEqual(['Sam & Jack', 'Sam & Mike', 'Sam & Tim']);
+    expect(out[1].teams).toEqual([['p0', 'p2'], ['p1', 'p3']]);
+    expect(teamPairings(ps.slice(0, 3))).toEqual([]);
   });
 });
