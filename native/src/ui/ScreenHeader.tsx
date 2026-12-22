@@ -16,7 +16,7 @@ export function ScreenHeader({ title, subtitle, back, right }: Props) {
     <View style={[styles.row, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
       {back ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.back}>
-          <Text style={{ fontSize: 26, lineHeight: 30, color: color.forest }}>‹</Text>
+          <Text allowFontScaling={false} style={{ fontSize: 26, lineHeight: 30, color: color.forest }}>‹</Text>
         </Pressable>
       ) : null}
       <View style={{ flex: 1 }}>

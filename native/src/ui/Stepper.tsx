@@ -17,11 +17,11 @@ export function Stepper({ onDecrement, onIncrement, decrementLabel = 'Decrease',
     <View style={styles.row}>
       <Pressable testID={decrementTestID} accessibilityRole="button" accessibilityLabel={decrementLabel} disabled={disableDecrement} onPress={tap(onDecrement)}
         style={({ pressed }) => [styles.btn, { backgroundColor: color.muted }, pressed && { opacity: 0.7 }, disableDecrement && { opacity: 0.4 }]}>
-        <Text style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.ink }}>−</Text>
+        <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.ink }}>−</Text>
       </Pressable>
       <Pressable testID={incrementTestID} accessibilityRole="button" accessibilityLabel={incrementLabel} disabled={disableIncrement} onPress={tap(onIncrement)}
         style={({ pressed }) => [styles.btn, { backgroundColor: color.forest }, pressed && { opacity: 0.8 }, disableIncrement && { opacity: 0.4 }]}>
-        <Text style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.onForest }}>+</Text>
+        <Text allowFontScaling={false} style={{ fontFamily: font.bold, fontSize: 24, lineHeight: 28, color: color.onForest }}>+</Text>
       </Pressable>
     </View>
   );

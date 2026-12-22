@@ -7,5 +7,5 @@ import { moneyColor } from '../theme/tokens';
 export function Money({ amount, variant = 'body', signed = true, cents, tone, style }: {
   amount: number; variant?: TextVariant; signed?: boolean; cents?: 'auto' | 'always'; tone?: string; style?: StyleProp<TextStyle>;
 }) {
-  return <Text variant={variant} tone={tone ?? moneyColor(amount)} style={style}>{formatMoney(amount, { signed, cents })}</Text>;
+  return <Text variant={variant} tone={tone ?? moneyColor(amount)} numberOfLines={1} maxFontSizeMultiplier={1.4} style={style}>{formatMoney(amount, { signed, cents })}</Text>;
 }

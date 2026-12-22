@@ -20,7 +20,7 @@ export function ScoreMarkShape({ kind, size = 30, fontSize, children }: { kind: 
       width: inner, height: inner, alignItems: 'center', justifyContent: 'center',
       ...(marked ? { borderWidth: 2, borderColor: round ? color.forest : color.ink, backgroundColor: round ? color.limeTint : color.surface, borderRadius: round ? inner / 2 : 8 } : null),
     }}>
-      <Text style={{ fontFamily: font.extrabold, fontSize: fs, lineHeight: fs + 2, color: round ? color.forest : color.ink, fontVariant: ['tabular-nums'] }}>{children}</Text>
+      <Text allowFontScaling={false} style={{ fontFamily: font.extrabold, fontSize: fs, lineHeight: fs + 2, color: round ? color.forest : color.ink, fontVariant: ['tabular-nums'] }}>{children}</Text>
     </View>
   );
   if (!doubled) return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{innerEl}</View>;
@@ -37,7 +37,7 @@ export function ScoreMark({ strokes, par, size = 'lg' }: { strokes?: number; par
   if (strokes === undefined) {
     return (
       <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={{ color: color.dash, fontSize: fs, lineHeight: fs + 2, fontFamily: font.bold }}>–</Text>
+        <Text allowFontScaling={false} style={{ color: color.mutedText, fontSize: fs, lineHeight: fs + 2, fontFamily: font.bold }}>–</Text>
       </View>
     );
   }

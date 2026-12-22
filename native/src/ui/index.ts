@@ -8,6 +8,7 @@ export { scoreMarkKind } from './scoreMarks';
 export { Money } from './Money';
 export { Stepper } from './Stepper';
 export { Sheet } from './Sheet';
+export { SwitchRow } from './SwitchRow';
 export { ScreenHeader } from './ScreenHeader';
 export { EmptyState } from './EmptyState';
 export { LoadingState } from './LoadingState';

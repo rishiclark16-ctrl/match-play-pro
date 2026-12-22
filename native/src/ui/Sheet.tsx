@@ -14,11 +14,11 @@ export function Sheet({ visible, onClose, title, children }: Props) {
       {/* Sheets with inputs (stakes, side bets) stay above the keyboard on both platforms. */}
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <View style={styles.header}>
             <Text variant="title" style={{ fontSize: 22, lineHeight: 28, flex: 1 }} accessibilityRole="header">{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
-              <Text style={{ fontSize: 22, color: color.mutedText }}>✕</Text>
+              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 22, color: color.mutedText }}>✕</Text>
             </Pressable>
           </View>
           {children}
@@ -30,7 +30,7 @@ export function Sheet({ visible, onClose, title, children }: Props) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scrim: { flex: 1, backgroundColor: 'rgba(15,31,23,0.45)' },
-  sheet: { flexShrink: 1, backgroundColor: color.ground, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, padding: 20, gap: 12 },
+  sheet: { flexShrink: 1, maxHeight: '90%', backgroundColor: color.ground, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, padding: 20, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center' },
   close: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
 });

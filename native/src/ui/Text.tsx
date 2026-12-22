@@ -12,6 +12,9 @@ const VARIANTS: Record<TextVariant, TextStyle> = {
   label: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16 },
 };
 
+/** Dynamic Type caps for the big numbers and headings; body text scales freely. */
+const MAX_SCALE: Partial<Record<TextVariant, number>> = { display: 1.2, score: 1.3, title: 1.5 };
+
 interface Props extends TextProps {
   variant?: TextVariant;
   /** Muted grey-green text. */
@@ -24,6 +27,7 @@ export function Text({ variant = 'body', muted, tone, style, ...rest }: Props) {
   const isMuted = muted || variant === 'label';
   return (
     <RNText
+      maxFontSizeMultiplier={MAX_SCALE[variant]}
       {...rest}
       style={[VARIANTS[variant], { color: tone ?? (isMuted ? color.mutedText : color.ink) }, style]}
     />

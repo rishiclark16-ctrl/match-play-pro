@@ -37,7 +37,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       ]}
     >
       {loading ? <ActivityIndicator color={FG[variant]} /> : (
-        <Text style={{ color: FG[variant], fontFamily: font.bold, fontSize: cta ? 18 : 16 }}>{label}</Text>
+        <Text maxFontSizeMultiplier={1.6} style={{ color: FG[variant], fontFamily: font.bold, fontSize: cta ? 18 : 16, textAlign: 'center' }}>{label}</Text>
       )}
     </Pressable>
   );
