@@ -5,8 +5,14 @@ import { Providers } from '../ui/Providers';
 import { LoadingState } from '../ui/LoadingState';
 import { color } from '../theme/tokens';
 import { AuthGate } from '../features/auth/AuthGate';
+import { initSentry, wrapRoot } from '../services/sentry';
 
-export default function RootLayout() {
+export { ErrorBoundary } from '../ui/ErrorBoundary';
+
+// Before anything renders, so launch crashes are reported.
+initSentry();
+
+function RootLayout() {
   const [loaded, error] = useFonts({ Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold, Sora_800ExtraBold });
   if (!loaded && !error) return <LoadingState />;
   return (
@@ -18,3 +24,5 @@ export default function RootLayout() {
     </Providers>
   );
 }
+
+export default wrapRoot(RootLayout);

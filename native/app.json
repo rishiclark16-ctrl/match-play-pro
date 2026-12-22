@@ -37,7 +37,8 @@
           "mode": "production"
         }
       ],
-      "./plugins/withWatchApp"
+      "./plugins/withWatchApp",
+      "./plugins/withSentry"
     ],
     "experiments": {
       "typedRoutes": true

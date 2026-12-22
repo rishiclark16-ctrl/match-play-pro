@@ -3,10 +3,11 @@
 // except modules listed in SHIMS, which pull in web-only code (Sentry, Capacitor,
 // import.meta.env) and get a native stand-in from ./src/shims.
 const path = require('path');
-const { getDefaultConfig } = require('expo/metro-config');
+// Expo's default config plus Sentry's debug ids, so uploaded source maps match.
+const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 
 const root = path.resolve(__dirname, '..');
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 
 const SHIMS = {
   '@/lib/logger': path.resolve(__dirname, 'src/shims/logger.ts'),

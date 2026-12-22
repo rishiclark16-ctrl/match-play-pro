@@ -90,7 +90,7 @@ export async function purchasePackage(packageIdentifier: string): Promise<Purcha
     const synced = await syncSubscriptionToSupabase(customerInfo);
     if (customerInfo.isPro && !synced) {
       // Apple charged but our DB didn't record it yet; the webhook should catch up.
-      logger.error('Purchase succeeded at Apple but Supabase sync failed', { data: { packageId: packageIdentifier } });
+      logger.error('Purchase succeeded at Apple but Supabase sync failed', undefined, { data: { packageId: packageIdentifier } });
     }
     return { success: customerInfo.isPro, customerInfo, error: customerInfo.isPro ? undefined : 'Purchase did not unlock Pro' };
   } catch (e) {
