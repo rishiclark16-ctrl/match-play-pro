@@ -1,0 +1,44 @@
+# The server refuses score saves (503): the score stays on the phone and the banner
+# says it is syncing. When saves work again, the next score sends both.
+# Maestro can't switch an iOS simulator offline, so the backend fails instead.
+appId: dev.matchgolf.app
+name: "Offline - a score that can't be saved is queued and sent later"
+tags: [scoring, offline]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"scoresDown":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-13"
+    timeout: 20000
+- tapOn:
+    id: "score-increase"
+    index: 0
+- extendedWaitUntil:
+    visible: ".*Syncing.*"
+    timeout: 15000
+- assertVisible: ".*1 score queued.*"
+- takeScreenshot: 29-queued
+# Same data, saves working again (this also clears the write log).
+- runScript:
+    file: scripts/scenario.js
+    env: { SCENARIO: '{"signedIn":true}' }
+- tapOn:
+    id: "score-increase"
+    index: 1
+- extendedWaitUntil:
+    notVisible: ".*Syncing.*"
+    timeout: 30000
+- assertNotVisible: ".*queued.*"
+- takeScreenshot: 29-synced
+- runScript: scripts/writes.js
+- assertTrue: ${output.writes.filter(function (w) { return w.table === 'scores'; }).length >= 2}
