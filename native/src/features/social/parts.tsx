@@ -6,8 +6,8 @@ import { color, font, radius, touch } from '../../theme/tokens';
 
 export function Avatar({ name, size = 40 }: { name: string | null; size?: number }) {
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size * 0.32 }]}>
-      <Text style={{ fontFamily: font.extrabold, color: color.forest, fontSize: size * 0.4, lineHeight: size * 0.52 }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.avatar, { width: size, height: size, borderRadius: size * 0.32 }]}>
+      <Text allowFontScaling={false} style={{ fontFamily: font.extrabold, color: color.forest, fontSize: size * 0.4, lineHeight: size * 0.52 }}>
         {(name?.trim() || '?').charAt(0).toUpperCase()}
       </Text>
     </View>
@@ -16,15 +16,20 @@ export function Avatar({ name, size = 40 }: { name: string | null; size?: number
 
 /** Avatar + name + second line, with actions on the right. The left part opens `onPress`. */
 export function PersonRow({ name, sub, onPress, testID, right }: { name: string; sub?: string; onPress?: () => void; testID?: string; right?: ReactNode }) {
+  const person = (
+    <>
+      <Avatar name={name} />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1}>{name}</Text>
+        {sub ? <Text variant="caption" muted numberOfLines={1}>{sub}</Text> : null}
+      </View>
+    </>
+  );
   return (
     <View style={styles.row}>
-      <Pressable testID={testID} accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress} style={styles.rowMain}>
-        <Avatar name={name} />
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={1}>{name}</Text>
-          {sub ? <Text variant="caption" muted numberOfLines={1}>{sub}</Text> : null}
-        </View>
-      </Pressable>
+      {onPress ? (
+        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={sub ? `${name}, ${sub}` : name} onPress={onPress} style={styles.rowMain}>{person}</Pressable>
+      ) : <View testID={testID} accessible style={styles.rowMain}>{person}</View>}
       {right}
     </View>
   );
@@ -38,7 +43,7 @@ export function Action({ label, onPress, tone = 'forest', disabled, testID, acce
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: !!disabled }}
       onPress={onPress} disabled={disabled} style={[styles.action, { backgroundColor: on ? color.forest : color.muted }, disabled && { opacity: 0.4 }]}>
-      <Text style={{ fontFamily: font.bold, fontSize: 14, color: on ? color.onForest : color.ink }}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: font.bold, fontSize: 14, color: on ? color.onForest : color.ink }}>{label}</Text>
     </Pressable>
   );
 }
@@ -46,20 +51,20 @@ export function Action({ label, onPress, tone = 'forest', disabled, testID, acce
 export function MoreButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.more}>
-      <Text style={{ fontSize: 22, color: color.mutedText, lineHeight: 26 }}>⋯</Text>
+      <Text allowFontScaling={false} style={{ fontSize: 22, color: color.mutedText, lineHeight: 26 }}>⋯</Text>
     </Pressable>
   );
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <View style={styles.segments}>
+    <View accessibilityRole="tablist" style={styles.segments}>
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={o.id} testID={`segment-${o.id}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+          <Pressable key={o.id} testID={`segment-${o.id}`} accessibilityRole="tab" accessibilityLabel={o.label} accessibilityState={{ selected: on }}
             onPress={() => onChange(o.id)} style={[styles.segment, on && { backgroundColor: color.forest }]}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 13, color: on ? color.onForest : color.mutedText }}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.semibold, fontSize: 13, color: on ? color.onForest : color.mutedText }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -93,11 +98,11 @@ export function FormSheet({ visible, onClose, title, children }: { visible: bool
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text variant="title" accessibilityRole="header" style={{ flex: 1, fontSize: 22, lineHeight: 28 }}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.more}>
-              <Text style={{ fontSize: 22, color: color.mutedText }}>✕</Text>
+              <Text allowFontScaling={false} style={{ fontSize: 22, color: color.mutedText }}>✕</Text>
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }} style={{ flexGrow: 0 }}>{children}</ScrollView>

@@ -1,10 +1,10 @@
 /** The group's running tab: where you stand, settle up, and the rounds (web GroupLedgerView). */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { supabase } from '../../supabase';
 import { formatMoney } from '../../engine';
 import { Button, Card, HeroCard, HeroTile, Money, Text } from '../../ui';
-import { color, font } from '../../theme/tokens';
+import { color, font, touch } from '../../theme/tokens';
 import { shortDate } from '../social/feed';
 import { useLoad } from '../social/hooks';
 import { Action, Notice, SectionLabel } from '../social/parts';
@@ -81,29 +81,31 @@ export function GroupTab({ groupId, groupName, userId }: { groupId: string; grou
       )}
       {confirming && (
         <Card style={{ gap: 8 }}>
-          <Text style={{ fontFamily: font.bold }}>Settle all debts?</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: font.bold }}>Settle all debts?</Text>
           <Text variant="caption" muted>This records these payments and zeroes every balance.</Text>
           {plan.map((p, i) => <Text key={i} variant="caption">{`${name(p.from)} → ${name(p.to)} ${formatMoney(p.amount, { signed: false })}`}</Text>)}
           <Button testID="group-settle-all-confirm" label="Settle all" variant="forest" loading={busy} onPress={settleAll} />
           <Button label="Cancel" variant="muted" disabled={busy} onPress={() => setConfirming(false)} />
         </Card>
       )}
-      {error && <Text tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
 
       <SectionLabel>Running tab</SectionLabel>
       {balances.length === 0 ? <Notice title="Nothing on the tab" body="Finish a round and tap “Add to group tab” to start one." />
         : balances.map((b, n) => (
-          <Card key={b.profileId} testID={`tab-player-${n}`} onPress={() => setPlayer(b)}
-            accessibilityLabel={`${name(b.profileId)}, ${formatMoney(b.net)}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1}>{name(b.profileId)}</Text>
-              <Text variant="caption" muted>
-                {b.net > 0.005 ? `up ${formatMoney(b.net, { signed: false })}` : b.net < -0.005 ? `owes ${formatMoney(-b.net, { signed: false })}` : 'all even'}
-              </Text>
-            </View>
-            <Money amount={b.net} />
-            {paymentFor(b.profileId) && <Action testID={`tab-settle-${n}`} label="Settle" onPress={() => setPayment(paymentFor(b.profileId))} />}
+          <Card key={b.profileId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable testID={`tab-player-${n}`} accessibilityRole="button" onPress={() => setPlayer(b)}
+              accessibilityLabel={`${name(b.profileId)}, ${b.net > 0.005 ? `up ${formatMoney(b.net, { signed: false })}` : b.net < -0.005 ? `owes ${formatMoney(-b.net, { signed: false })}` : 'all even'}`}
+              style={({ pressed }) => [{ flex: 1, minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.6 }]}>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1}>{name(b.profileId)}</Text>
+                <Text variant="caption" muted>
+                  {b.net > 0.005 ? `up ${formatMoney(b.net, { signed: false })}` : b.net < -0.005 ? `owes ${formatMoney(-b.net, { signed: false })}` : 'all even'}
+                </Text>
+              </View>
+              <Money amount={b.net} />
+            </Pressable>
+            {paymentFor(b.profileId) && <Action testID={`tab-settle-${n}`} label="Settle" accessibilityLabel={`Settle ${name(b.profileId)}'s tab`} onPress={() => setPayment(paymentFor(b.profileId))} />}
           </Card>
         ))}
       {balances.length > 0 && owing.length === 0 && <Notice title="All square" body="Everyone's balance is zeroed out." />}

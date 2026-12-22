@@ -29,7 +29,7 @@ export function UpcomingTab({ rounds, failed, onRetry, userId, friends }: {
       {schedule}
       <SectionLabel>Upcoming</SectionLabel>
       {rounds.map((r, n) => (
-        <Card key={r.roundId} testID={`upcoming-${n}`} accessibilityLabel={`${r.courseName}, ${shortDate(r.teeTime)}. Open chat`}
+        <Card key={r.roundId} testID={`upcoming-${n}`} accessibilityLabel={`${r.courseName}, ${shortDate(r.teeTime)}, ${r.participantNames.map((n) => n.split(' ')[0]).join(', ')}. Open chat`}
           onPress={() => router.push(`/round/${r.roundId}/chat` as never)}>
           <Text variant="label">
             {shortDate(r.teeTime)}{r.teeTime ? ' · ' + new Date(r.teeTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}

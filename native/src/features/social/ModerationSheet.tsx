@@ -56,11 +56,11 @@ export function ModerationSheet({ subject, userId, onClose, onChanged }: {
       {step === 'report' && (
         <View style={{ gap: 8 }}>
           <Text variant="caption" muted>Why are you reporting this {subject.noun}? The person won't know it was you.</Text>
-          <View accessibilityRole="radiogroup">
+          <View accessibilityRole="radiogroup" accessibilityLabel="Reason">
             {REPORT_REASONS.map((r) => {
               const on = reason === r.value;
               return (
-                <Pressable key={r.value} testID={`report-reason-${r.value}`} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                <Pressable key={r.value} testID={`report-reason-${r.value}`} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={r.label}
                   onPress={() => setReason(r.value)} style={[styles.reason, on && { backgroundColor: color.limeTint }]}>
                   <Text style={{ fontFamily: on ? font.bold : font.regular }}>{r.label}</Text>
                   <Text style={{ color: color.forest, fontFamily: font.bold }}>{on ? '✓' : ''}</Text>
@@ -86,7 +86,7 @@ export function ModerationSheet({ subject, userId, onClose, onChanged }: {
           <Button label="Cancel" variant="muted" onPress={() => setStep('menu')} />
         </View>
       )}
-      {error && <Text tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
     </FormSheet>
   );
 }

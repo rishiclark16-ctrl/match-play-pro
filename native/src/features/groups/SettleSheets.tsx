@@ -29,7 +29,7 @@ export function SettleSheet({ groupId, payment, names, onClose, onSettled }: {
   return (
     <Sheet visible onClose={onClose} title="Settle up">
       <Text testID="settle-summary">{`${names(payment.from)} pays ${names(payment.to)} ${formatMoney(payment.amount, { signed: false })}`}</Text>
-      {error && <Text tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss} accessibilityLiveRegion="polite">{error}</Text>}
       <Button testID="settle-venmo" label="Venmo" variant="muted" loading={busy === 'venmo'} disabled={busy !== null} onPress={() => pay('venmo')} />
       <Button testID="settle-cashapp" label="Cash App" variant="muted" loading={busy === 'cashapp'} disabled={busy !== null} onPress={() => pay('cashapp')} />
       <Button testID="settle-cash" label="Mark as paid in cash" variant="forest" loading={busy === 'cash'} disabled={busy !== null} onPress={() => pay('cash')} />
@@ -55,7 +55,7 @@ export function PlayerSheet({ player, tab, onClose, onSettle }: {
             {others.map((o) => {
               const h = headToHead(tab.entries, player.profileId, o.profileId);
               return (
-                <View key={o.profileId} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, gap: 8 }}>
+                <View key={o.profileId} accessible style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, gap: 8 }}>
                   <Text style={{ flex: 1 }} numberOfLines={1}>{o.name}</Text>
                   <Text variant="caption" muted>{`${h.wins}W – ${h.losses}L`}</Text>
                   <Money amount={h.net} />

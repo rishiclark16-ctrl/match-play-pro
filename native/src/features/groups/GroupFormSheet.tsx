@@ -72,7 +72,7 @@ export function GroupFormSheet({ userId, friends, group, onClose, onSaved }: {
         <Field testID="group-guest-hcp" label="Guest handicap" placeholder="HCP" value={hcp} onChangeText={setHcp} keyboardType={signedNumberKeyboard} maxLength={5} style={{ width: 70 }} />
         <Action testID="group-guest-add" label="Add" tone="muted" disabled={!guest.trim()} onPress={addGuest} />
       </View>
-      {error && <Text tone={color.loss}>{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss}>{error}</Text>}
       <Button testID="group-create" label={group ? 'Save group' : 'Create group'} variant="forest" disabled={!name.trim() || people.length < 1} loading={busy} onPress={save} />
     </FormSheet>
   );

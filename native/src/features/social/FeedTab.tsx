@@ -42,15 +42,19 @@ export function FeedTab({ items, failed, onRetry, userId, openProfile, onMore }:
           {item.scores.slice(0, 4).map((s, i) => {
             const me = s.profileId === userId;
             const link = !!s.profileId && !me;
-            return (
-              <Pressable key={s.playerId} disabled={!link} accessibilityRole={link ? 'link' : undefined}
-                onPress={() => openProfile(s.profileId!)} style={styles.score}>
-                <Text variant="label" style={{ width: 20 }}>{i + 1}</Text>
-                <Text style={{ flex: 1, color: color.ink }} numberOfLines={1}>{me ? 'You' : s.name.split(' ')[0]}</Text>
+            const who = me ? 'You' : s.name.split(' ')[0];
+            const spoken = `${i + 1}, ${who}, ${s.total}${s.holesPlayed < item.holes ? `, thru ${s.holesPlayed}` : ''}`;
+            const line = (
+              <>
+                <Text variant="label" style={{ minWidth: 20 }}>{i + 1}</Text>
+                <Text style={{ flex: 1, color: color.ink }} numberOfLines={1}>{who}</Text>
                 {s.holesPlayed < item.holes && <Text variant="caption" muted>thru {s.holesPlayed}  </Text>}
                 <Text style={{ fontFamily: font.extrabold, fontVariant: ['tabular-nums'] }}>{s.total}</Text>
-              </Pressable>
+              </>
             );
+            return link ? (
+              <Pressable key={s.playerId} accessibilityRole="link" accessibilityLabel={spoken} onPress={() => openProfile(s.profileId!)} style={styles.score}>{line}</Pressable>
+            ) : <View key={s.playerId} accessible accessibilityLabel={spoken} style={styles.score}>{line}</View>;
           })}
           <FeedSocial roundId={item.roundId} index={n} me={userId} rows={reactions.rows} onToggle={reactions.toggle} comments={item.comments} />
         </Card>

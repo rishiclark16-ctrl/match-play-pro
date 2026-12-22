@@ -33,7 +33,7 @@ export function GroupActions({ group, userId, onChanged }: { group: Group; userI
         onPress={() => Alert.alert(`Delete ${group.name}?`, 'The group and its tab are removed for good.', [
           { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: remove },
         ])} />
-      {error && <Text tone={color.loss}>{error}</Text>}
+      {error && <Text accessibilityRole="alert" tone={color.loss}>{error}</Text>}
       {editing && <GroupFormSheet userId={userId} group={group} friends={friends.data?.friends ?? []} onClose={() => setEditing(false)}
         onSaved={() => { setEditing(false); onChanged(); }} />}
     </>

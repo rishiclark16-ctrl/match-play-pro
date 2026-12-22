@@ -102,7 +102,7 @@ export function PublicProfileScreen({ id }: { id: string }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Avatar name={profile.full_name} size={64} />
             <View style={{ flex: 1 }}>
-              <Text variant="title" tone={color.onForest} numberOfLines={1}>{profile.full_name ?? 'Unknown'}</Text>
+              <Text variant="title" accessibilityRole="header" tone={color.onForest} numberOfLines={1}>{profile.full_name ?? 'Unknown'}</Text>
               {profile.created_at && <Text variant="caption" tone={color.onForestMuted}>On MATCH since {new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>}
             </View>
           </View>
@@ -164,7 +164,7 @@ export function PublicProfileScreen({ id }: { id: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 32, alignItems: 'center' }}>
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 32, alignItems: 'center' }}>
       <Text variant="caption" muted>{label}</Text>
       <Text style={{ flexShrink: 1, textAlign: 'right' }} numberOfLines={1}>{value}</Text>
     </View>
