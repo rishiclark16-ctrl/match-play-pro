@@ -19,7 +19,7 @@ export function togglesFor(g: GameConfig): Toggle[] {
   const t: Toggle[] = [];
   if (g.type === 'skins' || g.type === 'wolf' || g.type === 'vegas') t.push('carryover');
   if (g.type === 'nassau') t.push('autoPress');
-  if (g.type !== 'stroke' && g.type !== 'house' && g.type !== 'custom') t.push('useNet');
+  if (g.type !== 'house' && g.type !== 'custom') t.push('useNet');
   return t;
 }
 
