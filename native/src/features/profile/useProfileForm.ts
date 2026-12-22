@@ -30,17 +30,22 @@ export function useProfileForm(userId: string | null) {
   const errors: FieldErrors = form ? validateForm(form) : {};
 
   useEffect(() => {
-    if (!form || !saved || !userId || hasErrors(validateForm(form))) return;
-    const patch = diff(form, saved);
-    if (!patch) return;
+    if (!form || !saved || !userId) return;
+    const patch = hasErrors(validateForm(form)) ? null : diff(form, saved);
+    if (!patch) {
+      // The edit was undone or isn't saveable: don't leave "Saving…" up.
+      setStatus(st => (st === 'saving' ? 'idle' : st));
+      return;
+    }
     if (timer.current) clearTimeout(timer.current);
+    // At once, so "Saved" never refers to an older edit.
+    setStatus('saving');
     timer.current = setTimeout(async () => {
-      setStatus('saving');
       const { data, error } = await supabase.from('profiles').update(patch as never).eq('id', userId).select(COLS).single();
       if (error || !data) { setStatus('error'); return; }
       // The DB trigger may normalise further; keep what it stored as the baseline.
-      setSaved(data as unknown as ProfileRow);
       setStatus('saved');
+      setSaved(data as unknown as ProfileRow);
     }, AUTOSAVE_MS);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [form, saved, userId]);

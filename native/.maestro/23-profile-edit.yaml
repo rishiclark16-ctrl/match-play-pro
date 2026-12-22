@@ -1,0 +1,59 @@
+# Profile: pick preferred tees and set the home course from the course search; both
+# save to the profile on the fake backend.
+appId: dev.matchgolf.app
+name: "Profile - preferred tees and home course save"
+tags: [profile]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible:
+      id: "profile-avatar"
+    timeout: 20000
+- takeScreenshot: 23-profile
+- scrollUntilVisible:
+    element:
+      id: "profile-tee-blue"
+    direction: DOWN
+- tapOn:
+    id: "profile-tee-blue"
+- extendedWaitUntil:
+    visible: "Saved"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "profile-home-course"
+    direction: UP
+- tapOn:
+    id: "profile-home-course"
+- extendedWaitUntil:
+    visible:
+      id: "profile-home-course-search"
+    timeout: 10000
+- inputText: "sonoma"
+- extendedWaitUntil:
+    visible:
+      id: "profile-home-course-result-0"
+    timeout: 20000
+- takeScreenshot: 23-course-search
+- tapOn:
+    id: "profile-home-course-result-0"
+- extendedWaitUntil:
+    visible: ".*Sonoma Gc.*"
+    timeout: 10000
+# Autosave waits 800ms after the pick.
+- extendedWaitUntil:
+    visible: "Saved"
+    timeout: 10000
+- runScript: scripts/writes.js
+- assertTrue: ${JSON.stringify(output.writes).indexOf('"tee_preference":"blue"') >= 0}
+- runScript: scripts/writes.js
+- assertTrue: ${JSON.stringify(output.writes).indexOf('"home_course_id":"cdx8ze6s"') >= 0}
+- takeScreenshot: 23-saved

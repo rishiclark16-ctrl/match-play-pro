@@ -82,7 +82,8 @@ export function canonical(f: ProfileForm): ProfilePatch {
     email: f.email.trim().toLowerCase() || null,
     tee_preference: f.teePreference,
     home_course_id: f.homeCourseId,
-    home_course_name: f.homeCourseId ? f.homeCourseName : null,
+    // Clearing sets both to null; an old profile with a name and no id keeps its name.
+    home_course_name: f.homeCourseName,
   };
 }
 

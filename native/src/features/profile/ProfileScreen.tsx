@@ -38,7 +38,7 @@ export function ProfileScreen() {
         <Field testID="profile-email" label="Email (so friends can find you)" value={p.form.email} error={p.errors.email}
           onChangeText={email => p.update({ email })} keyboardType="email-address" textContentType="emailAddress"
           autoCapitalize="none" autoCorrect={false} placeholder="you@email.com" />
-        <HomeCourseField name={p.form.homeCourseName} hasCourse={!!p.form.homeCourseId}
+        <HomeCourseField name={p.form.homeCourseName} hasCourse={!!(p.form.homeCourseId || p.form.homeCourseName)}
           onSelect={(homeCourseId, homeCourseName) => p.update({ homeCourseId, homeCourseName })}
           onClear={() => p.update({ homeCourseId: null, homeCourseName: null })} />
         <View style={{ gap: 6 }}>

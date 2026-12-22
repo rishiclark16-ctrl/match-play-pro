@@ -13,8 +13,12 @@ describe('profile model', () => {
     expect(canonical({ ...formFromRow(row), handicap: '8.25' }).handicap).toBe(8.3);
     expect(diff({ ...formFromRow(row), handicap: '' }, row)).toEqual({ handicap: null });
   });
-  test('clearing home course clears its name', () => {
-    expect(diff({ ...formFromRow(row), homeCourseId: null }, row)).toEqual({ home_course_id: null, home_course_name: null });
+  test('clearing home course clears its id and name', () => {
+    expect(diff({ ...formFromRow(row), homeCourseId: null, homeCourseName: null }, row)).toEqual({ home_course_id: null, home_course_name: null });
+  });
+  test('a saved course name without an id is left alone', () => {
+    const legacy = { ...row, home_course_id: null };
+    expect(diff(formFromRow(legacy), legacy)).toBeNull();
   });
   test('validation', () => {
     expect(hasErrors(validateForm(formFromRow(row)))).toBe(false);
