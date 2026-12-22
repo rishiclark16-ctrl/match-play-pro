@@ -153,3 +153,8 @@ Native (wave 4): `native/src/features/tournament/`, routes `/tournament/new` and
 - `app/+native-intent.ts` → `features/links/deepLinks.ts` rewrites `matchgolf://` links (native copy of `routeForDeepLink`, keep in step). Universal links are not configured (`matchgolf.dev` serves no AASA).
 - `data/roundPush.ts`: "X is on the course" after `createRound`, "Friends teed off" on the first score (`useWatchPartyBroadcast` in `useRound`).
 - testIDs: `home-scan-qr`, `join-scan-qr`, `friend-scan-qr`, `friend-my-qr`, `scorecard-join-qr`, `join-qr`, `friend-qr`, `qr-scanner`, `qr-cancel`. Flow 21.
+## Manual setup parity (wave 7)
+- `native/src/features/setup/setupExtras.ts` (pure, tested) + `SetupExtrasUI.tsx`: best-ball team picker, handicap mode (from the course with playing handicap via `@/lib/handicapUtils`, or strokes by hand → `manual_strokes`), mixed tees (`tee_sets` + per-player `tee_set_id`), front/back nine on an 18-hole card, net or gross for every game, Wolf blind multiplier 2×/3×. Applied over `toCreateInput` in `useNewRound`; teams remapped by `buildRoundRows` (`remapTeamPlayerIds`).
+- `/play` review: "Pick the teams" fix opens `features/play/TeamPickSheet.tsx` (`teamPairings`) and applies `teamsFor` overrides.
+- Maestro `native/.maestro/22-team-setup.yaml` (not run yet).
+- Vegas birdie flip has no toggle (the engine applies it always, as on web).

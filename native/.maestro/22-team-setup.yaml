@@ -1,0 +1,93 @@
+# Team setup: four players, manual strokes, best-ball teams, team match (low total), gross.
+# Checks the saved round carries the team choices.
+
+appId: dev.matchgolf.app
+name: "Setup - teams, strokes and net/gross"
+tags: [setup]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "home-setup-by-hand"
+- extendedWaitUntil:
+    visible:
+      id: "setup-course-input"
+    timeout: 10000
+- tapOn:
+    id: "setup-course-input"
+- inputText: "sonoma"
+- hideKeyboard
+- tapOn:
+    id: "setup-course-search"
+- extendedWaitUntil:
+    visible:
+      id: "setup-course-0"
+    timeout: 15000
+- tapOn:
+    id: "setup-course-0"
+- extendedWaitUntil:
+    visible:
+      id: "setup-tee-0"
+    timeout: 15000
+- tapOn:
+    id: "setup-tee-0"
+- takeScreenshot: 10-course
+- tapOn:
+    id: "setup-next"
+- extendedWaitUntil:
+    visible:
+      id: "setup-player-0"
+- tapOn:
+    id: "setup-next"
+- extendedWaitUntil:
+    visible:
+      id: "setup-player-0"
+    timeout: 10000
+- tapOn: { id: "setup-guest-input" }
+- inputText: "Pat"
+- hideKeyboard
+- tapOn: { id: "setup-guest-add" }
+- tapOn: { id: "setup-guest-input" }
+- inputText: "Lou"
+- hideKeyboard
+- tapOn: { id: "setup-guest-add" }
+- tapOn: { id: "setup-guest-input" }
+- inputText: "Kim"
+- hideKeyboard
+- tapOn: { id: "setup-guest-add" }
+- scrollUntilVisible: { element: { id: "setup-hcp-manual" }, direction: UP }
+- tapOn: { id: "setup-hcp-manual" }
+- tapOn: { id: "setup-strokes-1" }
+- eraseText
+- inputText: "4"
+- hideKeyboard
+- takeScreenshot: 22-players
+- tapOn: { id: "setup-next" }
+- tapOn: { id: "setup-game-match" }
+- tapOn: "Team match \\(2 v 2\\)"
+- tapOn: "Pat"
+- tapOn: "Lou"
+- tapOn: "Low total"
+- scrollUntilVisible: { element: { id: "setup-game-bestball" }, direction: DOWN }
+- tapOn: { id: "setup-game-bestball" }
+- scrollUntilVisible: { element: { id: "setup-bb-player-1" }, direction: DOWN }
+- tapOn: { id: "setup-bb-player-1" }
+- scrollUntilVisible: { element: { id: "setup-gross" }, direction: DOWN }
+- tapOn: { id: "setup-gross" }
+- takeScreenshot: 22-games
+- tapOn: { id: "setup-start" }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-1"
+    timeout: 30000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rounds:POST') >= 0}
+- assertTrue: ${JSON.stringify(output.writes).indexOf('aggregate') >= 0}
+- assertTrue: ${JSON.stringify(output.writes).indexOf('"handicap_mode":"manual"') >= 0}
