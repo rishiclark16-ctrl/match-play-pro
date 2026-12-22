@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { parseServiceAccount, sendFcm } from './fcm.ts';
 
 const ALLOWED_ORIGINS = [
   'https://matchgolf.dev',
@@ -241,7 +242,7 @@ serve(async (req) => {
         .in('id', allowedIds),
       adminClient
         .from('device_tokens')
-        .select('profile_id, token')
+        .select('profile_id, token, platform')
         .in('profile_id', allowedIds),
     ]);
 
@@ -272,9 +273,16 @@ serve(async (req) => {
       .map((row) => ({
         profileId: row.profile_id as string,
         token: row.token as string,
+        platform: row.platform as string,
       }));
 
-    if (targets.length === 0) {
+    // iPhone tokens go to APNs, Android tokens to FCM. Without FCM_SERVICE_ACCOUNT the
+    // Android ones are left alone (not sent, not deleted).
+    const fcmAccount = parseServiceAccount(Deno.env.get('FCM_SERVICE_ACCOUNT'));
+    const apnsTargets = targets.filter((t) => t.platform !== 'android');
+    const fcmTargets = fcmAccount ? targets.filter((t) => t.platform === 'android') : [];
+
+    if (apnsTargets.length === 0 && fcmTargets.length === 0) {
       return new Response(
         JSON.stringify({ sent: 0, failed: 0, skipped: profileIds.length }),
         { headers: { ...cors, 'Content-Type': 'application/json' } },
@@ -287,7 +295,7 @@ serve(async (req) => {
     const bundleId = Deno.env.get('APNS_BUNDLE_ID') ?? 'dev.matchgolf.app';
     const isProduction = Deno.env.get('APNS_ENV') === 'production';
 
-    if (!teamId || !keyId || !privateKey) {
+    if (apnsTargets.length > 0 && (!teamId || !keyId || !privateKey)) {
       console.error('send-push: APNs env vars not configured');
       return new Response(
         JSON.stringify({ error: 'Push notifications not configured' }),
@@ -295,7 +303,7 @@ serve(async (req) => {
       );
     }
 
-    const jwt = await signApnsJwt(teamId, keyId, privateKey);
+    const jwt = apnsTargets.length > 0 ? await signApnsJwt(teamId!, keyId!, privateKey!) : '';
     const apnsHost = isProduction
       ? 'https://api.push.apple.com'
       : 'https://api.sandbox.push.apple.com';
@@ -315,8 +323,8 @@ serve(async (req) => {
       type,
     });
 
-    const results = await Promise.all(
-      targets.map(async ({ profileId, token }) => {
+    const apnsSends = Promise.all(
+      apnsTargets.map(async ({ profileId, token }) => {
         try {
           const res = await fetch(`${apnsHost}/3/device/${token}`, {
             method: 'POST',
@@ -354,12 +362,27 @@ serve(async (req) => {
       }),
     );
 
-    // Remove dead tokens so we don't keep hammering APNs with known-bad ones.
+    const fcmSends = fcmAccount
+      ? sendFcm(fcmAccount, fcmTargets, {
+          title,
+          body,
+          type,
+          data: safeData,
+          collapseId,
+          ttlSeconds: expiration - Math.floor(Date.now() / 1000),
+        })
+      : Promise.resolve([]);
+
+    const [apnsResults, fcmResults] = await Promise.all([apnsSends, fcmSends]);
+    const results = [...apnsResults, ...fcmResults];
+
+    // Remove dead tokens so we don't keep hammering APNs/FCM with known-bad ones.
     // Delete from device_tokens directly (multi-device safe — unaffected devices
     // for the same profile are preserved).
-    const deadTokens = results
-      .filter((r) => r.reason && DEAD_TOKEN_REASONS.has(r.reason))
-      .map((r) => r.token);
+    const deadTokens = [
+      ...apnsResults.filter((r) => r.reason && DEAD_TOKEN_REASONS.has(r.reason)),
+      ...fcmResults.filter((r) => r.dead),
+    ].map((r) => r.token);
 
     if (deadTokens.length > 0) {
       const { error: clearErr } = await adminClient

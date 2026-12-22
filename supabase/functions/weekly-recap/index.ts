@@ -250,6 +250,8 @@ serve(async (req) => {
     adminClient
       .from('device_tokens')
       .select('profile_id, token')
+      // APNs only here: an Android (FCM) token sent to APNs looks dead and would be deleted.
+      .eq('platform', 'ios')
       .in('profile_id', profileIds),
   ]);
 
