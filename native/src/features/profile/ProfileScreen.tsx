@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -11,6 +12,8 @@ import { usePaywall, useSubscription } from '../subscription';
 import { managementUrl, presentCodeRedemptionSheet, restorePurchases } from '../../services/purchases';
 import { useProfileForm } from './useProfileForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { HomeCourseField } from './HomeCourseField';
+import { TeePicker } from './TeePicker';
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -30,17 +33,15 @@ export function ProfileScreen() {
           onChangeText={handicap => p.update({ handicap })} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.4" />
         <Field testID="profile-phone" label="Phone (so friends can find you)" value={p.form.phone} error={p.errors.phone}
           onChangeText={phone => p.update({ phone })} keyboardType="phone-pad" textContentType="telephoneNumber" />
-        <View style={{ gap: 4 }}>
-          <Text variant="label">Home course</Text>
-          <View style={styles.row}>
-            <Text variant="body" style={{ flex: 1 }} muted={!p.form.homeCourseName}>{p.form.homeCourseName ?? 'None set'}</Text>
-            {p.form.homeCourseId ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear home course" style={styles.link}
-                onPress={() => p.update({ homeCourseId: null, homeCourseName: null })}>
-                <Text variant="label" tone={color.forest}>Clear</Text>
-              </Pressable>
-            ) : null}
-          </View>
+        <Field testID="profile-email" label="Email (so friends can find you)" value={p.form.email} error={p.errors.email}
+          onChangeText={email => p.update({ email })} keyboardType="email-address" textContentType="emailAddress"
+          autoCapitalize="none" autoCorrect={false} placeholder="you@email.com" />
+        <HomeCourseField name={p.form.homeCourseName} hasCourse={!!p.form.homeCourseId}
+          onSelect={(homeCourseId, homeCourseName) => p.update({ homeCourseId, homeCourseName })}
+          onClear={() => p.update({ homeCourseId: null, homeCourseName: null })} />
+        <View style={{ gap: 6 }}>
+          <Text variant="label">Preferred tees</Text>
+          <TeePicker value={p.form.teePreference} onChange={teePreference => p.update({ teePreference })} />
         </View>
         <Text variant="caption" muted testID="profile-save-status">
           {p.status === 'saving' ? 'Saving…' : p.status === 'saved' ? 'Saved' : p.status === 'error' ? "Couldn't save. Check your connection." : 'Changes save automatically'}
@@ -133,6 +134,7 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
   const doSignOut = async () => { await unregisterDeviceToken(); await signOut(); };
   const doDelete = async () => {
     setDeleting(true); setError(null);
@@ -147,9 +149,9 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
       <MyGamesRow />
       <Text variant="label">Account</Text>
       <Card style={{ gap: 0 }}>
-        {([['Terms of Service', '/terms-of-service'], ['Privacy Policy', '/privacy-policy'], ['Support', '/support']] as const).map(([label, path]) => (
-          <Pressable key={label} accessibilityRole="link" accessibilityLabel={label} style={styles.linkRow}
-            onPress={() => router.push(path)}>
+        {LEGAL_LINKS.map(([label, path, id]) => (
+          <Pressable key={path} testID={id} accessibilityRole="link" accessibilityLabel={label} style={styles.linkRow}
+            onPress={() => router.push(path as never)}>
             <Text variant="body" style={{ flex: 1 }}>{label}</Text><Text variant="body" muted>›</Text>
           </Pressable>
         ))}
@@ -163,6 +165,12 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
     </View>
   );
 }
+
+const LEGAL_LINKS = [
+  ['Help and support', '/support', 'link-support'],
+  ['Privacy policy', '/privacy-policy', 'link-privacy'],
+  ['Terms of service', '/terms-of-service', 'link-terms'],
+] as const;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },

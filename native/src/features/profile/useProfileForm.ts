@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../supabase';
 import { diff, formFromRow, hasErrors, validateForm, type FieldErrors, type ProfileForm, type ProfileRow } from './model';
 
-const COLS = 'full_name, handicap, phone, home_course_id, home_course_name, friend_code';
+const COLS = 'full_name, handicap, phone, email, tee_preference, home_course_id, home_course_name, friend_code, avatar_url';
 const AUTOSAVE_MS = 800;
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -46,5 +46,6 @@ export function useProfileForm(userId: string | null) {
   }, [form, saved, userId]);
 
   const update = useCallback((p: Partial<ProfileForm>) => setForm(f => (f ? { ...f, ...p } : f)), []);
-  return { form, saved, errors, status, loadError, reload: load, update };
+  const setAvatar = useCallback((avatar_url: string) => setSaved(r => (r ? { ...r, avatar_url } : r)), []);
+  return { form, saved, errors, status, loadError, reload: load, update, setAvatar };
 }

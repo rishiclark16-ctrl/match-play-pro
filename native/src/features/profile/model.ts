@@ -1,61 +1,72 @@
 /**
  * Pure profile form model: validation, canonical form and dirty check.
- * Mirrors web src/pages/Profile.tsx + src/lib/validation.ts rules without
- * importing zod (not a native dependency). The DB trigger
- * normalize_profile_fields (P2.13b) canonicalises again server side.
+ * Mirrors web src/pages/Profile.tsx, using the shared zod rules in
+ * src/lib/validation.ts. The DB trigger normalize_profile_fields (P2.13b)
+ * canonicalises again server side.
  */
-export const MAX_NAME = 50;
-export const MAX_HANDICAP = 54;
-export const MIN_HANDICAP = -10;
+import { normalizePhone, sanitizeString, validateHandicap, validatePlayerName } from '@/lib/validation';
+
+export { normalizePhone };
+
+/** Same choices as web components/profile/TeePreferencePicker. */
+export const TEE_OPTIONS = [
+  { value: 'blue', label: 'Blue', dot: '#2563EB' },
+  { value: 'white', label: 'White', dot: '#FFFFFF' },
+  { value: 'gold', label: 'Gold', dot: '#EAB308' },
+  { value: 'red', label: 'Red', dot: '#DC2626' },
+] as const;
 
 export interface ProfileRow {
   full_name: string | null;
   handicap: number | null;
   phone: string | null;
+  email: string | null;
+  tee_preference: string | null;
   home_course_id: string | null;
   home_course_name: string | null;
   friend_code: string | null;
+  avatar_url: string | null;
 }
 
-export interface ProfileForm { name: string; handicap: string; phone: string; homeCourseId: string | null; homeCourseName: string | null }
-
-export type ProfilePatch = Pick<ProfileRow, 'full_name' | 'handicap' | 'phone' | 'home_course_id' | 'home_course_name'>;
-
-/** Same as web normalizePhone: digits only. */
-export function normalizePhone(input: string | null | undefined): string {
-  return (input ?? '').replace(/\D/g, '');
+export interface ProfileForm {
+  name: string; handicap: string; phone: string; email: string;
+  teePreference: string | null; homeCourseId: string | null; homeCourseName: string | null;
 }
 
-export function sanitizeName(input: string): string {
-  return input.replace(/<[^>]*>/g, '').replace(/[<>'"&]/g, '').trim();
-}
+export type ProfilePatch = Omit<ProfileRow, 'friend_code' | 'avatar_url'>;
 
 export function formFromRow(r: ProfileRow): ProfileForm {
   return {
     name: r.full_name ?? '',
     handicap: r.handicap == null ? '' : String(r.handicap),
     phone: r.phone ?? '',
+    email: r.email ?? '',
+    teePreference: r.tee_preference,
     homeCourseId: r.home_course_id,
     homeCourseName: r.home_course_name,
   };
 }
 
-export interface FieldErrors { name?: string; handicap?: string; phone?: string }
+export interface FieldErrors { name?: string; handicap?: string; phone?: string; email?: string }
 
 export function validateForm(f: ProfileForm): FieldErrors {
   const e: FieldErrors = {};
-  const name = sanitizeName(f.name);
-  if (!name) e.name = 'Name is required';
-  else if (name.length > MAX_NAME) e.name = `Name must be ${MAX_NAME} characters or less`;
+  const name = validatePlayerName(f.name.trim());
+  if (!name.success) e.name = name.error;
   const h = f.handicap.trim();
   if (h) {
-    const n = Number(h);
-    if (!/^[+-]?\d+(\.\d+)?$/.test(h) || Number.isNaN(n)) e.handicap = 'Handicap must be a number';
-    else if (n > MAX_HANDICAP) e.handicap = `Handicap cannot exceed ${MAX_HANDICAP}`;
-    else if (n < MIN_HANDICAP) e.handicap = `Handicap cannot be below ${MIN_HANDICAP}`;
+    // The shared schema reads "abc" as "no handicap"; reject it first.
+    if (!/^[+-]?\d+(\.\d+)?$/.test(h)) e.handicap = 'Handicap must be a number';
+    else {
+      const r = validateHandicap(h);
+      if (!r.success) e.handicap = r.error;
+    }
   }
   const p = normalizePhone(f.phone);
   if (p && (p.length < 7 || p.length > 15)) e.phone = 'Enter a full phone number';
+  const email = f.email.trim();
+  // Friend search matches the whole address, so don't save a half-typed one.
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Enter a full email address';
   return e;
 }
 
@@ -65,9 +76,11 @@ export function hasErrors(e: FieldErrors): boolean { return Object.keys(e).lengt
 export function canonical(f: ProfileForm): ProfilePatch {
   const h = f.handicap.trim() ? parseFloat(f.handicap) : NaN;
   return {
-    full_name: sanitizeName(f.name) || null,
+    full_name: sanitizeString(f.name) || null,
     handicap: Number.isNaN(h) ? null : Math.round(h * 10) / 10,
     phone: normalizePhone(f.phone) || null,
+    email: f.email.trim().toLowerCase() || null,
+    tee_preference: f.teePreference,
     home_course_id: f.homeCourseId,
     home_course_name: f.homeCourseId ? f.homeCourseName : null,
   };

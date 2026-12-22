@@ -1,0 +1,3 @@
+# `bun test ./src` in native/ without the web app's node_modules (see test-preload.js).
+[test]
+preload = ["./test-preload.js"]

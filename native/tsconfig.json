@@ -8,6 +8,7 @@
       "@/integrations/supabase/client": ["./src/watch/shims/supabase-client.ts"],
       "@capacitor/core": ["./src/watch/shims/capacitor-core.ts"],
       "@supabase/supabase-js": ["./node_modules/@supabase/supabase-js"],
+      "zod": ["./node_modules/zod"],
       "@/*": ["../src/*"]
     }
   },
