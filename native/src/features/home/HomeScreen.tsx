@@ -1,17 +1,23 @@
 import { unregisterDeviceToken } from '../push';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useRoundList, type RoundSummary } from '../../data';
 import { Text, Card, Button, HeroCard, HeroTile, EmptyState, LoadingState } from '../../ui';
 import { color, space } from '../../theme/tokens';
 import { splitHome, roundMeta } from './homeModel';
 import { ScanButton } from '../qr/ScanButton';
+import { TourModal } from '../tutorial/TourModal';
+import { APP_STEPS } from '../tutorial/copy';
+import { useTour } from '../tutorial/useTour';
 
 export function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
+  // Right after onboarding only, and once ever.
+  const { tour } = useLocalSearchParams<{ tour?: string }>();
+  const appTour = useTour('app', userId, tour === '1');
   const list = useRoundList();
   const open = (id: string) => router.push({ pathname: '/round/[id]', params: { id } });
 
@@ -83,6 +89,7 @@ export function HomeScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <TourModal visible={appTour.visible} steps={APP_STEPS} lastLabel="Let's Play! ⛳" onClose={appTour.close} />
     </View>
   );
 }

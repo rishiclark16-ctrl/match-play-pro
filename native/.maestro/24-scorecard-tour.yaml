@@ -1,0 +1,27 @@
+appId: dev.matchgolf.app
+name: "Tour - the scorecard tour opens once, Skip is remembered"
+tags: [scoring]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"tutorialsSeen":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "round-card-live"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+- extendedWaitUntil:
+    visible:
+      id: "tour-skip"
+    timeout: 20000
+- takeScreenshot: 24-scorecard-tour
+- tapOn:
+    id: "tour-skip"
+- extendedWaitUntil:
+    notVisible:
+      id: "tour-skip"
+    timeout: 10000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rpc/mark_tutorial_seen:POST') >= 0}

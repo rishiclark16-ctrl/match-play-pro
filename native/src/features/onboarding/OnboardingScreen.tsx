@@ -69,7 +69,7 @@ export function OnboardingScreen() {
     const ok = await saveProfile(userId, finishUpdate(a));
     if (!ok) { setSaving(false); setError('Failed to save profile. Please try again.'); return; }
     await seen.markOnboardedOnDevice(userId);
-    router.replace('/');
+    router.replace({ pathname: '/', params: { tour: '1' } });
   };
 
   const next = () => {

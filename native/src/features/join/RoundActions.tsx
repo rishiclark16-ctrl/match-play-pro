@@ -15,7 +15,11 @@ import { JoinQrLink } from '../qr/JoinQrLink';
 import { InviteSheet } from './InviteSheet';
 import { invitePrompted, markInvitePrompted } from './inviteStore';
 
-export function RoundActions({ data }: { data: RoundData }) {
+export function RoundActions({ data, holdInvite = false }: {
+  data: RoundData;
+  /** While the scorecard tour may still open, so two pop-ups never stack. */
+  holdInvite?: boolean;
+}) {
   const router = useRouter();
   const { userId } = useAuth();
   const { round, players } = data;
@@ -27,7 +31,7 @@ export function RoundActions({ data }: { data: RoundData }) {
   const inviteReady = isHost && !isDemo && round.status !== 'complete' && guests.length > 0;
 
   useEffect(() => {
-    if (!inviteReady) return;
+    if (!inviteReady || holdInvite) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       if (cancelled || (await invitePrompted(round.id)) || cancelled) return;
@@ -37,7 +41,7 @@ export function RoundActions({ data }: { data: RoundData }) {
     }, 900);
     return () => { cancelled = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once when ready
-  }, [inviteReady, round.id]);
+  }, [inviteReady, holdInvite, round.id]);
 
   const link = (label: string, testID: string, onPress: () => void) => (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}

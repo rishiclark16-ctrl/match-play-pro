@@ -7,6 +7,7 @@ import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } fr
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import type { RoundData, UseRound } from '../../data/contracts';
+import { useAuth } from '../../data/auth';
 import { color, font, moneyColor, radius, space, touch } from '../../theme/tokens';
 import { computeRoundMoney } from '../../engine';
 import { Button, HeroCard, Money, Sheet } from '../../ui';
@@ -21,6 +22,9 @@ import { useScorecardExtras } from './useScorecardExtras';
 import { PropBetSheet } from './PropBetSheet';
 import { GameSettingsSheet } from './GameSettingsSheet';
 import { BreakdownSheet } from './BreakdownSheet';
+import { TourModal } from '../tutorial/TourModal';
+import { scorecardSteps } from '../tutorial/copy';
+import { useTour } from '../tutorial/useTour';
 
 export { useDemoRound } from './useDemoRound';
 
@@ -54,6 +58,10 @@ function Card_({ data: loaded, stale, pendingCount, setScore: rawSetScore, finis
   setScore: UseRound['setScore']; finishRound: UseRound['finishRound']; saveGames: UseRound['saveGames'];
 }) {
   const [hole, setHole] = useState(() => openingHole(loaded));
+  const { userId } = useAuth();
+  // Once ever, on a real live card the golfer is part of (never demo or spectating).
+  const scorecardTour = useTour('scorecard', userId, !loaded.round.id.startsWith('demo') && loaded.round.status !== 'complete'
+    && (loaded.round.createdBy === userId || loaded.players.some(p => p.profileId === userId)), 800);
   const extras = useScorecardExtras(loaded, rawSetScore, saveGames, hole);
   const { data, setScore } = extras;
   const [betsOpen, setBetsOpen] = useState(false);
@@ -106,7 +114,7 @@ function Card_({ data: loaded, stale, pendingCount, setScore: rawSetScore, finis
           </Text>
           <TournamentButton roundId={data.round.id} />
         </View>
-        <RoundActions data={data} />
+        <RoundActions data={data} holdInvite={!scorecardTour.settled} />
         {(pendingCount > 0 || stale) && (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.limeTint, borderRadius: radius.button, padding: 12, marginBottom: 10 }}>
             <Text style={{ fontSize: 15, color: color.ink, fontFamily: font.medium, fontWeight: '500' }}>
@@ -166,6 +174,7 @@ function Card_({ data: loaded, stale, pendingCount, setScore: rawSetScore, finis
       </View>
 
       <BreakdownSheet visible={sheet} money={money} onClose={() => setSheet(false)} />
+      <TourModal visible={scorecardTour.visible} steps={scorecardSteps(data.players.map(p => p.name))} lastLabel="Start Scoring" onClose={scorecardTour.close} />
       <PropBetSheet visible={betsOpen} onClose={() => setBetsOpen(false)} roundId={data.round.id} hole={hole}
         players={data.players.map(p => ({ id: p.id, name: p.name }))} propBets={data.propBets} userId={extras.userId}
         canScore={canScore} onAdd={extras.addBet} onUpdate={extras.updateBet} />
