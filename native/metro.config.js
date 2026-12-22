@@ -17,7 +17,7 @@ const SHIMS = {
   '@capacitor/core': path.resolve(__dirname, 'src/watch/shims/capacitor-core.ts'),
 };
 
-config.watchFolders = [path.resolve(root, 'src')];
+config.watchFolders = [path.resolve(root, 'src'), path.resolve(root, 'supabase/functions/_shared')];
 config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (SHIMS[moduleName]) return { type: 'sourceFile', filePath: SHIMS[moduleName] };
