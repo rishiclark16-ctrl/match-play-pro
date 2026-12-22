@@ -11,8 +11,21 @@
       "bundleIdentifier": "dev.matchgolf.app",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "MATCH uses the microphone so you can say scores and rounds out loud."
-      }
+        "NSMicrophoneUsageDescription": "MATCH uses the microphone so you can say scores and rounds out loud.",
+        "CFBundleDisplayName": "MATCH Golf",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false
+        },
+        "NSCameraUsageDescription": "MATCH Golf needs camera access to scan QR codes for joining rounds",
+        "NSContactsUsageDescription": "MATCH Golf checks your contacts' email addresses and phone numbers against our server to find friends who already use the app. Contact data is not stored on our servers.",
+        "NSPhotoLibraryUsageDescription": "MATCH Golf needs photo access to set your profile picture",
+        "NSSpeechRecognitionUsageDescription": "MATCH Golf uses speech recognition for voice-activated score entry"
+      },
+      "associatedDomains": [
+        "applinks:matchgolf.dev",
+        "webcredentials:matchgolf.dev"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -59,7 +72,8 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud."
+          "microphonePermission": "MATCH uses the microphone so you can say scores and rounds out loud.",
+          "enableBackgroundPlayback": false
         }
       ]
     ],
