@@ -15,6 +15,15 @@ export interface LedgerEntry {
   roundDate?: string;
 }
 
+/**
+ * What a player is up (+) or down (-) on the tab. Paying a debt moves a negative
+ * balance up towards zero; being paid moves a positive balance down towards zero.
+ * (Before 2026-12-22 the signs were reversed, so settling doubled a debt.)
+ */
+export function netBalanceOf(p: { totalWon: number; totalLost: number; totalSettledOut: number; totalSettledIn: number }): number {
+  return p.totalWon + p.totalLost + p.totalSettledOut - p.totalSettledIn;
+}
+
 export interface Settlement {
   id: string;
   groupId: string;
@@ -197,20 +206,15 @@ export function useGroupLedger(groupId: string | null) {
 
       // Aggregate settlements per player
       for (const s of mappedSettlements) {
-        // from_profile_id paid out (money leaving their pocket)
-        const payer = ensurePlayer(s.fromProfileId);
-        payer.totalSettledOut -= s.amount;
-
-        // to_profile_id received money
-        const receiver = ensurePlayer(s.toProfileId);
-        receiver.totalSettledIn += s.amount;
+        // from_profile_id paid what they owed; to_profile_id was paid what they were owed.
+        ensurePlayer(s.fromProfileId).totalSettledOut += s.amount;
+        ensurePlayer(s.toProfileId).totalSettledIn += s.amount;
       }
 
       // Compute net balance and produce sorted array
       const balanceList = Object.values(balanceMap).map(p => ({
         ...p,
-        netBalance:
-          p.totalWon + p.totalLost + p.totalSettledOut + p.totalSettledIn,
+        netBalance: netBalanceOf(p),
       }));
 
       balanceList.sort((a, b) => b.netBalance - a.netBalance);
