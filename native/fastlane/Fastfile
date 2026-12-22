@@ -1,0 +1,129 @@
+# MATCH Golf - React Native (Expo) build -> TestFlight, no Mac.
+# Run from native/ after `expo prebuild` + `pod install`:
+#   BUNDLE_GEMFILE=../ios/App/Gemfile bundle exec fastlane native_beta
+# Used only by .github/workflows/native-testflight.yml (manual dispatch).
+# Mirrors ios/App/fastlane ci_beta (cloud-managed signing with the App Store Connect
+# API key, watch bundle id, IPA check) but works on the prebuilt native/ios project.
+# The Capacitor lane is untouched.
+
+require "base64"
+require "tmpdir"
+require "shellwords"
+require File.expand_path("../../ios/App/fastlane/watch_ipa_check", __dir__)
+
+default_platform(:ios)
+
+APP_IDENTIFIER = "dev.matchgolf.app"
+TEAM_ID = "YPMSN56J9D"
+WATCH_TARGET = "MatchWatch"
+WATCH_APP_IDENTIFIER = "dev.matchgolf.app.watchkitapp"
+WATCH_BUNDLE_ID_NAME = "MATCH Golf Watch"
+IOS_DIR = File.expand_path("../ios", __dir__)
+
+def native_project
+  proj = Dir[File.join(IOS_DIR, "*.xcodeproj")].first or UI.user_error!("No .xcodeproj in #{IOS_DIR}: run expo prebuild first")
+  ws = Dir[File.join(IOS_DIR, "*.xcworkspace")].first or UI.user_error!("No .xcworkspace in #{IOS_DIR}: run pod install first")
+  [proj, ws, File.basename(ws, ".xcworkspace")]
+end
+
+def app_target(project)
+  project.targets.find { |t| t.respond_to?(:product_type) && t.product_type == "com.apple.product-type.application" && t.name != WATCH_TARGET } ||
+    UI.user_error!("iPhone app target not found")
+end
+
+def register_watch_bundle_id!
+  return if Spaceship::ConnectAPI::BundleId.find(WATCH_APP_IDENTIFIER)
+
+  UI.important("Registering #{WATCH_APP_IDENTIFIER}")
+  Spaceship::ConnectAPI::BundleId.create(name: WATCH_BUNDLE_ID_NAME, platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS, identifier: WATCH_APP_IDENTIFIER)
+rescue StandardError => e
+  raise unless Spaceship::ConnectAPI::BundleId.find(WATCH_APP_IDENTIFIER)
+
+  UI.message("Watch bundle id registered meanwhile (#{e.message})")
+end
+
+# Sets MARKETING_VERSION / CURRENT_PROJECT_VERSION on the app and watch targets
+# (Apple requires them equal). Returns the version.
+def set_versions!(proj_path, build)
+  require "xcodeproj"
+  project = Xcodeproj::Project.open(proj_path)
+  app = app_target(project)
+  version = app.build_configurations.find { |c| c.name == "Release" }.build_settings["MARKETING_VERSION"].to_s.delete('"')
+  UI.user_error!("App target has no MARKETING_VERSION (app.json `version`)") if version.empty?
+  project.targets.select { |t| t == app || t.name == WATCH_TARGET }.each do |t|
+    t.build_configurations.each do |c|
+      c.build_settings["MARKETING_VERSION"] = version
+      c.build_settings["CURRENT_PROJECT_VERSION"] = build.to_s
+    end
+  end
+  project.save
+  [version, app.name, project.targets.any? { |t| t.name == WATCH_TARGET }]
+end
+
+platform :ios do
+  desc "Native (Expo) build: sign with cloud-managed signing and upload to TestFlight"
+  lane :native_beta do
+    setup_ci
+
+    key_p8 = ENV["ASC_KEY_P8"].to_s.strip
+    key_p8 = Base64.decode64(ENV.fetch("ASC_KEY_P8_BASE64")) if key_p8.empty?
+    UI.user_error!("App Store Connect key is not a .p8 private key") unless key_p8.include?("PRIVATE KEY")
+    api_key = app_store_connect_api_key(key_id: ENV.fetch("ASC_KEY_ID"), issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+                                        key_content: key_p8, is_key_content_base64: false, in_house: false)
+
+    proj_path, workspace, scheme = native_project
+    version, app_name, has_watch = set_versions!(proj_path, 0)
+
+    # The version must be above the live App Store version: an approved version's
+    # TestFlight train is closed ("Invalid Pre-Release Train").
+    app_store_build_number(api_key: api_key, app_identifier: APP_IDENTIFIER, live: true)
+    live = lane_context[SharedValues::LATEST_VERSION].to_s
+    if !live.empty? && Gem::Version.new(version) <= Gem::Version.new(live)
+      UI.user_error!("app.json version #{version} is not above the live App Store version #{live}. Bump `expo.version` in native/app.json.")
+    end
+
+    latest = latest_testflight_build_number(api_key: api_key, app_identifier: APP_IDENTIFIER, version: version, initial_build_number: 0)
+    next_build = latest.to_i + 1
+    set_versions!(proj_path, next_build)
+    UI.message("Building #{scheme} #{version} (#{next_build}); live is #{live.empty? ? 'unknown' : live}")
+
+    register_watch_bundle_id! if has_watch
+    UI.user_error!("Prebuilt project has no #{WATCH_TARGET} target (native/plugins/withWatchApp.js)") unless has_watch
+
+    key_path = File.join(Dir.tmpdir, "AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8")
+    File.write(key_path, key_p8)
+    auth_args = [
+      "-allowProvisioningUpdates",
+      "-authenticationKeyPath #{key_path.shellescape}",
+      "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID').shellescape}",
+      "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID').shellescape}"
+    ].join(" ")
+
+    update_code_signing_settings(path: proj_path, targets: [app_name, WATCH_TARGET], use_automatic_signing: true,
+                                 team_id: TEAM_ID, build_configurations: ["Release"])
+
+    build_app(
+      workspace: workspace,
+      scheme: scheme,
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: { signingStyle: "automatic", teamID: TEAM_ID },
+      xcargs: auth_args, # no export_xcargs: gym passes the key to -exportArchive itself
+      skip_profile_detection: true,
+      output_directory: File.expand_path("../build", __dir__),
+      output_name: "MatchNative.ipa",
+      clean: true
+    )
+
+    ipa = lane_context[SharedValues::IPA_OUTPUT_PATH]
+    app_dir = `unzip -Z1 #{ipa.shellescape}`.lines.map(&:strip).grep(%r{\APayload/[^/]+\.app/Info\.plist\z}).first.to_s.sub("/Info.plist", "")
+    errors, warnings, summary = WatchIpaCheck.check(ipa, watch_bundle_id: WATCH_APP_IDENTIFIER, app_dir: app_dir)
+    warnings.each { |w| UI.important("Watch app: #{w}") }
+    UI.user_error!("Watch app would fail validation, not uploaded:\n  - #{errors.join("\n  - ")}") unless errors.empty?
+    UI.success("IPA check: #{summary}")
+
+    upload_to_testflight(api_key: api_key, ipa: ipa, skip_waiting_for_build_processing: true,
+                         notify_external_testers: false, changelog: ENV["TESTFLIGHT_CHANGELOG"])
+    UI.success("MATCH (native) #{version} (#{next_build}) uploaded to TestFlight")
+  end
+end

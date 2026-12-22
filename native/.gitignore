@@ -42,3 +42,4 @@ yarn-error.*
 
 # Written by scripts/maestro-order.ts before a Maestro run
 .maestro/config.yaml
+/build/

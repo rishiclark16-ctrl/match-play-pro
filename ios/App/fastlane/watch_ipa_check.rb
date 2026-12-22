@@ -15,19 +15,23 @@ module WatchIpaCheck
   VERSION_KEYS = %w[CFBundleShortVersionString CFBundleVersion].freeze
 
   # Returns [errors, warnings, summary]: errors block the upload.
-  def self.check(ipa, watch_bundle_id:)
+  # app_dir: the iPhone app inside the IPA. Defaults to the Capacitor app's
+  # Payload/App.app; the Expo build (native/fastlane) passes its own, e.g. Payload/MATCH.app.
+  def self.check(ipa, watch_bundle_id:, app_dir: APP_DIR)
+    watch_dir = "#{app_dir}/Watch"
+    watch_app = "#{watch_dir}/MatchWatch.app"
     errors = []
     warnings = []
     return [["IPA not found at #{ipa.inspect}"], [], nil] unless ipa && File.file?(ipa)
 
     entries = list(ipa)
-    app = plist(ipa, "#{APP_DIR}/Info.plist", entries)
-    return [["#{APP_DIR}/Info.plist missing from the IPA"], [], nil] unless app
+    app = plist(ipa, "#{app_dir}/Info.plist", entries)
+    return [["#{app_dir}/Info.plist missing from the IPA"], [], nil] unless app
 
-    watch = plist(ipa, "#{WATCH_APP}/Info.plist", entries)
+    watch = plist(ipa, "#{watch_app}/Info.plist", entries)
     unless watch
-      found = entries.grep(%r{\A#{Regexp.escape(WATCH_DIR)}/[^/]+\.app/Info\.plist\z}).map { |e| e.split("/")[3] }
-      errors << "#{WATCH_APP} is not in the IPA (Watch folder has: #{found.empty? ? 'nothing' : found.join(', ')}). " \
+      found = entries.grep(%r{\A#{Regexp.escape(watch_dir)}/[^/]+\.app/Info\.plist\z}).map { |e| e.split("/")[3] }
+      errors << "#{watch_app} is not in the IPA (Watch folder has: #{found.empty? ? 'nothing' : found.join(', ')}). " \
                 "The App target must depend on MatchWatch and embed it (Embed Watch Content); run scripts/ios/add-watch-target.rb --check"
       return [errors, warnings, nil]
     end
@@ -45,9 +49,9 @@ module WatchIpaCheck
       errors << "watch WKCompanionAppBundleIdentifier is #{watch['WKCompanionAppBundleIdentifier'].inspect}, " \
                 "want the iPhone app's #{app['CFBundleIdentifier'].inspect}"
     end
-    errors << "#{WATCH_APP} is not signed (no _CodeSignature/CodeResources)" unless entries.include?("#{WATCH_APP}/_CodeSignature/CodeResources")
-    warnings << "#{WATCH_APP} has no embedded.mobileprovision" unless entries.include?("#{WATCH_APP}/embedded.mobileprovision")
-    warnings << "#{WATCH_APP} has no Assets.car (compiled app icon)" unless entries.include?("#{WATCH_APP}/Assets.car")
+    errors << "#{watch_app} is not signed (no _CodeSignature/CodeResources)" unless entries.include?("#{watch_app}/_CodeSignature/CodeResources")
+    warnings << "#{watch_app} has no embedded.mobileprovision" unless entries.include?("#{watch_app}/embedded.mobileprovision")
+    warnings << "#{watch_app} has no Assets.car (compiled app icon)" unless entries.include?("#{watch_app}/Assets.car")
 
     summary = "#{app['CFBundleIdentifier']} #{app['CFBundleShortVersionString']} (#{app['CFBundleVersion']}) embeds " \
               "#{watch['CFBundleIdentifier']} #{watch['CFBundleShortVersionString']} (#{watch['CFBundleVersion']})"
@@ -72,7 +76,8 @@ module WatchIpaCheck
 end
 
 if $PROGRAM_NAME == __FILE__
-  errors, warnings, summary = WatchIpaCheck.check(ARGV[0], watch_bundle_id: ARGV[1] || "dev.matchgolf.app.watchkitapp")
+  errors, warnings, summary = WatchIpaCheck.check(ARGV[0], watch_bundle_id: ARGV[1] || "dev.matchgolf.app.watchkitapp",
+                                                  app_dir: ARGV[2] || WatchIpaCheck::APP_DIR)
   warnings.each { |w| warn "warning: #{w}" }
   errors.each { |e| warn "error: #{e}" }
   puts summary if summary

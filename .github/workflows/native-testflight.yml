@@ -1,0 +1,121 @@
+name: Native TestFlight
+
+# Builds the React Native (Expo) app in native/, signs it with Apple's cloud-managed
+# signing and uploads it to TestFlight. MANUAL ONLY: the Capacitor app (testflight.yml)
+# is still what ships. Run it when the owner decides to switch (docs/native-migration.md,
+# "Shipping the native build"). Same secrets as testflight.yml: ASC_KEY_ID,
+# ASC_ISSUER_ID, ASC_KEY_P8 (or ASC_KEY_P8_BASE64); the key needs the Admin role.
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: 'What to test (shown to testers in TestFlight)'
+        required: false
+        default: 'React Native build of MATCH'
+
+# Shares Apple's build numbers with testflight.yml, but never queues behind it.
+concurrency:
+  group: native-testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      TESTFLIGHT_CHANGELOG: ${{ inputs.changelog }}
+      BUNDLE_GEMFILE: ${{ github.workspace }}/ios/App/Gemfile
+    steps:
+      - name: Check signing secrets
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || { [ -z "$ASC_KEY_P8" ] && [ -z "$ASC_KEY_P8_BASE64" ]; }; then
+            echo "::error::ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 are required (docs/testflight-ci.md)"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # Same as native.yml: Expo SDK 58's ExpoModulesJSI doesn't compile under 26.3.
+      # Never 26.2 (its export breaks projects with a watch target, FB21322904).
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Toolchain
+        run: |
+          xcodebuild -version && xcodebuild -showsdks | grep -E 'iphoneos|watchos'
+          if xcodebuild -version | grep -q '^Xcode 26\.2'; then echo "::error::Xcode 26.2 breaks watch export"; exit 1; fi
+
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.9 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: ios/App
+
+      - name: Install dependencies
+        working-directory: native
+        run: npm ci
+
+      - name: Gate (golden money rounds, iOS config parity, unit tests)
+        working-directory: native
+        run: |
+          bun scripts/check-engine.ts
+          bun scripts/check-ios-config.ts
+          bun test ./src
+
+      - name: Generate the iOS project (prebuild, production backend)
+        working-directory: native
+        env:
+          CI: "1"
+        run: |
+          # Production build: never the fake-backend URL native.yml uses.
+          unset EXPO_PUBLIC_SUPABASE_URL
+          npx expo prebuild --platform ios --clean
+          node plugins/withWatchApp.js --check ios
+          bun scripts/check-ios-config.ts --prebuilt ios
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            native/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-native-pods-${{ hashFiles('native/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-native-pods-
+
+      - name: Pod install
+        working-directory: native/ios
+        run: pod install --repo-update
+
+      - name: Watch target still in step after pod install
+        working-directory: native
+        run: node plugins/withWatchApp.js --check ios
+
+      # Every cloud-signed build makes a "Created via API" development certificate;
+      # Apple caps them (~10). Only those are revoked.
+      - name: Revoke old CI-made development certificates
+        run: node scripts/appstore/certs.mjs revoke-ci
+
+      - name: Build, sign, check the watch app, upload (fastlane native_beta)
+        working-directory: native
+        run: bundle exec fastlane native_beta
+
+      - name: Keep the IPA and dSYMs for 14 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MatchNative-ipa-${{ github.run_number }}
+          path: |
+            native/build/*.ipa
+            native/build/*.dSYM.zip
+          if-no-files-found: ignore
+          retention-days: 14
