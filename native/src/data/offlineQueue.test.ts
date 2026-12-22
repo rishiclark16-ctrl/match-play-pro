@@ -1,5 +1,5 @@
 /** The offline score queue end to end: AsyncStorage (in memory) + the replay used by useRound. */
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 
 const disk = new Map<string, string>();
 mock.module('@react-native-async-storage/async-storage', () => ({
@@ -19,27 +19,28 @@ const q = (playerId: string, holeNumber: number, strokes: number | null, at: num
 const flush = async (send: (e: Q) => Promise<void>) => replayQueue(await readQueue('r1'), send, removeFromQueue);
 const fail = (code?: string) => Object.assign(new Error('nope'), code ? { code } : {});
 
-beforeEach(() => disk.clear());
+/** Each test starts with an empty phone. */
+const test = (name: string, fn: () => Promise<void>) => it(name, () => { disk.clear(); return fn(); });
 
 describe('queue storage', () => {
-  it('two quick taps on different players are both kept', async () => {
+  test('two quick taps on different players are both kept', async () => {
     await Promise.all([addToQueue(q('a', 1, 4, 1)), addToQueue(q('b', 1, 5, 2))]);
     expect((await readQueue('r1')).map(e => e.playerId)).toEqual(['a', 'b']);
   });
-  it('keeps the latest per hole, including a clear; rounds are separate', async () => {
+  test('keeps the latest per hole, including a clear; rounds are separate', async () => {
     await addToQueue(q('a', 1, 4, 1));
     await addToQueue(q('a', 1, null, 2));
     await addToQueue(q('a', 1, 7, 1, 'r2'));
     expect(await readQueue('r1')).toEqual([q('a', 1, null, 2)]);
     expect(await readQueue('r2')).toEqual([q('a', 1, 7, 1, 'r2')]);
   });
-  it('a damaged queue reads as empty instead of throwing', async () => {
+  test('a damaged queue reads as empty instead of throwing', async () => {
     disk.set(queueKey('r1'), '{not json');
     expect(await readQueue('r1')).toEqual([]);
     await addToQueue(q('a', 1, 4, 1));
     expect(await readQueue('r1')).toHaveLength(1);
   });
-  it('round cache round-trips (as JSON: dates come back as strings)', async () => {
+  test('round cache round-trips (as JSON: dates come back as strings)', async () => {
     expect(await readCache('r1')).toBeNull();
     await writeCache('r1', { createdAt: new Date('2026-12-01T00:00:00Z') });
     expect(await readCache('r1')).toEqual({ createdAt: '2026-12-01T00:00:00.000Z' });
@@ -47,7 +48,7 @@ describe('queue storage', () => {
 });
 
 describe('replay', () => {
-  it('sends only the latest per hole and empties the queue', async () => {
+  test('sends only the latest per hole and empties the queue', async () => {
     await addToQueue(q('a', 1, 4, 1));
     await addToQueue(q('a', 1, 5, 2));
     await addToQueue(q('a', 2, 3, 3));
@@ -56,7 +57,7 @@ describe('replay', () => {
     expect(sent).toEqual([5, 3]);
     expect(await readQueue('r1')).toEqual([]);
   });
-  it('42501 is dropped and the rest still go', async () => {
+  test('42501 is dropped and the rest still go', async () => {
     await addToQueue(q('a', 1, 4, 1));
     await addToQueue(q('b', 1, 5, 2));
     const sent: string[] = [];
@@ -64,7 +65,7 @@ describe('replay', () => {
     expect(sent).toEqual(['b']);
     expect(await readQueue('r1')).toEqual([]);
   });
-  it('no signal keeps everything; the reconnect replay sends it', async () => {
+  test('no signal keeps everything; the reconnect replay sends it', async () => {
     await addToQueue(q('a', 1, 4, 1));
     await addToQueue(q('b', 1, 5, 2));
     let tries = 0;
@@ -77,7 +78,7 @@ describe('replay', () => {
     expect(sent).toEqual(['a', 'b']);
     expect(await readQueue('r1')).toEqual([]);
   });
-  it('a correction made while the old value is in flight stays queued', async () => {
+  test('a correction made while the old value is in flight stays queued', async () => {
     await addToQueue(q('a', 1, 4, 1));
     await flush(async () => { await addToQueue(q('a', 1, 6, 2)); });
     expect(await readQueue('r1')).toEqual([q('a', 1, 6, 2)]);
