@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RoundData, UseRound } from '../../data/contracts';
-import { Card, Chip, EmptyState, HeroCard, LoadingState, Money, ScreenHeader, Text } from '../../ui';
+import { Button, Card, Chip, EmptyState, HeroCard, LoadingState, Money, ScreenHeader, Text } from '../../ui';
 import { color, font, space } from '../../theme/tokens';
 import { TournamentButton } from '../tournament/TournamentButton';
 import { buildBoard, customRules, gameCards, leaderHeadline, scoreMix, standings, toParText, type Mode } from './model';
@@ -56,6 +56,10 @@ function Board({ data, stale }: { data: RoundData; stale: boolean }) {
     <Page title="Leaderboard" subtitle={data.round.courseName} right={badge}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: insets.bottom + 24, gap: space.row }}>
         <TournamentButton roundId={data.round.id} />
+        {data.round.id.startsWith('demo') ? null : (
+          <Button testID="leaderboard-chat" label="Round chat" variant="muted"
+            onPress={() => router.push(`/round/${data.round.id}/chat` as never)} />
+        )}
         {headline && leader ? (
           <HeroCard>
             <Text variant="label" tone={color.onForestMuted} numberOfLines={1}>{headline}</Text>

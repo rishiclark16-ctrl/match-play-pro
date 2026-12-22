@@ -5,11 +5,11 @@ import { blockedIdsFor, loadBlockedUsers, withoutBlocked } from '../../data/mode
 export interface FeedScore { playerId: string; profileId: string | null; name: string; total: number; holesPlayed: number }
 export interface FeedItem {
   roundId: string; courseName: string; completedAt: string; creatorId: string; creatorName: string;
-  participantIds: string[]; games: string[]; holes: number; scores: FeedScore[];
+  participantIds: string[]; games: string[]; comments: number; holes: number; scores: FeedScore[];
 }
 export interface RpcFeedRow {
   round_id: string; course_name: string; completed_at: string; creator_id: string; creator_name: string | null;
-  participant_ids?: string[] | null; games?: { type?: string }[] | null;
+  participant_ids?: string[] | null; comment_count?: number | null; games?: { type?: string }[] | null;
 }
 type ScoreRow = { round_id: string; player_id: string; strokes: number };
 type PlayerRow = { id: string; round_id: string; profile_id: string | null; name: string; is_ghost: boolean };
@@ -23,6 +23,7 @@ export function mapFeed(rows: RpcFeedRow[], players: PlayerRow[], scores: ScoreR
     creatorName: row.creator_name || 'A golfer',
     participantIds: row.participant_ids ?? [],
     games: [...new Set((Array.isArray(row.games) ? row.games : []).map((g) => g?.type).filter((t): t is string => !!t))],
+    comments: Number(row.comment_count ?? 0),
     holes: rounds.find((r) => r.id === row.round_id)?.holes ?? 18,
     scores: players.filter((p) => p.round_id === row.round_id && !p.is_ghost).map((p) => {
       const mine = scores.filter((s) => s.round_id === row.round_id && s.player_id === p.id);

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatGameType } from '@/lib/formatGameType';
 import { Card, Chip, Text } from '../../ui';
+import { FeedSocial, useFeedReactions } from '../round-social/FeedSocial';
 import { color, font, touch } from '../../theme/tokens';
 import { shortDate, type FeedItem } from './feed';
 import { MoreButton, Notice, SectionLabel } from './parts';
@@ -10,6 +11,7 @@ export function FeedTab({ items, failed, onRetry, userId, openProfile, onMore }:
   items: FeedItem[] | null; failed: boolean; onRetry: () => void; userId: string;
   openProfile: (id: string) => void; onMore: (s: Subject) => void;
 }) {
+  const reactions = useFeedReactions(items, userId);
   if (!items) return failed
     ? <Notice title="Couldn't load the feed" body="Check your signal." onRetry={onRetry} />
     : <Notice title="Loading…" />;
@@ -50,6 +52,7 @@ export function FeedTab({ items, failed, onRetry, userId, openProfile, onMore }:
               </Pressable>
             );
           })}
+          <FeedSocial roundId={item.roundId} index={n} me={userId} rows={reactions.rows} onToggle={reactions.toggle} comments={item.comments} />
         </Card>
       ))}
     </>

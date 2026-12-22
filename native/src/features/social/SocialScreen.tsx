@@ -1,5 +1,5 @@
 /** Social tab: Feed, Upcoming, Friends, Groups. */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../data';
@@ -39,6 +39,8 @@ export function SocialScreen() {
   const groups = useLoad(userId, () => loadGroups(supabase, me));
   const active = { feed, upcoming, friends, groups }[tab];
 
+  const feedItems = useMemo(() => feed.data && withoutBlocked(feed.data, blockedIds, (i) => i.creatorId), [feed.data, blockedIds]);
+
   if (!userId) return null;
   const openProfile = (id: string) => router.push(`/profile/${id}` as never);
   const refresh = async () => { setRefreshing(true); await active.reload(); setRefreshing(false); };
@@ -56,7 +58,7 @@ export function SocialScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ padding: space.gutter, gap: 10, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.forest} />}>
-        {tab === 'feed' && <FeedTab items={feed.data && withoutBlocked(feed.data, blockedIds, (i) => i.creatorId)}
+        {tab === 'feed' && <FeedTab items={feedItems}
           failed={feed.failed} onRetry={feed.reload} userId={userId} openProfile={openProfile} onMore={setSubject} />}
         {tab === 'upcoming' && <UpcomingTab rounds={upcoming.data && withoutBlocked(upcoming.data, blockedIds, (r) => r.creatorId)}
           failed={upcoming.failed} onRetry={upcoming.reload} />}
