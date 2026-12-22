@@ -1,0 +1,84 @@
+# AI Game Builder, personal format: Profile -> My games (Saturday Nassau already saved) ->
+# Build a new game -> describe -> parse-house-game ($5 Nassau, auto-press 2 down,
+# birdie bonus) -> confirm shows "4 of 4 selected" -> save -> edit the saved one.
+appId: dev.matchgolf.app
+name: "Builder - build, save and edit a personal game format"
+tags: [builder]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"formats":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element:
+      id: "profile-my-games"
+    direction: DOWN
+- tapOn:
+    id: "profile-my-games"
+- extendedWaitUntil:
+    visible:
+      id: "format-item-0"
+    timeout: 20000
+- assertVisible: ".*Saturday Nassau.*"
+- takeScreenshot: 15-my-games
+- scrollUntilVisible:
+    element:
+      id: "formats-build"
+    direction: DOWN
+- tapOn:
+    id: "formats-build"
+- extendedWaitUntil:
+    visible:
+      id: "builder-description"
+    timeout: 10000
+- tapOn:
+    id: "builder-description"
+- inputText: "Five dollar Nassau, auto press when two down, birdies pay a unit"
+- hideKeyboard
+- tapOn:
+    id: "builder-parse"
+- extendedWaitUntil:
+    visible:
+      id: "builder-confirm"
+    timeout: 20000
+- assertVisible:
+    id: "builder-found"
+    text: ".*4 of 4 selected.*"
+- takeScreenshot: 15-confirm
+- tapOn:
+    id: "builder-save"
+- extendedWaitUntil:
+    visible:
+      id: "builder-saved"
+    timeout: 15000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('personal_game_formats:POST') >= 0}
+- tapOn:
+    id: "builder-done"
+- extendedWaitUntil:
+    visible:
+      id: "format-item-0"
+    timeout: 20000
+- tapOn:
+    id: "format-item-0"
+- extendedWaitUntil:
+    visible:
+      id: "builder-edit"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "builder-edit-save"
+    direction: DOWN
+- tapOn:
+    id: "builder-edit-save"
+- extendedWaitUntil:
+    visible:
+      id: "formats-screen"
+    timeout: 15000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('personal_game_formats:PATCH') >= 0}

@@ -1,0 +1,66 @@
+# AI Game Builder, group house game (Pro): Social -> Groups -> Saturday Skins ->
+# Build the group's house game -> describe -> confirm -> save -> the group shows it -> edit.
+appId: dev.matchgolf.app
+name: "Builder - build and edit a group's house game"
+tags: [builder, social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"groups":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn: "Social.*"
+- tapOn: "Groups"
+- extendedWaitUntil:
+    visible:
+      id: "group-0"
+    timeout: 20000
+- tapOn:
+    id: "group-0"
+- extendedWaitUntil:
+    visible:
+      id: "group-build-house-game"
+    timeout: 20000
+- tapOn:
+    id: "group-build-house-game"
+- extendedWaitUntil:
+    visible:
+      id: "builder-description"
+    timeout: 10000
+- tapOn:
+    id: "builder-description"
+- inputText: "Five dollar Nassau, auto press when two down, birdies pay a unit"
+- hideKeyboard
+- tapOn:
+    id: "builder-parse"
+- extendedWaitUntil:
+    visible:
+      id: "builder-confirm"
+    timeout: 20000
+- assertVisible:
+    id: "builder-found"
+    text: ".*4 of 4 selected.*"
+- tapOn:
+    id: "builder-save"
+- extendedWaitUntil:
+    visible:
+      id: "builder-saved"
+    timeout: 15000
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('house_games:POST') >= 0}
+- takeScreenshot: 16-house-game-saved
+- tapOn:
+    id: "builder-done"
+- extendedWaitUntil:
+    visible:
+      id: "group-house-game"
+    timeout: 20000
+- tapOn:
+    id: "group-house-game"
+- extendedWaitUntil:
+    visible:
+      id: "builder-edit"
+    timeout: 15000
