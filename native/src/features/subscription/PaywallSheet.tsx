@@ -3,12 +3,15 @@
  * plus Restore and Terms / Privacy links. Savings are rounded down.
  */
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Sheet, Text } from '../../ui';
 import { color, font, radius, touch } from '../../theme/tokens';
 import * as purchases from '../../services/purchases';
 import type { PurchaseOffering, PurchasePackage } from './model';
 import { PRIVACY_URL, PRO_FEATURES, PURCHASE_PENDING_MESSAGE, TERMS_URL, annualSavingsPercent, paywallHeadline } from './model';
+
+// Purchases are iPhone only (services/purchases); Android has no Play products yet.
+const CAN_BUY = Platform.OS === 'ios';
 
 interface Props { visible: boolean; feature?: string; onClose: () => void; onUnlocked: () => void; onPending: () => void }
 
@@ -66,27 +69,37 @@ export function PaywallSheet({ visible, feature, onClose, onUnlocked, onPending 
         ))}
       </ScrollView>
 
-      <View style={styles.plans} testID="paywall-plans">
-        {annual && <PlanCard selected={plan === 'annual'} onPress={() => setPlan('annual')} title="Yearly"
-          price={annual.localizedPrice + ' / year'} badge={savings > 0 ? `Save ${savings}%` : undefined} />}
-        {monthly && <PlanCard selected={plan === 'monthly'} onPress={() => setPlan('monthly')} title="Monthly"
-          price={monthly.localizedPrice + ' / month'} />}
-        {!annual && !monthly && (
-          <Text muted>{loadingOffers ? 'Loading plans…' : "Plans can't be loaded right now. Check your connection and try again."}</Text>
-        )}
-      </View>
+      {!CAN_BUY ? (
+        <>
+          <Text muted>MATCH Pro can't be bought in the Android app yet. If you already have Pro, sign in with that account.</Text>
+          <Button label="Done" onPress={onClose} />
+        </>
+      ) : (
+        <>
+          <View style={styles.plans} testID="paywall-plans">
+            {annual && <PlanCard selected={plan === 'annual'} onPress={() => setPlan('annual')} title="Yearly"
+              price={annual.localizedPrice + ' / year'} badge={savings > 0 ? `Save ${savings}%` : undefined} />}
+            {monthly && <PlanCard selected={plan === 'monthly'} onPress={() => setPlan('monthly')} title="Monthly"
+              price={monthly.localizedPrice + ' / month'} />}
+            {!annual && !monthly && (
+              <Text muted>{loadingOffers ? 'Loading plans…' : "Plans can't be loaded right now. Check your connection and try again."}</Text>
+            )}
+          </View>
 
-      {pending && <Text accessibilityLiveRegion="polite">{PURCHASE_PENDING_MESSAGE}</Text>}
-      {message && <Text tone={color.loss} accessibilityLiveRegion="polite">{message}</Text>}
-      {pending ? <Button label="Done" onPress={onClose} /> : (
-        <Button label={chosen ? `Continue · ${chosen.localizedPrice}` : 'Continue'} onPress={buy}
-          disabled={!chosen || busy !== null} loading={busy === 'buy'} />
+          {pending && <Text accessibilityLiveRegion="polite">{PURCHASE_PENDING_MESSAGE}</Text>}
+          {message && <Text tone={color.loss} accessibilityLiveRegion="polite">{message}</Text>}
+          {pending ? <Button label="Done" onPress={onClose} /> : (
+            <Button label={chosen ? `Continue · ${chosen.localizedPrice}` : 'Continue'} onPress={buy}
+              disabled={!chosen || busy !== null} loading={busy === 'buy'} />
+          )}
+          <Text variant="caption" muted style={{ textAlign: 'center' }}>
+            Renews automatically until cancelled. Cancel any time in Settings.
+          </Text>
+        </>
       )}
-      <Text variant="caption" muted style={{ textAlign: 'center' }}>
-        Renews automatically until cancelled. Cancel any time in Settings.
-      </Text>
+
       <View style={styles.links}>
-        <LinkButton label={busy === 'restore' ? 'Restoring…' : 'Restore purchases'} onPress={restore} disabled={busy !== null} />
+        {CAN_BUY && <LinkButton label={busy === 'restore' ? 'Restoring…' : 'Restore purchases'} onPress={restore} disabled={busy !== null} />}
         <LinkButton label="Terms of Use" onPress={() => Linking.openURL(TERMS_URL).catch(() => {})} />
         <LinkButton label="Privacy Policy" onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
       </View>
