@@ -38,6 +38,25 @@ export function removeSent(queue: QueuedScore[], sent: QueuedScore): QueuedScore
   return queue.filter(q => !(q.playerId === sent.playerId && q.holeNumber === sent.holeNumber && q.at <= sent.at));
 }
 
+/**
+ * Sends queued entries in order, removing each once the server has it. An RLS
+ * refusal (not a scorekeeper) will never succeed, so it is dropped rather than
+ * retried forever; any other failure stops the replay until the next trigger.
+ */
+export async function replayQueue(
+  entries: QueuedScore[],
+  send: (e: QueuedScore) => Promise<unknown>,
+  remove: (e: QueuedScore) => Promise<unknown>,
+): Promise<void> {
+  for (const e of entries) {
+    try { await send(e); } catch (err) {
+      if ((err as { code?: string })?.code === '42501') { await remove(e); continue; }
+      break;
+    }
+    await remove(e);
+  }
+}
+
 /** Scores saved on this phone but not on the server override the server's. */
 export function withPending(roundId: string, scores: Score[], queue: QueuedScore[]): Score[] {
   const pending = latestPerHole(queue.filter(q => q.roundId === roundId));

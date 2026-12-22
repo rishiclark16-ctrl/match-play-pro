@@ -19,7 +19,7 @@ import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import { useAuth } from './auth';
 import { useWatchPartyBroadcast } from './useWatchPartyBroadcast';
 import { trackHoleScored } from '../services/analytics';
-import { applyRealtime, applyScore, canScoreFor, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
+import { applyRealtime, applyScore, canScoreFor, replayQueue, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
 import { addToQueue, readCache, readQueue, removeFromQueue, writeCache } from './storage';
 
 type Raw = Omit<RoundData, 'canScore'> & { createdBy: string | null; scorekeeperIds: string[] };
@@ -102,15 +102,7 @@ export function useRound(roundId: string): UseRound {
     if (flushing.current) return;
     flushing.current = true;
     try {
-      for (const e of await readQueue(roundId)) {
-        try { await send(e); } catch (err) {
-          // RLS refusal (not a scorekeeper) will never succeed: drop it rather than retry forever.
-          const code = (err as { code?: string })?.code;
-          if (code === '42501') { await removeFromQueue(e); continue; }
-          break;
-        }
-        await removeFromQueue(e);
-      }
+      await replayQueue(await readQueue(roundId), send, removeFromQueue);
       setPendingCount((await readQueue(roundId)).length);
     } finally { flushing.current = false; }
   }, [roundId, send]);
