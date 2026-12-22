@@ -5,7 +5,6 @@
     "16": "pending wave 6/7",
     "17": "pending wave 6/7",
     "18": "pending wave 6/7",
-    "19": "pending wave 6/7",
     "20": "pending wave 6/7",
     "21": "pending wave 6/7",
     "22": "pending wave 6/7"
@@ -71,6 +70,10 @@
     "/profile": "no flow yet: pending wave 6/7",
     "/groups/[id]": "no flow yet: pending wave 6/7",
     "/watch/[roundId]": "no flow yet: pending wave 6/7",
-    "/dev/ui": "developer-only UI kit, linked from Home in __DEV__ builds"
+    "/dev/ui": "developer-only UI kit, linked from Home in __DEV__ builds",
+    "/round/[id]/chat": [
+      "19-round-chat.yaml"
+    ],
+    "/round/[id]/comments": "Opened from feed cards; no flow yet (shares ThreadScreen with chat, covered by 19-round-chat.yaml)."
   }
 }
