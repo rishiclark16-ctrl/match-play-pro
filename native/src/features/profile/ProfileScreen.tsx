@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../data';
 import { supabase } from '../../supabase';
 import { Button, Card, Chip, EmptyState, LoadingState, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { NotificationSettings, unregisterDeviceToken } from '../push';
 import { usePaywall, useSubscription } from '../subscription';
-import { PRIVACY_URL, TERMS_URL } from '../subscription/model';
 import { managementUrl, presentCodeRedemptionSheet, restorePurchases } from '../../services/purchases';
 import { useProfileForm } from './useProfileForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
-
-export const SUPPORT_URL = 'https://matchgolf.info/support';
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -131,6 +129,7 @@ function PlanCard() {
 }
 
 function Account({ signOut }: { signOut: () => Promise<void> }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,9 +146,9 @@ function Account({ signOut }: { signOut: () => Promise<void> }) {
     <View style={{ gap: 8, marginTop: 8 }}>
       <Text variant="label">Account</Text>
       <Card style={{ gap: 0 }}>
-        {[['Terms of Service', TERMS_URL], ['Privacy Policy', PRIVACY_URL], ['Support', SUPPORT_URL]].map(([label, url]) => (
+        {([['Terms of Service', '/terms-of-service'], ['Privacy Policy', '/privacy-policy'], ['Support', '/support']] as const).map(([label, path]) => (
           <Pressable key={label} accessibilityRole="link" accessibilityLabel={label} style={styles.linkRow}
-            onPress={() => Linking.openURL(url).catch(() => {})}>
+            onPress={() => router.push(path)}>
             <Text variant="body" style={{ flex: 1 }}>{label}</Text><Text variant="body" muted>›</Text>
           </Pressable>
         ))}
