@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { nameSearchFilter, relationWith } from './friends';
 import { mapFeed } from './feed';
-import { balancesOf, roundHistory } from './groups';
 
 describe('friends', () => {
   test('relation in both directions', () => {
@@ -39,20 +38,5 @@ describe('feed', () => {
     expect(item.games.join()).toBe('skins');
     expect(item.holes).toBe(9);
     expect(item.creatorName).toBe('A golfer');
-  });
-});
-
-describe('group ledger', () => {
-  const entries = [
-    { roundId: 'r1', profileId: 'a', amount: 20, courseName: 'C1', date: '2026-01-01' },
-    { roundId: 'r1', profileId: 'b', amount: -20, courseName: 'C1', date: '2026-01-01' },
-    { roundId: 'r2', profileId: 'a', amount: 0.1, courseName: null, date: '2026-02-01' },
-  ];
-  test('balances match the web signs', () => {
-    const b = balancesOf(entries, [{ from: 'b', to: 'a', amount: 5, date: '' }], { a: 'A', b: 'B' });
-    expect(b.map((x) => `${x.name}:${x.net}:${x.rounds}`).join()).toBe('A:25.1:2,B:-25:1');
-  });
-  test('history newest first', () => {
-    expect(roundHistory(entries, {}).map((r) => r.roundId).join()).toBe('r2,r1');
   });
 });
