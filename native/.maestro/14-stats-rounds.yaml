@@ -45,5 +45,7 @@ tags: [stats, rounds]
     visible:
       id: "dashboard-grid"
     timeout: 20000
+- tapOn:
+    id: "dashboard-tab-money"
 - assertVisible: ".*Sam Carter.*\\+\\$22.*"
 - takeScreenshot: 13-dashboard

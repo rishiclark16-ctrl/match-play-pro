@@ -22,6 +22,15 @@ describe('dashboard', () => {
     expect(d.holes.length).toBe(18);
     expect(d.parOut + (d.parIn ?? 0)).toBe(d.parTotal);
   });
+  test('hole yardages add up', () => {
+    const data = demoCompleteData();
+    const holeInfo = data.round.holeInfo.map(h => ({ ...h, yardage: 100 + h.number }));
+    const d = buildDashboard({ ...data, round: { ...data.round, holeInfo } });
+    expect(d.yards!.cells[0]).toBe(101);
+    expect((d.yards!.out ?? 0) + (d.yards!.in ?? 0)).toBe(d.yards!.total);
+    const none = buildDashboard({ ...data, round: { ...data.round, holeInfo: holeInfo.map(h => ({ ...h, yardage: undefined })) } });
+    expect(none.yards).toBeNull();
+  });
   test('short names', () => { expect(shortName('Jack Turner')).toBe('Jack T.'); expect(shortName('Cher')).toBe('Cher'); });
 });
 

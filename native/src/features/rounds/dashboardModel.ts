@@ -6,8 +6,11 @@ import { computeRoundMoney } from '../../engine';
 import type { RoundData } from '../../data/contracts';
 
 export interface DashRow { id: string; name: string; short: string; cells: (number | null)[]; out: number | null; in: number | null; total: number; money: number }
+export interface HoleTotals { cells: (number | null)[]; out: number | null; in: number | null; total: number | null }
 export interface Dashboard {
   courseName: string; holes: number[]; pars: number[]; parOut: number; parIn: number | null; parTotal: number;
+  /** Null when the course has no yardages / handicap indexes. */
+  yards: HoleTotals | null; handicaps: (number | null)[] | null;
   rows: DashRow[]; complete: boolean;
 }
 
@@ -33,9 +36,15 @@ export function buildDashboard(data: RoundData): Dashboard {
     };
   });
   const parTotal = pars.reduce((a, b) => a + b, 0);
+  const info = new Map(data.round.holeInfo.map(h => [h.number, h]));
+  const yardCells = holes.map(h => info.get(h)?.yardage ?? null);
+  const hcpCells = holes.map(h => info.get(h)?.handicap ?? null);
+  const yards = yardCells.some(y => y != null)
+    ? { cells: yardCells, out: split ? sum(yardCells.slice(0, 9)) : null, in: split ? sum(yardCells.slice(9)) : null, total: sum(yardCells) }
+    : null;
   return {
     courseName: data.round.courseName, holes, pars,
     parOut: split ? pars.slice(0, 9).reduce((a, b) => a + b, 0) : parTotal, parIn: split ? pars.slice(9).reduce((a, b) => a + b, 0) : null,
-    parTotal, rows, complete: data.round.status === 'complete',
+    parTotal, yards, handicaps: hcpCells.some(h => h != null) ? hcpCells : null, rows, complete: data.round.status === 'complete',
   };
 }

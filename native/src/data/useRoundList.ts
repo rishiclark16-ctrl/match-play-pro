@@ -5,6 +5,7 @@ import { supabase } from '../supabase';
 import type { LoadState, RoundSummary } from './contracts';
 import { useAuth } from './auth';
 import { buildRoundSummaries } from './roundSummary';
+import { onRoundsChanged } from './roundEvents';
 
 export function useRoundList(limit = 20): LoadState<RoundSummary[]> & { refresh: () => void } {
   const { userId } = useAuth();
@@ -42,6 +43,7 @@ export function useRoundList(limit = 20): LoadState<RoundSummary[]> & { refresh:
   }, [userId, limit]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => onRoundsChanged(load), [load]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => { if (s === 'active') load(); });
     return () => sub.remove();

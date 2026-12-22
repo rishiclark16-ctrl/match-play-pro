@@ -297,6 +297,12 @@ export function handleRequest(state: MockState, req: MockRequest): MockResponse 
         const gone = new Set(filterRows(tables.group_members ?? [], u));
         tables.group_members = tables.group_members.filter(r => !gone.has(r));
       }
+      // Deleting a round returns the removed rows, so the app can tell it happened.
+      if (method === 'DELETE' && m[1] === 'rounds') {
+        const gone = filterRows(tables.rounds, u);
+        tables.rounds = tables.rounds.filter(r => !gone.includes(r));
+        return ok(gone);
+      }
       // PATCH returns the updated rows, like PostgREST with return=representation.
       if (method === 'PATCH' && req.body && typeof req.body === 'object') {
         const rows = filterRows(tables[m[1]] ?? [], u);
