@@ -24,6 +24,8 @@ mock.module('expo-notifications', () => ({
   getDevicePushTokenAsync: async () => ({ data: deviceToken }),
 }));
 mock.module('../supabase', () => ({
+  // Every export of ../supabase: bun shares module mocks across test files on CI.
+  SUPABASE_URL: 'https://example.supabase.co', SUPABASE_KEY: 'anon',
   supabase: {
     from: (table: string) => ({
       upsert: async (row: unknown, opts: unknown) => { writes.push([table, 'upsert', row, opts]); return { error: dbError }; },

@@ -26,6 +26,8 @@ mock.module('react-native-purchases', () => ({
   },
 }));
 mock.module('../supabase', () => ({
+  // Every export of ../supabase: bun shares module mocks across test files on CI.
+  SUPABASE_URL: 'https://example.supabase.co', SUPABASE_KEY: 'anon',
   supabase: {
     auth: { refreshSession: async () => { calls.push(['refresh']); return refresh; } },
     functions: { invoke: async (name: string, opts: unknown) => { calls.push([name, opts]); return invoke(); } },

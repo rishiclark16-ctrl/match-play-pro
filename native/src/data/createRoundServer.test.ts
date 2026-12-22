@@ -3,7 +3,9 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { GameConfig, HoleInfo } from '@/types/golf';
 
 mock.module('expo-crypto', () => ({ randomUUID: () => 'unused' }));
-mock.module('../supabase', () => ({ supabase: {} }));
+mock.module('../supabase', () => ({
+  // Every export of ../supabase: bun shares module mocks across test files on CI.
+  SUPABASE_URL: 'https://example.supabase.co', SUPABASE_KEY: 'anon', supabase: {} }));
 
 const { createRound } = await import('./createRound');
 const { makeJoinCode } = await import('./createRoundRows');
