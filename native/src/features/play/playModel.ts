@@ -1,9 +1,9 @@
+import { canTeeOff, type RoundDraft } from '@/lib/roundPlan/buildDraft';
 /**
  * Pure helpers for the native "say it and play" screen. The round logic itself
  * is shared (@/lib/roundPlan); this only maps a reviewed draft to createRound's
  * input, the way src/hooks/useRoundBuilder.ts teeOff does (keep in step).
  */
-import type { RoundDraft } from '@/lib/roundPlan/buildDraft';
 import type { DraftFix } from '@/lib/roundPlan/types';
 import { stakeLabel, GAME_LABEL } from '@/lib/roundPlan/games';
 import type { GameConfig } from '@/types/golf';
@@ -83,4 +83,20 @@ export function teamPairings(players: { key: string; name: string }[]): { label:
     const others = rest.filter(o => o.key !== p.key);
     return { label: `${first(a.name)} & ${first(p.name)}`, sub: `vs ${others.map(o => first(o.name)).join(' & ')}`, teams: [[a.key, p.key], others.map(o => o.key)] };
   });
+}
+
+/** `ai_round_drafted` properties, as in the web's useRoundBuilder (codes and counts only). */
+export function draftedProps(d: RoundDraft, source: string, ms: number): Record<string, string | number | boolean | string[]> {
+  return {
+    source,
+    ms,
+    issues: d.issues.length,
+    issue_codes: [...new Set(d.issues.map(i => i.code ?? 'other'))],
+    not_set_up: [...new Set(d.notes.map(n => n.why))],
+    not_a_round: !!d.notARound,
+    assumptions: d.assumptions.length,
+    players: d.players.length,
+    games: d.games.map(g => g.type),
+    ready: canTeeOff(d),
+  };
 }

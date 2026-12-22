@@ -13,6 +13,7 @@ import type { DraftFix } from '@/lib/roundPlan/types';
 import { Button, Card, Chip, Sheet, Text } from '../../ui';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { usePaywall } from '../subscription';
+import { track } from '../../services/analytics';
 import { useRoundBuilder } from './useRoundBuilder';
 import { TeamPickSheet } from './TeamPickSheet';
 import { EXAMPLES, STAKE_QUICK, courseNameFor, fixAction, gameLine } from './playModel';
@@ -30,9 +31,10 @@ export function PlayScreen() {
   const [teamKey, setTeamKey] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
-  const onFix = (f: DraftFix) => {
+  const onFix = (f: DraftFix, code: string) => {
     const a = fixAction(f);
     setHint(null);
+    track('ai_round_fix', { code, fix: f.open ?? 'apply' });
     if (a.kind === 'apply') void b.update(a.fix.apply!);
     else if (a.kind === 'course') setCourseOpen(true);
     else if (a.kind === 'stake') setStakeKey(a.key);
@@ -133,7 +135,7 @@ function Composer({ text, setText, thinking, ready, failure, onSubmit, bottom }:
 }
 
 function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, onStake, onAgain, bottom }: {
-  draft: RoundDraft; creating: boolean; failure: string | null; hint: string | null; onFix: (f: DraftFix) => void; onTeeOff: () => void;
+  draft: RoundDraft; creating: boolean; failure: string | null; hint: string | null; onFix: (f: DraftFix, code: string) => void; onTeeOff: () => void;
   onCourse: () => void; onStake: (key: string) => void; onAgain: () => void; bottom: number;
 }) {
   if (d.notARound) {
@@ -154,7 +156,7 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
           <View key={i.key ?? `${i.field}-${n}`} testID="play-issue" style={{ backgroundColor: '#FDECEA', borderRadius: radius.card, padding: 14, gap: 8 }}>
             <Text tone={color.loss}>{i.message}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {(i.fixes ?? []).map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f)} />)}
+              {(i.fixes ?? []).map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f, i.code ?? 'other')} />)}
             </View>
           </View>
         ))}
@@ -189,7 +191,7 @@ function Review({ draft: d, creating, failure, hint, onFix, onTeeOff, onCourse, 
                 <Text variant="caption" muted>{note.message}</Text>
                 {note.fixes.length ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                    {note.fixes.map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f)} />)}
+                    {note.fixes.map(f => <Chip key={f.label} label={f.label} onPress={() => onFix(f, note.why)} />)}
                   </View>
                 ) : null}
               </Card>

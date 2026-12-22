@@ -9,7 +9,7 @@ import { supabase } from '../../supabase';
 import { useAuth, createRound } from '../../data';
 import { useSubscription } from '../subscription';
 import { requestPushPermission } from '../push';
-import { trackRoundCreated } from '../../services/analytics';
+import { track, trackRoundCreated } from '../../services/analytics';
 import { generateId } from '@/types/golf';
 import { localParse } from '@/lib/roundPlan/localParse';
 import { planRoundWithAI, reportPlanFallback, type InvokePlanRound } from '@/lib/planRoundClient';
@@ -18,7 +18,7 @@ import { mergeOverrides } from '@/lib/roundPlan/overrides';
 import type { PlanSource, RoundPlan } from '@/lib/roundPlan/types';
 import type { FriendLike } from '@/lib/roundPlan/names';
 import { searchCoursesApi, getCourseDetailsApi } from './courseApi';
-import { draftToCreateInput } from './playModel';
+import { draftToCreateInput, draftedProps } from './playModel';
 
 export type BuilderPhase = 'idle' | 'thinking' | 'review' | 'creating';
 const PUSH_ASKED_KEY = 'match.push_asked_after_first_round';
@@ -85,14 +85,17 @@ export function useRoundBuilder() {
     setPhase('thinking');
     setFailure(null);
     overridesRef.current = {};
+    const started = Date.now();
     const result = await planRoundWithAI(clean, deps.friends.map(f => f.name), { invoke: invokePlanRound });
     if (result.fallback) reportPlanFallback(result.fallback, { isOnline: () => true });
     const plan = result.plan ?? localParse(clean);
     const source: PlanSource = result.plan ? 'ai' : 'local';
     planRef.current = { plan, text: clean, source };
     try {
-      setDraft(await buildDraft(plan, clean, source, deps));
+      const d = await buildDraft(plan, clean, source, deps);
+      setDraft(d);
       setPhase('review');
+      track('ai_round_drafted', draftedProps(d, source, Date.now() - started));
     } catch {
       setFailure("Couldn't set that up. Try again.");
       setPhase('idle');
@@ -115,6 +118,7 @@ export function useRoundBuilder() {
     setFailure(null);
     const res = await createRound(draftToCreateInput(draft, generateId()));
     if (res.ok) {
+      track('ai_round_started', { source: draft.source, games: draft.games.map(g => g.type), players: draft.players.length });
       trackRoundCreated({ roundId: res.roundId, guests: draft.players.filter((p, i) => i > 0 && !p.profileId).length, holes: draft.holes, playerCount: draft.players.length, gameTypes: draft.games.map(g => g.type), hasStakes: draft.games.some(g => (g.stakes ?? 0) > 0) });
       void askPushOnce(userId);
       return res.roundId;

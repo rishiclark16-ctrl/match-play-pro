@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import { buildDraft, canTeeOff, type DraftDeps } from '@/lib/roundPlan/buildDraft';
 import { localParse } from '@/lib/roundPlan/localParse';
-import { draftToCreateInput, fixAction, teamPairings, gameLine } from './playModel';
+import { draftToCreateInput, fixAction, teamPairings, gameLine, draftedProps } from './playModel';
 import { buildRoundRows } from '../../data/createRoundRows';
 
 const holes = Array.from({ length: 18 }, (_, i) => ({ par: 4, yardage: 380, handicap: i + 1 }));
@@ -44,5 +44,18 @@ describe('teamPairings', () => {
     expect(out.map(o => o.label)).toEqual(['Sam & Jack', 'Sam & Mike', 'Sam & Tim']);
     expect(out[1].teams).toEqual([['p0', 'p2'], ['p1', 'p3']]);
     expect(teamPairings(ps.slice(0, 3))).toEqual([]);
+  });
+});
+
+describe('draftedProps', () => {
+  it('sends codes and counts, never names or the sentence', () => {
+    const d = {
+      issues: [{ field: 'course', message: 'Sonoma with Jack', code: 'course_missing' }, { field: 'games', message: 'x' }],
+      notes: [{ said: 'closest to the pin', why: 'side_bet', message: '', fixes: [] }],
+      assumptions: ['a'], players: [{ name: 'Jack' }], games: [{ type: 'skins' }], notARound: false,
+    } as never;
+    const props = draftedProps(d, 'ai', 1200);
+    expect(props).toMatchObject({ source: 'ai', ms: 1200, issues: 2, issue_codes: ['course_missing', 'other'], not_set_up: ['side_bet'], players: 1, games: ['skins'], ready: false });
+    expect(JSON.stringify(props)).not.toContain('Jack');
   });
 });
