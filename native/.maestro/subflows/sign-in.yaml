@@ -1,11 +1,25 @@
-# Email sign-in. The fake backend accepts golf1234 for sam@example.com.
+# Email sign-in from the landing screen. The fake backend accepts golf1234 for sam@example.com.
 # Needs the testIDs listed in docs/native-migration.md ("Auth").
 appId: dev.matchgolf.app
 ---
 - extendedWaitUntil:
     visible:
-      id: "auth-email"
+      id: "auth-open-signin"
     timeout: 60000
+# A first tap right after launch can be missed: tap again while the form isn't up.
+- tapOn:
+    id: "auth-open-signin"
+- runFlow:
+    when:
+      notVisible:
+        id: "auth-email"
+    commands:
+      - tapOn:
+          id: "auth-open-signin"
+- extendedWaitUntil:
+    visible:
+      id: "auth-email"
+    timeout: 15000
 - tapOn:
     id: "auth-email"
 - inputText: "sam@example.com"
