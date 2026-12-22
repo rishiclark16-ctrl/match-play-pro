@@ -11,6 +11,7 @@ import { MicButton, appendTranscript } from '../voice';
 import { canTeeOff, type RoundDraft } from '@/lib/roundPlan/buildDraft';
 import type { DraftFix } from '@/lib/roundPlan/types';
 import { Button, Card, Chip, Sheet, Text } from '../../ui';
+import { useAndroidBack } from '../../ui/useAndroidBack';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { usePaywall } from '../subscription';
 import { track } from '../../services/analytics';
@@ -51,6 +52,9 @@ export function PlayScreen() {
   };
 
   const back = () => (b.phase === 'review' ? b.reset() : router.canGoBack() ? router.back() : router.replace('/'));
+
+  // Android back leaves the review for the composer, and does nothing while teeing off.
+  useAndroidBack(b.phase === 'review' || b.phase === 'creating', () => { if (b.phase === 'review') b.reset(); });
 
   return (
     <KeyboardAvoidingView testID="play-screen" behavior="padding" style={{ flex: 1, backgroundColor: color.ground }}>

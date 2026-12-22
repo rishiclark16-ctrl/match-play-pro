@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../data';
 import { Button, LoadingState, ScreenHeader, Text } from '../../ui';
+import { useAndroidBack } from '../../ui/useAndroidBack';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { claimSeat, lookupRound, openSeats, watchAsSpectator, type Seat } from './joinData';
 import { CODE_LENGTH, cleanCode, isValidCode } from './model';
@@ -79,6 +80,9 @@ export function JoinScreen({ initialCode }: { initialCode?: string }) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     openRound(roundId);
   };
+
+  // Android back leaves the seat picker for the code entry.
+  useAndroidBack(!!seats, () => { setSeats(null); setError(null); });
 
   if (status !== 'signed_in') return <LoadingState />;
 

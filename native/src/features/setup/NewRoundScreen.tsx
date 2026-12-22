@@ -10,6 +10,7 @@ import { SavedFormatPicker } from '../builder/SavedFormatPicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { generateId } from '@/types/golf';
 import { Button, Card, Chip, Text } from '../../ui';
+import { useAndroidBack } from '../../ui/useAndroidBack';
 import { color, font, radius, space, touch } from '../../theme/tokens';
 import { usePaywall, useSubscription } from '../subscription';
 import { useNewRound } from './useNewRound';
@@ -45,6 +46,9 @@ export function NewRoundScreen() {
     else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
+
+  // Android back steps back through the wizard; while the round is being created it does nothing.
+  useAndroidBack(step !== STEPS[0] || r.creating, () => { if (!r.creating) back(); });
 
   const addPlayer = (p: { name: string; handicap: number | null; profileId?: string }) => {
     if (!s) return;
