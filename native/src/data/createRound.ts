@@ -4,6 +4,7 @@
  */
 import * as Crypto from 'expo-crypto';
 import { supabase } from '../supabase';
+import { notifyFriendsRoundStarted } from './roundPush';
 import { buildRoundRows, isAuthErrorLike, makeJoinCode, type CreateRoundInput, type CreateRoundResult } from './createRoundRows';
 
 type Client = typeof supabase;
@@ -39,5 +40,10 @@ export async function createRound(input: CreateRoundInput, client: Client = supa
       body: { profileIds: rows.inviteeProfileIds, title: "You're teeing off ⛳", body: `Added to a round at ${input.courseName}`, data: { roundId, route: `/round/${roundId}` }, type: 'roundInvites' },
     }).catch(() => undefined);
   }
+  // Not awaited: the golfer goes straight to the scorecard.
+  void notifyFriendsRoundStarted(client, {
+    userId, roundId, courseName: input.courseName, creatorName: input.players[0]?.name,
+    playerProfileIds: input.players.flatMap(p => (p.profileId ? [p.profileId] : [])),
+  });
   return { ok: true, roundId, joinCode };
 }

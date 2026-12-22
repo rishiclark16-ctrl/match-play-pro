@@ -17,6 +17,7 @@ import type { GameConfig } from '../engine';
 import { finishRoundOnServer, type FinishClient } from './finishRound';
 import { saveRoundGames, type SaveGamesClient } from '@/lib/saveRoundGames';
 import { useAuth } from './auth';
+import { useWatchPartyBroadcast } from './useWatchPartyBroadcast';
 import { trackHoleScored } from '../services/analytics';
 import { applyRealtime, applyScore, canScoreFor, uniqueChannelName, withPending, type QueuedScore } from './scoreQueue';
 import { addToQueue, readCache, readQueue, removeFromQueue, writeCache } from './storage';
@@ -171,6 +172,11 @@ export function useRound(roundId: string): UseRound {
     setRaw(prev => prev && before ? { ...prev, round: { ...prev.round, games: before } } : prev);
     return { ok: false, message: res.message };
   }, [roundId]);
+
+  useWatchPartyBroadcast(
+    !!raw && raw.round.status !== 'complete' && raw.scores.length > 0 && canScoreFor(userId, raw.createdBy, raw.scorekeeperIds, raw.players),
+    roundId, raw?.round.courseName, raw?.players,
+  );
 
   const state: LoadState<RoundData> = useMemo(() => {
     if (raw) {

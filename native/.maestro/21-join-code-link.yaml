@@ -24,10 +24,20 @@ tags: [join, links]
 - takeScreenshot: 21-join-link
 - tapOn:
     id: "seat-watch"
+# Sam hosts this round and Tim is a guest, so the invite sheet opens once.
 - extendedWaitUntil:
     visible:
-      id: "scorecard-hole-13"
-    timeout: 20000
+      id: "invite-done"
+    timeout: 30000
+- tapOn:
+    id: "invite-done"
+- tapOn:
+    id: "scorecard-join-qr"
+- extendedWaitUntil:
+    visible: "Join this round"
+    timeout: 10000
+- takeScreenshot: 21-round-qr
+- tapOn: "Close"
 - openLink: "matchgolf://friends"
 - runFlow: subflows/accept-open-link.yaml
 - extendedWaitUntil:
