@@ -880,6 +880,9 @@ Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
 - 3.6 is approved (READY_FOR_SALE), so its TestFlight train is closed. **`MARKETING_VERSION` 3.7** on `main` for App and MatchWatch (all four build configs; the watch IPA check needs them equal). 3.7 carries tournaments (P3.31) to App Review; the merge starts a TestFlight 3.7 build.
 - **3.7 (9) uploaded to TestFlight** (run 51063069723, started by the merge; IPA check "embeds dev.matchgolf.app.watchkitapp 3.7 (9)") and **submitted for App Review 2026-12-22 13:29 UTC** (App Store task `submit-release` run 51069375485, `build_number` 9, `app_version` 3.7): submission `b5ed11ad`, WAITING_FOR_REVIEW, automatic release, screenshots (incl. watch) uploaded. What's New: "New: tournaments. Start one, share the code, and every group adds its round. One leaderboard across all the groups, net, gross or Stableford, with the entry pot split by place. Each group still keeps its own games and settle-up."
 
+- **Website (2026-12-22):** matchgolf.info home has a "Hole 2½ · Tournaments" section (`matchgolf` PR #4, `src/components/site/TournamentDemo.tsx`): a looping motion graphic of three groups scoring into one net leaderboard, then the $240 pot (12 × $20) split 50/30/20 using `defaultPayouts` and the tie rule (a tie for 2nd shares $60/$60). Live after the Workers build.
+- **Tournament promo text** is queued: the scheduled 3.7 approval check sets `appstore/listing.json` `promotionalText` and runs `listing-promo` once 3.7 is READY_FOR_SALE.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
