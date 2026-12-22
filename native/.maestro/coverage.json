@@ -1,0 +1,76 @@
+{
+  "_doc": "Every route file under native/src/app (except _layout) is listed here by its route: either the flows that reach it, or a written reason. 'expected' holds flow numbers that may be named before their file exists. src/maestroCoverage.test.ts enforces this.",
+  "expected": {
+    "15": "pending wave 6/7",
+    "16": "pending wave 6/7",
+    "17": "pending wave 6/7",
+    "18": "pending wave 6/7",
+    "19": "pending wave 6/7",
+    "20": "pending wave 6/7",
+    "21": "pending wave 6/7",
+    "22": "pending wave 6/7"
+  },
+  "routes": {
+    "/": [
+      "02-sign-in.yaml",
+      "03-score-entry.yaml",
+      "07-say-it-and-play.yaml"
+    ],
+    "/sign-in": [
+      "02-sign-in.yaml",
+      "03-score-entry.yaml",
+      "12-join-seat.yaml"
+    ],
+    "/engine-check": [
+      "01-engine-check.yaml"
+    ],
+    "/play": [
+      "07-say-it-and-play.yaml"
+    ],
+    "/new-round": [
+      "10-manual-setup.yaml"
+    ],
+    "/round/[id]": [
+      "03-score-entry.yaml",
+      "04-wolf-pick.yaml",
+      "05-clear-score.yaml",
+      "06-finish-round.yaml",
+      "13-invite-group.yaml"
+    ],
+    "/round/[id]/complete": [
+      "09-results.yaml"
+    ],
+    "/round/[id]/dashboard": [
+      "14-stats-rounds.yaml"
+    ],
+    "/round/[id]/leaderboard": [
+      "13-invite-group.yaml"
+    ],
+    "/rounds": [
+      "14-stats-rounds.yaml"
+    ],
+    "/stats": [
+      "14-stats-rounds.yaml"
+    ],
+    "/social": [
+      "11-social.yaml"
+    ],
+    "/profile/[id]": [
+      "11-social.yaml"
+    ],
+    "/join": [
+      "12-join-seat.yaml"
+    ],
+    "/tournament/new": [
+      "08-tournament.yaml"
+    ],
+    "/tournament/[id]": [
+      "08-tournament.yaml"
+    ],
+    "/join/[code]": "no flow: same screen as /join (flow 12 uses the ?code= form)",
+    "/profile": "no flow yet: pending wave 6/7",
+    "/groups/[id]": "no flow yet: pending wave 6/7",
+    "/watch/[roundId]": "no flow yet: pending wave 6/7",
+    "/dev/ui": "developer-only UI kit, linked from Home in __DEV__ builds"
+  }
+}

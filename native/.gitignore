@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Written by scripts/maestro-order.ts before a Maestro run
+.maestro/config.yaml
