@@ -62,6 +62,10 @@ export function HomeScreen() {
             <Text variant="caption" muted>"Sonoma with Jack and Mike, $5 Nassau"</Text>
           </Card>
         </Pressable>
+        <Pressable testID="home-setup-by-hand" accessibilityRole="button" accessibilityLabel="Set up a round by hand"
+          onPress={() => router.push('/new-round')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'center' }}>
+          <Text variant="label" tone={color.forest}>Set up by hand</Text>
+        </Pressable>
         {body}
         {__DEV__ ? (
           <View style={{ gap: space.row, marginTop: 16 }}>

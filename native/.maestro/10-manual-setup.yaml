@@ -1,0 +1,76 @@
+# Manual setup: Home -> Set up by hand -> search "sonoma", pick the course + a tee ->
+# add Jack (friend) and Pat (guest) -> Skins -> Start round -> the new scorecard.
+# Checks the round and players were saved.
+appId: dev.matchgolf.app
+name: "Setup - set up a round by hand"
+tags: [setup]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "home-setup-by-hand"
+- extendedWaitUntil:
+    visible:
+      id: "setup-course-input"
+    timeout: 10000
+- tapOn:
+    id: "setup-course-input"
+- inputText: "sonoma"
+- hideKeyboard
+- tapOn:
+    id: "setup-course-search"
+- extendedWaitUntil:
+    visible:
+      id: "setup-course-0"
+    timeout: 15000
+- tapOn:
+    id: "setup-course-0"
+- extendedWaitUntil:
+    visible:
+      id: "setup-tee-0"
+    timeout: 15000
+- tapOn:
+    id: "setup-tee-0"
+- takeScreenshot: 10-course
+- tapOn:
+    id: "setup-next"
+- extendedWaitUntil:
+    visible:
+      id: "setup-player-0"
+    timeout: 10000
+- tapOn:
+    id: "setup-friend-u-jack"
+    optional: true
+- tapOn:
+    id: "setup-guest-input"
+- inputText: "Pat"
+- hideKeyboard
+- tapOn:
+    id: "setup-guest-add"
+- assertVisible: ".*Pat.*"
+- takeScreenshot: 10-players
+- tapOn:
+    id: "setup-next"
+- tapOn:
+    id: "setup-game-skins"
+- takeScreenshot: 10-games
+- tapOn:
+    id: "setup-start"
+# First round from this phone may ask for notifications (iOS alert).
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-hole-1"
+    timeout: 30000
+- takeScreenshot: 10-scorecard
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('rounds:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('players:POST') >= 0}
