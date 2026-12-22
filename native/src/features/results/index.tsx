@@ -16,6 +16,7 @@ import { shareViewAsImage } from './shareImage';
 import { rematchText } from './rematch';
 import { reviewCandidate } from './review';
 import { useReviewPrompt } from './useReviewPrompt';
+import { useBigSettlementNotifier } from './useBigSettlementNotifier';
 import { buildResults, dollars, formatMoney, resultsShareText, type Results } from './model';
 
 export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
@@ -30,6 +31,7 @@ export function ResultsScreen({ roundId, useRoundHook, onViewScorecard }: {
   const { userId } = useAuth();
   const data = state.status === 'ready' ? state.data : null;
   const again = useMemo(() => (data ? rematchText(data, userId) : null), [data, userId]);
+  useBigSettlementNotifier(data, results, state.status === 'ready' && state.stale);
   useReviewPrompt(useMemo(() => (data && results ? reviewCandidate(data, results.settlements, userId) : null), [data, results, userId]));
   if (state.status === 'loading') {
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
