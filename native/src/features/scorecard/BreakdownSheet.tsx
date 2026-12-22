@@ -11,7 +11,7 @@ export function BreakdownSheet({ visible, money, onClose }: { visible: boolean; 
   const [view, setView] = useState<'player' | 'game'>('player');
   const games = moneyByGame(money);
   const tab = (v: 'player' | 'game', label: string) => (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: view === v }} onPress={() => setView(v)} testID={`breakdown-${v}`}
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: view === v }} accessibilityLabel={label} onPress={() => setView(v)} testID={`breakdown-${v}`}
       style={{ flex: 1, minHeight: touch.min, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: view === v ? color.forest : color.muted }}>
       <Text style={{ fontSize: 15, fontFamily: font.semibold, color: view === v ? color.onForest : color.ink }}>{label}</Text>
     </Pressable>

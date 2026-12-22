@@ -9,7 +9,7 @@ export { Card } from '../../ui';
 function StrokeDots({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <View style={{ flexDirection: 'row', gap: 4, marginLeft: 6 }} accessibilityLabel={`${n} stroke${n > 1 ? 's' : ''}`}>
+    <View accessible style={{ flexDirection: 'row', gap: 4, marginLeft: 6 }} accessibilityLabel={`${n} stroke${n > 1 ? 's' : ''}`}>
       {Array.from({ length: n }, (_, i) => <View key={i} style={styles.dot} />)}
     </View>
   );
@@ -32,10 +32,12 @@ export function PlayerScoreRow({ row, par, canScore, onStep, onClear }: {
         disabled={!canScore || row.score == null}
         onLongPress={onClear}
         accessible
+        accessibilityRole={canScore && row.score != null ? 'button' : 'text'}
         accessibilityLabel={`${row.name} ${row.score ?? 'no score'}`}
         accessibilityHint={canScore && row.score != null ? 'Long press to clear the score' : undefined}
         accessibilityActions={canScore && row.score != null ? [{ name: 'clear', label: 'Clear score' }] : undefined}
         onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'clear') onClear(); }}
+        style={{ minWidth: 46, minHeight: 46 }}
       >
         <ScoreMark strokes={row.score ?? undefined} par={par} />
       </Pressable>

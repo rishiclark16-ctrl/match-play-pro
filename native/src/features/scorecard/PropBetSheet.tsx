@@ -12,9 +12,9 @@ import type { Result } from './roundWrites';
 
 const AMOUNTS = [1, 2, 5, 10];
 
-function Pill({ label, active, onPress, testID, dim }: { label: string; active?: boolean; onPress: () => void; testID?: string; dim?: boolean }) {
+function Pill({ label, active, onPress, testID, dim, spoken }: { spoken?: string; label: string; active?: boolean; onPress: () => void; testID?: string; dim?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!active }} onPress={onPress} testID={testID}
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityState={{ selected: !!active }} onPress={onPress} testID={testID}
       style={{ minHeight: touch.min, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center',
         backgroundColor: active ? color.forest : color.muted, opacity: dim ? 0.6 : 1 }}>
       <Text style={{ fontSize: 15, fontFamily: font.semibold, color: active ? color.onForest : color.ink }}>{label}</Text>
@@ -78,7 +78,7 @@ export function PropBetSheet({ visible, onClose, roundId, hole, players, propBet
             <Text style={{ fontSize: 15, fontFamily: font.semibold, color: color.ink }}>Add a bet</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {betTemplates().map(t => (
-                <Pill key={t.type} testID={`side-bet-pick-${t.type}`} label={`${t.icon} ${t.label}${t.pro && !isPro ? ' · Pro' : ''}`}
+                <Pill key={t.type} testID={`side-bet-pick-${t.type}`} label={`${t.icon} ${t.label}${t.pro && !isPro ? ' · Pro' : ''}`} spoken={`${t.label}${t.pro && !isPro ? ', Pro' : ''}`}
                   dim={t.pro && !isPro} onPress={() => pick(t.type)} />
               ))}
             </View>
@@ -89,7 +89,7 @@ export function PropBetSheet({ visible, onClose, roundId, hole, players, propBet
           <View style={{ gap: 10 }}>
             <Text style={{ fontSize: 17, fontFamily: font.bold, color: color.ink }}>{getPropBetLabel(type)}</Text>
             {type === 'custom' && (
-              <TextInput value={desc} onChangeText={setDesc} placeholder="What's the bet?" maxLength={80} testID="side-bet-description"
+              <TextInput value={desc} onChangeText={setDesc} placeholder="What's the bet?" maxLength={80} testID="side-bet-description" accessibilityLabel="Describe the bet" placeholderTextColor={color.mutedText}
                 style={{ minHeight: touch.min, borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.surface, paddingHorizontal: 12, fontSize: 16, color: color.ink }} />
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>

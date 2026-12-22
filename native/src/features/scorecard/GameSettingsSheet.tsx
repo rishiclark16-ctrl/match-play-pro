@@ -4,8 +4,8 @@
  * Web: GameSettingsSheet + ManageScorekeepersSheet (keep in step).
  */
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Sheet } from '../../ui';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Button, Sheet, SwitchRow } from '../../ui';
 import { color, font, radius, touch } from '../../theme/tokens';
 import type { GameConfig, Player } from '@/types/golf';
 import type { WriteResult } from '../../data/contracts';
@@ -55,11 +55,8 @@ export function GameSettingsSheet({ visible, onClose, roundId, games, players, i
                 style={{ width: 80, minHeight: touch.min, borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline, paddingHorizontal: 10, fontSize: 17, color: color.ink, textAlign: 'right' }} />
             </View>
             {togglesFor(g).map(t => (
-              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', minHeight: touch.min }}>
-                <Text style={{ flex: 1, fontSize: 15, color: color.ink }}>{TOGGLE_LABEL[t]}</Text>
-                <Switch accessibilityLabel={`${gameName(g)}: ${TOGGLE_LABEL[t]}`} value={!!g[t]} trackColor={{ true: color.forest }}
-                  onValueChange={v => setDraft(d => updateGame(d, i, { [t]: v } as Partial<GameConfig>))} />
-              </View>
+              <SwitchRow key={t} label={TOGGLE_LABEL[t]} accessibilityLabel={`${gameName(g)}: ${TOGGLE_LABEL[t]}`} value={!!g[t]}
+                onValueChange={v => setDraft(d => updateGame(d, i, { [t]: v } as Partial<GameConfig>))} />
             ))}
           </View>
         ))}
@@ -71,11 +68,8 @@ export function GameSettingsSheet({ visible, onClose, roundId, games, players, i
             {others.map(p => {
               const on = !!p.profileId && keepers.includes(p.profileId);
               return (
-                <Pressable key={p.id} disabled={!p.profileId} onPress={() => toggleKeeper(p, !on)} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: !p.profileId }}
-                  style={{ flexDirection: 'row', alignItems: 'center', minHeight: touch.min }}>
-                  <Text style={{ flex: 1, fontSize: 15, color: p.profileId ? color.ink : color.mutedText }}>{p.name}{p.profileId ? '' : ' · guest'}</Text>
-                  <Switch value={on} disabled={!p.profileId} trackColor={{ true: color.forest }} onValueChange={v => toggleKeeper(p, v)} />
-                </Pressable>
+                <SwitchRow key={p.id} label={`${p.name}${p.profileId ? '' : ' · guest'}`} accessibilityLabel={`${p.name} keeps score`}
+                  value={on} disabled={!p.profileId} onValueChange={v => toggleKeeper(p, v)} />
               );
             })}
           </View>

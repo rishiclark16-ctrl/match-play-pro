@@ -9,7 +9,7 @@ import * as Haptics from 'expo-haptics';
 import type { RoundData, UseRound } from '../../data/contracts';
 import { useAuth } from '../../data/auth';
 import { color, font, moneyColor, radius, space, touch } from '../../theme/tokens';
-import { computeRoundMoney } from '../../engine';
+import { computeRoundMoney, formatMoney } from '../../engine';
 import { Button, HeroCard, Money, Sheet } from '../../ui';
 import { holeView, liveMoney, openingHole, shortName, stepScore, totalHolesOf, type LiveMoney } from './model';
 import { Card, PlayerScoreRow, styles as s } from './parts';
@@ -38,12 +38,12 @@ function Body({ roundId, useRoundHook, onFinished }: { roundId: string; useRound
   const { state, setScore, pendingCount, finishRound, saveGames } = useRoundHook(roundId);
   const insets = useSafeAreaInsets();
   if (state.status === 'loading') {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator color={color.forest} size="large" /></View>;
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ground }}><ActivityIndicator accessibilityLabel="Loading" color={color.forest} size="large" /></View>;
   }
   if (state.status === 'error') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: color.ground }}>
-        <Text style={{ fontSize: 20, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>Couldn't load this round</Text>
+        <Text accessibilityRole="header" style={{ fontSize: 20, fontFamily: font.bold, fontWeight: '700', color: color.ink }}>Couldn't load this round</Text>
         <Text style={{ fontSize: 16, color: color.mutedText, marginTop: 8, textAlign: 'center' }}>{state.message}</Text>
         <Button label="Try again" variant="forest" onPress={state.retry} style={{ marginTop: 20 }} />
       </View>
@@ -165,8 +165,8 @@ function Card_({ data: loaded, stale, pendingCount, setScore: rawSetScore, finis
             <Text style={{ fontSize: 16, fontFamily: font.semibold, color: color.mutedText }}>The scorekeeper finishes the round</Text>
           </View>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => go(hole + 1)}
-            style={({ pressed }) => ({ height: touch.cta, borderRadius: radius.cta, alignItems: 'center', justifyContent: 'center',
+          <Pressable accessibilityRole="button" accessibilityLabel={`Next hole · ${hole + 1}`} onPress={() => go(hole + 1)}
+            style={({ pressed }) => ({ minHeight: touch.cta, borderRadius: radius.cta, alignItems: 'center', justifyContent: 'center',
               backgroundColor: view.complete ? color.forest : color.ink, opacity: pressed ? 0.85 : 1 })}>
             <Text style={{ fontSize: 18, fontFamily: font.bold, fontWeight: '700', color: color.onForest }}>{`Next hole · ${hole + 1}`}</Text>
           </Pressable>
@@ -196,7 +196,7 @@ function NavButton({ label, glyph, onPress, disabled }: { label: string; glyph: 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
       style={{ width: touch.min + 4, height: touch.min + 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : 1 }}>
-      <Text style={{ color: color.onForest, fontSize: 26, lineHeight: 30, fontWeight: '600' }}>{glyph}</Text>
+      <Text allowFontScaling={false} style={{ color: color.onForest, fontSize: 26, lineHeight: 30, fontWeight: '600' }}>{glyph}</Text>
     </Pressable>
   );
 }
@@ -204,8 +204,8 @@ function NavButton({ label, glyph, onPress, disabled }: { label: string; glyph: 
 function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; total: number; par: number; yards?: number; si?: number; onPrev: () => void; onNext: () => void }) {
   const stat = (label: string, value: string | number) => (
     <View style={{ flex: 1 }}>
-      <Text style={{ color: color.onForestMuted, fontSize: 13, fontFamily: font.medium, fontWeight: '500' }}>{label}</Text>
-      <Text style={[s.num, { color: color.onForest, fontSize: 24 }]}>{value}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ color: color.onForestMuted, fontSize: 13, fontFamily: font.medium, fontWeight: '500' }}>{label}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[s.num, { color: color.onForest, fontSize: 24 }]}>{value}</Text>
     </View>
   );
   return (
@@ -214,7 +214,7 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
         <NavButton label="Previous hole" glyph="‹" onPress={onPrev} disabled={hole <= 1} />
         <View style={{ flex: 1, alignItems: 'center' }} accessible accessibilityRole="header" accessibilityLabel={`Hole ${hole} of ${total}`} testID={`scorecard-hole-${hole}`}>
           <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>Hole</Text>
-          <Text style={[s.num, { color: color.lime, fontSize: 72, lineHeight: 80, fontFamily: font.extrabold, fontWeight: '800' }]}>{hole}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={[s.num, { color: color.lime, fontSize: 72, lineHeight: 80, fontFamily: font.extrabold, fontWeight: '800' }]}>{hole}</Text>
           <Text style={{ color: color.onForestMuted, fontSize: 14, fontFamily: font.medium, fontWeight: '500' }}>of {total}</Text>
         </View>
         <NavButton label="Next hole" glyph="›" onPress={onNext} disabled={hole >= total} />
@@ -229,8 +229,9 @@ function Hero({ hole, total, par, yards, si, onPrev, onNext }: { hole: number; t
 /** Compact, pinned above the CTA so it stays on screen on an iPhone SE. */
 function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void }) {
   const allEven = money.players.every(p => Math.abs(p.total) < 0.005);
+  const spoken = allEven ? 'All even' : money.players.map(p => `${p.name} ${formatMoney(p.total)}`).join(', ');
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Live money. Shows who's up by game." onPress={onPress} testID="money-strip"
+    <Pressable accessibilityRole="button" accessibilityLabel={`${money.final ? 'Final money' : `Live money thru ${money.throughHole}`}. ${spoken}. Shows who's up by game.`} onPress={onPress} testID="money-strip"
       style={({ pressed }) => ({ marginBottom: 10, minHeight: touch.min, borderRadius: radius.button, borderWidth: 1, borderColor: color.hairline,
         backgroundColor: color.surface, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -242,7 +243,7 @@ function MoneyStrip({ money, onPress }: { money: LiveMoney; onPress: () => void 
           {money.players.map(p => (
             <View key={p.id} style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: 12, color: color.mutedText }} numberOfLines={1}>{shortName(p.name).split(' ')[0]}</Text>
-              <Money amount={p.total} style={{ fontSize: 17, lineHeight: 22, fontFamily: font.bold }} />
+              <Money amount={p.total} adjustsFontSizeToFit style={{ fontSize: 17, lineHeight: 22, fontFamily: font.bold }} />
             </View>
           ))}
         </View>

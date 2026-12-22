@@ -40,10 +40,10 @@ export function WolfBar({ data, hole, saveGames, onGoToHole }: { data: RoundData
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 12, fontFamily: font.semibold, color: color.mutedText }}>Wolf · hole {hole}{v.carried > 0 ? ` · ${v.carried} carried` : ''}</Text>
-          <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: color.ink }} numberOfLines={1} testID="wolf-name">{v.wolfName} is the wolf</Text>
+          <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: color.ink }} numberOfLines={1} accessibilityRole="header" testID="wolf-name">{v.wolfName} is the wolf</Text>
         </View>
         {v.decided && canEdit && !editing && (
-          <Pressable accessibilityRole="button" onPress={() => setEditing(true)}
+          <Pressable accessibilityRole="button" accessibilityLabel="Change the wolf's pick" onPress={() => setEditing(true)}
             style={{ minHeight: touch.min, paddingHorizontal: 16, borderRadius: radius.button, backgroundColor: color.muted, justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 14, color: color.ink }}>Change</Text>
           </Pressable>
