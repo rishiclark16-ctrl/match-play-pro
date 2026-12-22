@@ -1,0 +1,73 @@
+# Round chat from the leaderboard: send a message, report Jack's, then block Jack
+# (the message disappears). App Review 1.2.
+appId: dev.matchgolf.app
+name: "Round chat - send, report and block"
+tags: [social]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"roundChat":true}' }
+- runFlow: subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 30000
+- tapOn:
+    id: "round-card-live"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "scorecard-leaderboard"
+    timeout: 20000
+- tapOn:
+    id: "scorecard-leaderboard"
+- extendedWaitUntil:
+    visible:
+      id: "leaderboard-chat"
+    timeout: 20000
+- tapOn:
+    id: "leaderboard-chat"
+- extendedWaitUntil:
+    visible:
+      id: "post-more-0"
+    timeout: 20000
+- tapOn:
+    id: "post-input"
+- inputText: "See you on 13"
+- tapOn:
+    id: "post-send"
+- extendedWaitUntil:
+    visible:
+      id: "post-delete-1"
+    timeout: 15000
+- takeScreenshot: 19-chat
+- tapOn:
+    id: "post-more-0"
+- tapOn:
+    id: "moderation-report"
+- tapOn:
+    id: "report-reason-harassment"
+- tapOn:
+    id: "report-submit"
+- extendedWaitUntil:
+    visible:
+      id: "report-done"
+    timeout: 15000
+- takeScreenshot: 19-chat-reported
+- tapOn:
+    id: "report-done"
+- tapOn:
+    id: "post-more-0"
+- tapOn:
+    id: "moderation-block"
+- tapOn:
+    id: "block-confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "post-more-0"
+    timeout: 15000
+- takeScreenshot: 19-chat-blocked
+- runScript: scripts/writes.js
+- assertTrue: ${output.calls.indexOf('round_messages:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('content_reports:POST') >= 0}
+- assertTrue: ${output.calls.indexOf('user_blocks:POST') >= 0}

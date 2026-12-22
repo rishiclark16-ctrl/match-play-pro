@@ -110,6 +110,9 @@ Use `testID` (becomes the iOS accessibility identifier) and keep an accessible l
 | `tournament-new`, `tournament-name`, `tournament-fee`, `tournament-code-input`, `tournament-round-N` | Start / join screen | 08 |
 | `tournament-screen`, `tournament-code`, `tournament-standing-N` | Tournament leaderboard | 08 |
 | `scorecard-tournament` | Scorecard link to the round's tournament | — |
+| `scorecard-leaderboard`, `leaderboard-chat` | Scorecard link to the leaderboard; its "Round chat" button | 19 |
+| `post-input`, `post-send`, `post-more-N`, `post-delete-N` | Round chat / comments (⋯ on others' posts, delete on own) | 19 |
+| `moderation-report`, `report-reason-X`, `report-submit`, `report-done`, `moderation-block`, `block-confirm` | Report / block sheet | 11, 19 |
 
 More are added with each flow (settle-up, play builder, paywall). Flow files must only reference ids in this table.
 

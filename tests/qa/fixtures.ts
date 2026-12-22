@@ -98,6 +98,8 @@ export interface BackendOptions {
   /** true: Lee Park has asked to be Sam's friend, Jack's finished round is in the feed
    *  and James has a round coming up (native Social tab). */
   social?: boolean;
+  /** true: Jack has posted in the live round's chat (native round chat). */
+  roundChat?: boolean;
 }
 
 /** What the AI Game Builder's parser (parse-house-game) returns: $5 Nassau, auto-press 2 down, birdie bonus. */
@@ -176,6 +178,9 @@ export function buildState(opts: BackendOptions = {}) {
     personal_game_formats: opts.formats
       ? [{ id: FORMAT_ID, owner_id: UID, name: 'Saturday Nassau', description: '$5 Nassau, auto press when 2 down',
           active_primitives: HOUSE_GAME_PRIMITIVES.slice(0, 3).map(p => ({ id: p.id, value: p.value })), is_public: false, version: 1, created_at: now, updated_at: now }]
+      : [],
+    round_messages: opts.roundChat
+      ? [{ id: 'rm-jack', round_id: R_LIVE, author_id: 'u-jack', body: 'Press is on. Good luck.', created_at: now, profiles: { full_name: 'Jack Turner' } }]
       : [],
     subscriptions: tier === 'pro' ? [{ user_id: UID, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }] : [],
   };
