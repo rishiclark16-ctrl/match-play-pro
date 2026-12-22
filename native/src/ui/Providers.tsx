@@ -7,12 +7,13 @@ import { usePushNotifications } from '../features/push';
 import { useWatchPairing } from '../watch/useWatchPairing';
 import { SubscriptionProvider } from '../features/subscription';
 import { useTelemetryIdentity } from '../services/useTelemetryIdentity';
+import { OfflineBanner } from './OfflineBanner';
 
 /** App-wide providers. */
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={styles.fill}>
-      <SafeAreaProvider><AuthProvider><SubscriptionProvider><PushBridge />{children}</SubscriptionProvider></AuthProvider></SafeAreaProvider>
+      <SafeAreaProvider><AuthProvider><SubscriptionProvider><PushBridge />{children}<OfflineBanner /></SubscriptionProvider></AuthProvider></SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
