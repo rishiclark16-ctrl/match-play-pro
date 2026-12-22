@@ -39,6 +39,9 @@ jobs:
       - name: Golden money rounds through the native engine import
         run: bun scripts/check-engine.ts
 
+      - name: Unit tests (incl. Maestro route coverage)
+        run: bun test ./src
+
       - name: Typecheck (only the known houseGame/engine.ts error is allowed)
         run: |
           set +e
@@ -58,7 +61,8 @@ jobs:
     name: iOS simulator + Maestro
     needs: check
     runs-on: macos-26
-    timeout-minutes: 75
+    # About 30 min to build React Native from source, then ~22 flows at 1-2 min each.
+    timeout-minutes: 90
     # macOS minutes cost 10x: PRs, pushes to main and by hand only.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     steps:
@@ -157,6 +161,11 @@ jobs:
           nohup bun tests/native/server.ts > mock-backend.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:54321/__health && break; sleep 1; done
 
+      # Maestro has no fixed order for a folder: write config.yaml with flowsOrder by file number.
+      - name: Order the flows
+        working-directory: native
+        run: bun scripts/maestro-order.ts
+
       - name: Run flows
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
@@ -174,6 +183,8 @@ jobs:
         run: grep -v '"/__' mock-backend.log | tail -n 400 || true
 
       - name: Print screenshots into the log (for agent review)
+        # Artifacts aren't readable from every review session, so each screenshot is also
+        # printed as a small base64 JPEG. Decode with scripts/maestro-screens-from-log.sh.
         if: always()
         run: |
           find maestro-output ~/.maestro/tests -name '*.png' 2>/dev/null | sort -u | while read -r f; do
