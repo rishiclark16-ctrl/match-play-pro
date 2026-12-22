@@ -24,7 +24,7 @@ const asTab = (v: unknown): Tab | null => (TABS.includes(v as Tab) ? (v as Tab) 
 
 export function SocialScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; add?: string }>();
   const { userId } = useAuth();
   const [tab, setTab] = useState<Tab>(asTab(params.tab) ?? 'feed');
   useEffect(() => { const t = asTab(params.tab); if (t) setTab(t); }, [params.tab]);
@@ -64,7 +64,7 @@ export function SocialScreen() {
           failed={upcoming.failed} onRetry={upcoming.reload} userId={userId}
           friends={withoutBlocked(friends.data?.friends ?? [], blockedIds, (f) => f.id).map((f) => ({ id: f.id, name: f.fullName ?? 'Friend', handicap: f.handicap }))} />}
         {tab === 'friends' && <FriendsTab data={friends.data} failed={friends.failed} reload={friends.reload} userId={userId}
-          blockedIds={blockedIds} openProfile={openProfile} onMore={setSubject} />}
+          blockedIds={blockedIds} openProfile={openProfile} onMore={setSubject} addCode={params.add} />}
         {tab === 'groups' && <GroupsTab groups={groups.data} failed={groups.failed} reload={groups.reload} userId={userId}
           friends={withoutBlocked(friends.data?.friends ?? [], blockedIds, (f) => f.id)}
           openGroup={(id) => router.push(`/groups/${id}` as never)} />}

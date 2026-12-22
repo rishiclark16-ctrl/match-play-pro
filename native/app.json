@@ -35,6 +35,12 @@
       "expo-font",
       "expo-apple-authentication",
       [
+        "expo-contacts",
+        {
+          "contactsPermission": "MATCH Golf checks your contacts' email addresses and phone numbers against our server to find friends who already use the app. Contact data is not stored on our servers."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "mode": "production"

@@ -11,13 +11,16 @@ import {
 import { Action, Field, MoreButton, Notice, PersonRow, SectionLabel, Segmented } from './parts';
 import type { Subject } from './ModerationSheet';
 import { FriendQrActions } from '../qr/FriendQrActions';
+import { FriendTools } from '../friends/FriendTools';
 
 type Mode = 'name' | 'code' | 'phone';
 const hcp = (h: number | null) => (h == null ? undefined : `Handicap ${h < 0 ? '+' + Math.abs(h) : h}`);
 
-export function FriendsTab({ data, failed, reload, userId, blockedIds, openProfile, onMore }: {
+export function FriendsTab({ data, failed, reload, userId, blockedIds, openProfile, onMore, addCode }: {
   data: FriendsData | null; failed: boolean; reload: () => Promise<void> | void; userId: string; blockedIds: ReadonlySet<string>;
   openProfile: (id: string) => void; onMore: (s: Subject) => void;
+  /** A friend code from a scanned QR (matchgolf://social?tab=friends&add=CODE). */
+  addCode?: string;
 }) {
   const paywall = usePaywall();
   const { limits, loading: subLoading } = useSubscription();
@@ -27,6 +30,9 @@ export function FriendsTab({ data, failed, reload, userId, blockedIds, openProfi
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const searchSeq = useRef(0);
+
+  // Filled in, not sent: the golfer taps Send.
+  useEffect(() => { if (addCode) { setMode('code'); setValue(addCode.toUpperCase()); } }, [addCode]);
 
   // Debounced name search; only the latest answer counts.
   useEffect(() => {
@@ -105,6 +111,8 @@ export function FriendsTab({ data, failed, reload, userId, blockedIds, openProfi
           );
         })}
       </Card>
+
+      <FriendTools userId={userId} gate={gate} onAdded={() => { reload(); }} />
 
       <SectionLabel>{`Your friends · ${friends.length}${limits.maxFriends !== Infinity ? ` of ${limits.maxFriends}` : ''}`}</SectionLabel>
       {atLimit && !subLoading && <Button testID="friends-upgrade" label="Go Pro for unlimited friends" variant="lime" onPress={() => paywall.open('Unlimited friends')} />}
