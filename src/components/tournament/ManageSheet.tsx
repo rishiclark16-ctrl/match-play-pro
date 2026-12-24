@@ -35,7 +35,7 @@ export function ManageSheet({ open, onClose, name, config, cards, final, isCompl
 
   return (
     <Sheet open={open} onOpenChange={o => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" className="rounded-t-[24px] max-h-[90vh] overflow-y-auto pb-[max(calc(env(safe-area-inset-bottom)+16px),24px)]">
+      <SheetContent side="bottom" onOpenAutoFocus={e => e.preventDefault()} className="rounded-t-[24px] max-h-[90vh] overflow-y-auto pb-[max(calc(env(safe-area-inset-bottom)+16px),24px)]">
         <SheetHeader className="text-left">
           <SheetTitle className="text-[22px] font-extrabold">Manage</SheetTitle>
           <SheetDescription>{describeConfig(config).join(' · ') || 'Standard stroke play'}</SheetDescription>
