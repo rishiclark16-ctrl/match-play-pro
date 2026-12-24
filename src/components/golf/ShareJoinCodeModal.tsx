@@ -95,7 +95,7 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
             role="dialog"
             aria-modal="true"
             aria-label="Share this round"
-            className="fixed inset-x-4 inset-y-0 my-auto h-fit max-h-[calc(100vh-2*var(--safe-top))] overflow-y-auto bg-white rounded-3xl shadow-2xl p-5 z-50 max-w-sm mx-auto"
+            className="fixed inset-x-4 overlay-center bg-white rounded-3xl shadow-2xl p-5 z-50 max-w-sm mx-auto"
           >
             {/* Header */}
             <div className="flex items-start justify-between mb-4">

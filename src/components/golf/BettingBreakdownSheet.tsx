@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, TrendingUp, TrendingDown, DollarSign, Target, Flag, Users, Trophy, Sparkles, Swords } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -58,13 +58,13 @@ export function BettingBreakdownSheet({
 }: BettingBreakdownSheetProps) {
   const [activePlayerId, setActivePlayerId] = useState<string | undefined>(selectedPlayerId);
 
-  // Reset active player when sheet opens
+  // The parent opens the sheet, so onOpenChange never hears about it: follow the prop
+  useEffect(() => {
+    if (isOpen && selectedPlayerId) setActivePlayerId(selectedPlayerId);
+  }, [isOpen, selectedPlayerId]);
+
   const handleOpenChange = (open: boolean) => {
-    if (!open) {
-      onClose();
-    } else if (selectedPlayerId) {
-      setActivePlayerId(selectedPlayerId);
-    }
+    if (!open) onClose();
   };
 
   const activePlayer = players.find(p => p.playerId === activePlayerId) || players[0];

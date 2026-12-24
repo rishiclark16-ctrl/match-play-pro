@@ -95,12 +95,12 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
 
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent side="bottom" className="h-[85vh] bg-[#FAFAF7] rounded-t-3xl border-0 p-0 [&>button]:hidden">
+      <SheetContent side="bottom" className="h-[85vh] flex flex-col gap-0 bg-[#FAFAF7] rounded-t-3xl border-0 p-0 [&>button]:hidden">
         {/* Handle */}
-        <div className="w-10 h-1 rounded-full bg-muted mx-auto mb-4 mt-3" />
+        <div className="w-10 h-1 rounded-full bg-muted mx-auto mb-4 mt-3 shrink-0" />
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 mb-4">
+        <div className="flex items-center justify-between px-6 mb-4 shrink-0">
           <h2 className="text-[20px] font-black tracking-[-0.04em] text-[#0F1F17]">Sync Contacts</h2>
           <button
             onClick={onClose}
@@ -112,7 +112,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
         </div>
 
         {!contacts && !loading && !hasConsented && (
-          <div className="flex flex-col h-[calc(100%-80px)] overflow-y-auto">
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))] [&>*]:shrink-0">
             {/* Permission card */}
             <div className="bg-card rounded-[20px] border border-border mx-6 mb-4 p-5 text-center">
               <div className="w-14 h-14 rounded-2xl bg-[#BEF264] flex items-center justify-center mx-auto mb-3 text-[#0F1F17]">
@@ -155,14 +155,14 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
             </motion.button>
             <button
               onClick={onClose}
-              className="mt-3 text-[13px] text-muted-foreground mx-auto block"
+              className="mt-1 h-11 px-4 text-[13px] text-muted-foreground mx-auto block"
             >
               No thanks
             </button>
           </div>
         )}
 
-        {!contacts && !loading && hasConsented && (
+        {!contacts && !loading && hasConsented && !error && (
           <div className="flex flex-col items-center px-6">
             <div className="bg-card rounded-[20px] border border-border w-full p-5 text-center mb-4">
               <div className="w-14 h-14 rounded-2xl bg-[#BEF264] flex items-center justify-center mx-auto mb-3 text-[#0F1F17]">
@@ -213,7 +213,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
         )}
 
         {contacts && !loading && (
-          <div className="flex flex-col h-[calc(100%-80px)]">
+          <div className="flex flex-col flex-1 min-h-0">
             {/* Summary */}
             <div className="flex gap-3 mb-4 px-6">
               <div className="flex-1 bg-card rounded-[20px] border border-border p-3 text-center">
@@ -226,7 +226,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
               </div>
             </div>
 
-            <Tabs defaultValue="matched" className="flex-1 flex flex-col">
+            <Tabs defaultValue="matched" className="flex-1 min-h-0 flex flex-col">
               <TabsList className="grid w-full grid-cols-2 mx-6" style={{ width: 'calc(100% - 3rem)' }}>
                 <TabsTrigger value="matched" className="gap-1.5">
                   <Users className="h-3.5 w-3.5" />
@@ -238,7 +238,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="matched" className="flex-1 overflow-auto mt-3">
+              <TabsContent value="matched" className="flex-1 min-h-0 overflow-auto mt-3">
                 <AnimatePresence mode="popLayout">
                   {contacts.matched.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground px-6">
@@ -303,7 +303,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
                 </AnimatePresence>
               </TabsContent>
 
-              <TabsContent value="invite" className="flex-1 overflow-auto mt-3">
+              <TabsContent value="invite" className="flex-1 min-h-0 overflow-auto mt-3">
                 <AnimatePresence mode="popLayout">
                   {contacts.unmatched.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground px-6">
@@ -367,7 +367,7 @@ export function ContactSyncSheet({ open, onClose }: ContactSyncSheetProps) {
             </Tabs>
 
             {/* Refresh button */}
-            <div className="pt-4 px-6 pb-4">
+            <div className="pt-4 px-6 pb-[max(16px,calc(env(safe-area-inset-bottom)+8px))] shrink-0">
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 28 }}

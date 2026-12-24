@@ -19,7 +19,7 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
   const depth = useContext(Depth);
   return createPortal(
     <Depth.Provider value={depth + 1}>
-      <div className="relative" style={{ zIndex: 50 + depth }}>{children}</div>
+      <div data-overlay="" className="relative" style={{ zIndex: 50 + depth }}>{children}</div>
     </Depth.Provider>,
     document.body,
   );

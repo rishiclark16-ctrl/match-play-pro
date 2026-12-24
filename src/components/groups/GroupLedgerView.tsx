@@ -386,14 +386,12 @@ export function GroupLedgerView({ group, onBack }: GroupLedgerViewProps) {
         groupId={group.id}
         open={showPlayerSheet}
         onClose={() => setShowPlayerSheet(false)}
-        onSettle={(toProfileId) => {
-          const debtor = balances.find(p => p.profileId === (user?.id ?? '')) ?? null;
-          const creditor = balances.find(p => p.profileId === toProfileId) ?? null;
-          setSettleFromPlayer(debtor);
-          setSettleToPlayer(creditor);
-          setSettleAmount(debtor ? Math.abs(debtor.netBalance) : 0);
+        // The button only shows for someone who owes, so they are the one paying.
+        onSettle={(debtorId) => {
+          const debtor = balances.find(p => p.profileId === debtorId);
+          if (!debtor) return;
           setShowPlayerSheet(false);
-          setShowSettleSheet(true);
+          handleSettle(debtor);
         }}
       />
     </div>

@@ -25,6 +25,9 @@ manual setup, the centre tab, entering a score, and the settle-up total for a te
 Also: toasts sit below the island, onboarding's Next stays above the keyboard (simulated by
 shrinking `visualViewport`) and onboarding and the scorecard tour show once.
 
+**Popups** — `overlays.spec.ts`: opens popups on both phones with a real iPhone's safe areas (and a faked
+keyboard) and fails if any part is off screen, covered, under the home bar, can't be closed, or comes back.
+
 **Button sweep** (opt-in, not in CI) — `sweep.spec.ts`: on 18 screens, taps every visible control
 one at a time from a fresh load and reports what it did (navigated, changed the screen, sent a
 write, or nothing), plus the size, overflow and island checks on whatever it opened (sheets,

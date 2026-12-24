@@ -43,7 +43,7 @@ export function CommentsSection({ roundId }: CommentsSectionProps) {
       </p>
 
       {/* Comment list */}
-      {loading ? (
+      {loading && allComments.length === 0 ? (
         <div className="space-y-3">
           {[1,2].map(i => (
             <div key={i} className="flex gap-2">
@@ -77,7 +77,7 @@ export function CommentsSection({ roundId }: CommentsSectionProps) {
                     <span className="text-[12px] font-bold text-foreground">{c.authorName}</span>
                     <span className="text-[10px] text-muted-foreground">{timeAgo(c.createdAt)}</span>
                   </div>
-                  <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed">{c.body}</p>
+                  <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed [overflow-wrap:anywhere]">{c.body}</p>
                 </div>
                 {c.authorId === user?.id ? (
                   <button

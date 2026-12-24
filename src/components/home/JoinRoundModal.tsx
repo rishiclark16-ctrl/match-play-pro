@@ -32,7 +32,7 @@ export function JoinRoundModal({ open, code, onCodeChange, error, loading, onClo
             initial="initial"
             animate="animate"
             exit="exit"
-            className="fixed inset-x-4 inset-y-0 my-auto h-fit max-h-[calc(100vh-2*var(--safe-top))] overflow-y-auto z-50"
+            className="fixed inset-x-4 overlay-center z-50"
             role="dialog"
             aria-modal="true"
             aria-labelledby="join-round-title"
@@ -64,6 +64,8 @@ export function JoinRoundModal({ open, code, onCodeChange, error, loading, onClo
                 placeholder="XXXXXX"
                 value={code}
                 onChange={(e) => onCodeChange(e.target.value.toUpperCase())}
+                onKeyDown={(e) => { if (e.key === 'Enter' && code.length === 6 && !loading) onJoin(); }}
+                enterKeyHint="go"
                 maxLength={6}
                 autoCapitalize="characters"
                 autoComplete="off"

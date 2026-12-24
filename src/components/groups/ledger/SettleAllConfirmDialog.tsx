@@ -32,7 +32,7 @@ export function SettleAllConfirmDialog({ open, settling, onCancel, onConfirm }: 
             role="dialog"
             aria-modal="true"
             aria-label="Settle all debts"
-            className="fixed bottom-0 left-0 right-0 bg-card rounded-t-[28px] z-50 px-5 pt-3 pb-[max(24px,calc(env(safe-area-inset-bottom)+12px))]"
+            className="fixed overlay-sheet left-0 right-0 bg-card rounded-t-[28px] z-50 px-5 pt-3 pb-[max(24px,calc(env(safe-area-inset-bottom)+12px))] overflow-y-auto overscroll-contain"
           >
             <div className="w-10 h-1 rounded-full bg-border-strong mx-auto mb-5" />
             <p className="text-[22px] font-extrabold tracking-[-0.02em] text-foreground mb-1">Settle all debts?</p>

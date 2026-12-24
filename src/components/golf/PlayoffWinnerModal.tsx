@@ -9,6 +9,8 @@ interface PlayoffWinnerModalProps {
   isOpen: boolean;
   winner: PlayoffWinner | null;
   onFinish: () => void;
+  /** Back to the scorecard, to correct a score. */
+  onClose: () => void;
 }
 
 // Generate confetti particles using Direction B colors
@@ -25,7 +27,7 @@ const generateConfetti = (count: number) => {
   }));
 };
 
-export function PlayoffWinnerModal({ isOpen, winner, onFinish }: PlayoffWinnerModalProps) {
+export function PlayoffWinnerModal({ isOpen, winner, onFinish, onClose }: PlayoffWinnerModalProps) {
   const [confetti, setConfetti] = useState<ReturnType<typeof generateConfetti>>([]);
 
   useEffect(() => {
@@ -129,6 +131,9 @@ export function PlayoffWinnerModal({ isOpen, winner, onFinish }: PlayoffWinnerMo
                 <Trophy className="w-5 h-5" />
                 Finish Round
               </motion.button>
+              <button onClick={onClose} className="mt-2 w-full min-h-[44px] text-[15px] font-semibold text-muted-foreground">
+                Fix a score
+              </button>
             </motion.div>
           </motion.div>
         </motion.div>

@@ -90,8 +90,8 @@ export function VoiceConfirmationModal({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={springTransition}
-            className="fixed bottom-0 left-0 right-0 bg-[#FAFAF7] rounded-t-[28px] z-50 shadow-2xl max-h-[85vh] flex flex-col"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            className="fixed overlay-sheet left-0 right-0 bg-[#FAFAF7] rounded-t-[28px] z-50 shadow-2xl flex flex-col"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
           >
             {/* Handle */}
             <div className="w-10 h-1 bg-[#B4BDB7] rounded-full mx-auto mt-3" />

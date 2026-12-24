@@ -237,6 +237,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ---
 
 ## Code Conventions
+- **Popups (P3.33):** use the shadcn Sheet/Dialog/AlertDialog/DropdownMenu, or wrap a hand-built `fixed` popup in `<OverlayPortal>` (`ui/overlay-portal.tsx`) and give its panel `overlay-sheet` (bottom) or `overlay-center` (`index.css`). A flex list inside a sheet needs `flex flex-col` on `SheetContent` and `min-h-0`. Anything that opens **by itself** goes through `whenNoPopup` (`lib/popups.ts`) and remembers it was shown. Add new ones to `tests/qa/overlays.spec.ts`.
 - `cn()` for conditional Tailwind classes (clsx + tailwind-merge)
 - Hooks always prefixed with `use`
 - Game calculators are pure functions — no side effects, always return results
@@ -271,8 +272,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1747 pass, 0 fail** (1744 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1744 tests)
+**1748 pass, 0 fail** (1745 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1745 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -883,6 +884,15 @@ Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
 - **Website (2026-12-22):** matchgolf.info home has a "Hole 2½ · Tournaments" section (`matchgolf` PR #4, `src/components/site/TournamentDemo.tsx`): a looping motion graphic of three groups scoring into one net leaderboard, then the $240 pot (12 × $20) split 50/30/20 using `defaultPayouts` and the tie rule (a tie for 2nd shares $60/$60). Live after the Workers build.
 - **Website `/tournaments` page (2026-12-22, `matchgolf` PR #8):** `src/pages/Tournaments.tsx` (demo, how it works, formats, payout table matching `defaultPayouts`, FAQ in `src/content/tournaments.ts` with FAQPage schema), prerendered and in the sitemap. Header, home nav and both footers link to it (PRs #5–#8).
 - **3.7 approved and live (READY_FOR_SALE), checked 2026-12-22 19:32 UTC**; submission `b5ed11ad` COMPLETE. Apple has closed the 3.7 TestFlight train, so `main` must go to 3.8 before its next upload. **Tournament promo text** set in `appstore/listing.json` and pushed with `listing-promo`: "New: tournaments. Start one, share the code, and every group adds its round. One leaderboard across the whole field, net, gross or Stableford."
+
+Phase P3.33 (popups cut off, stuck or coming back; version 3.8) — 2026-12-22/24, branch `claude/fix-cutoff-popups`:
+- **Why (user report):** popups and dropdowns get cut off; the setup guide sometimes can't be exited or keeps coming back. Four read-only audit agents drove every popup at iPhone SE and Pro Max sizes with real safe areas; the lead fixed and tested.
+- **Root causes:** (1) hand-built popups rendered inside `AppLayout`'s `<main>` (`z-10`, its own layer), so the bottom nav (`z-50`) painted over their buttons, and transformed or blurred parents trapped `fixed`; (2) sheets and dialogs had no maximum height; (3) framer's inline transform replaced `-translate-y-1/2`, so "centred" popups sat low; (4) the iOS keyboard covers the web view without resizing it; (5) tours and prompts were marked seen only when finished, or not at all, and could open on top of each other.
+- **Shared fixes:** `ui/overlay-portal.tsx` (`OverlayPortal`); height caps + scroll in `sheet`, `dialog`, `alert-dialog`, `dropdown-menu`; `.overlay-sheet` / `.overlay-center`; `hooks/useKeyboardInset.ts` (`--kb`, `--kb-bottom`, `--vv-top`); `lib/popups.ts`; tours marked seen on open, after the profile's record is known (`onSeenKnown`).
+- **Scorecard:** Game Settings' Save was off screen (couldn't save); Bingo Bango Bongo opened for hole 1 on every visit, now only when the hole on screen gets its last score, scorekeepers only, with an "Add hole N's … points" button if closed; "Round complete" offered once per round (the Finish round button reopens it); playoff winner has "Fix a score"; tapping outside the ⋯ menu no longer presses the row underneath; prop-bet celebration above its sheet.
+- **Other bugs fixed:** group tab "Settle up" from a player who owes **recorded the payment backwards** (them as the creditor, for your balance); `/social?add=CODE` paywall reopened as fast as it was closed; QR scanner stacked cameras; contacts invite list, tournament setup, tournament page and seat picker couldn't scroll or were cut off; group form wiped when the app came back; Report sheet closed itself on a feed/chat reload; "Which course?" opened saying none found; leaving the AI builder lost the round being set up, and buying Pro there threw you out; results "shared" toast on every visit; onboarding couldn't be finished if the save failed.
+- **Reported, not changed:** deleting a live round, a group or a saved format has no "are you sure". Real keyboard, camera and contacts need a check on a phone.
+- **Tests:** `tests/qa/overlays.spec.ts` + `overlays.ts` (fakes the iPhone's safe areas and keyboard; fails on anything off screen, covered, under the home bar or not closable).
 
 ## V2 Feature Status
 | Feature | Status | Notes |

@@ -58,7 +58,7 @@ export default function Social() {
   const searchByNameRef = useRef(searchByName);
   searchByNameRef.current = searchByName;
 
-  const { isPro, canAddFriend, limits } = useSubscription();
+  const { isPro, canAddFriend, limits, isLoading: subscriptionLoading } = useSubscription();
   const atFriendLimit = !canAddFriend(friends.length);
   const maxFriends = limits.maxFriends;
   const friendCode = profile?.friend_code ?? null;
@@ -129,30 +129,30 @@ export default function Social() {
   };
 
   // Handle deep link from QR code — placed after handleSendRequest to avoid stale closure
+  // Once per link: this used to run on every render, so its paywall reopened as fast as it was closed.
+  const handledAdd = useRef<string | null>(null);
   useEffect(() => {
     const addCode = searchParams.get('add');
-    if (addCode && addCode !== friendCode) {
-      setActiveTab('friends');
-      setSearchValue(addCode.toUpperCase());
-      setSearchType('code');
-      if (atFriendLimit) { setShowPaywall(true); return; }
-      const timer = setTimeout(() => {
-        sendFriendRequest(addCode).then(result => {
-          if (result.success) {
-            hapticSuccess();
-            toast.success('Friend request sent!');
-            setSearchValue('');
-          } else {
-            hapticError();
-            toast.error(result.error || 'Failed to send request');
-          }
-        });
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-    // atFriendLimit must be in deps — without it, the paywall check uses a
-    // stale value if the user's friend count crosses the limit mid-flow.
-  }, [searchParams, friendCode, sendFriendRequest, atFriendLimit]);
+    if (!addCode || addCode === friendCode || handledAdd.current === addCode) return;
+    // Wait for the plan and the friend count, or a Pro member looks like they're over the free limit.
+    if (subscriptionLoading || loading) return;
+    handledAdd.current = addCode;
+    setActiveTab('friends');
+    setSearchValue(addCode.toUpperCase());
+    setSearchType('code');
+    navigate('/social?tab=friends', { replace: true });
+    if (atFriendLimit) { setShowPaywall(true); return; }
+    sendFriendRequest(addCode).then(result => {
+      if (result.success) {
+        hapticSuccess();
+        toast.success('Friend request sent!');
+        setSearchValue('');
+      } else {
+        hapticError();
+        toast.error(result.error || 'Failed to send request');
+      }
+    });
+  }, [searchParams, friendCode, sendFriendRequest, atFriendLimit, subscriptionLoading, loading, navigate]);
 
   const handleAccept = async (friendshipId: string) => {
     if (atFriendLimit) { setShowPaywall(true); return; }

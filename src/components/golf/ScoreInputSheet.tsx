@@ -89,8 +89,8 @@ export function ScoreInputSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 400 }}
-            className="fixed inset-x-0 bottom-0 z-50 bg-[#FAFAF7] rounded-t-[28px] max-h-[92vh] overflow-y-auto"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            className="fixed inset-x-0 overlay-sheet z-50 bg-[#FAFAF7] rounded-t-[28px] overflow-y-auto"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
           >
             {/* Drag Handle */}
             <div className="w-10 h-1 bg-[#B4BDB7] rounded-full mx-auto mt-3 mb-3" />

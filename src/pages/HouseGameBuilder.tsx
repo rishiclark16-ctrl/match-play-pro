@@ -38,7 +38,7 @@ export default function HouseGameBuilder() {
   const goBack = useGoBack();
   const location = useLocation();
   const returnTo = (location.state as Record<string, unknown> | null)?.returnTo as string | undefined;
-  const { isPro, isLoading: subLoading } = useSubscription();
+  const { isPro, isLoading: subLoading, refreshSubscription } = useSubscription();
   const { parsing: groupParsing, parseDescription: groupParseDescription } = useHouseGame(isPersonal ? null : groupId ?? null);
   const { formats, loading: formatsLoading, parsing: personalParsing, parseDescription: personalParseDescription } = usePersonalGameFormats();
   const parsing = isPersonal ? personalParsing : groupParsing;
@@ -155,6 +155,8 @@ export default function HouseGameBuilder() {
     <div className="h-screen flex flex-col bg-background">
       <PaywallModal
         open={showPaywall}
+        // Just paid: stay here and build. onOpenChange would still see the old plan and leave.
+        onUnlocked={() => { setShowPaywall(false); void refreshSubscription(); }}
         onOpenChange={(open) => {
           setShowPaywall(open);
           if (!open && (freeUsageExhausted || (!isPersonal && !isPro))) goBack();

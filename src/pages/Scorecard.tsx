@@ -19,6 +19,7 @@ import { ScorecardBottomBar } from '@/components/golf/ScorecardBottomBar';
 import { ScorecardHeader } from '@/components/golf/ScorecardHeader';
 import { ScorecardModals } from '@/components/golf/ScorecardModals';
 import { HandicapStrokesSheet } from '@/components/golf/HandicapStrokesSheet';
+import { whenNoPopup } from '@/lib/popups';
 import { ScorecardTutorial } from '@/components/golf/ScorecardTutorial';
 import { BingoBangoSheet } from '@/components/golf/BingoBangoSheet';
 import { PropBetSheet } from '@/components/golf/PropBetSheet';
@@ -135,13 +136,13 @@ export default function Scorecard() {
     if (!settingsLoaded || !hasRound || isSpectator) return;
     if (hasSeenTutorial('scorecard')) return;
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stop = () => {};
     const cancel = onSeenKnown(() => {
       if (hasSeenTutorial('scorecard')) return;
       // Delay to let scorecard render first
-      timer = setTimeout(() => { markTutorialSeen('scorecard'); setShowTutorial(true); }, 800);
+      stop = whenNoPopup(() => { markTutorialSeen('scorecard'); setShowTutorial(true); }, 800);
     });
-    return () => { cancel(); clearTimeout(timer); };
+    return () => { cancel(); stop(); };
   }, [settingsLoaded, hasRound, isSpectator]);
 
   // Already recorded as seen when it opened, so it never shows again
@@ -157,12 +158,11 @@ export default function Scorecard() {
     && supabaseRound.status !== 'complete' && inviteGuests.length > 0;
   useEffect(() => {
     if (!inviteReady || !id || invitePrompted(id) || !hasSeenTutorial('scorecard')) return;
-    const timer = setTimeout(() => {
+    return whenNoPopup(() => {
       markInvitePrompted(id);
       setShowInvite(true);
       capture('round_invite_shown', { round_id: id, guests: inviteGuests.length });
     }, 900);
-    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- show once when ready
   }, [inviteReady, id]);
 
@@ -287,6 +287,7 @@ export default function Scorecard() {
     handleNextPlayoffHole,
     clearPlayoffScore,
   } = usePlayoff({
+    roundId: round?.id,
     players: playersWithScores,
     hole18FullyScored,
   });
@@ -404,6 +405,8 @@ export default function Scorecard() {
     showBBBSheet,
     bbbHole,
     closeBBBSheet,
+    bbbPending,
+    openBBBSheet,
   } = useHouseGameDerivations({
     round,
     selectedPlayerId,
@@ -411,6 +414,7 @@ export default function Scorecard() {
     currentHole,
     currentHolePar: currentHoleInfo.par,
     allCurrentHoleScored,
+    canEdit: canEditScores,
     saveScoreToSupabase,
     setPlayerScore,
     setSelectedPlayerId,
@@ -520,6 +524,11 @@ export default function Scorecard() {
         {playoffHole === 0 && (
           <WolfPickBar round={round} players={playersWithScores} scores={roundScores} currentHole={currentHole}
             canEdit={canEditScores} onSavePick={saveWolfPick} onGoToHole={setCurrentHole} />
+        )}
+        {bbbPending && playoffHole === 0 && (
+          <button onClick={openBBBSheet} className="mb-3 w-full min-h-[48px] rounded-[16px] bg-primary/[0.06] border border-primary px-4 text-left text-[15px] font-semibold text-primary">
+            Add hole {currentHole}'s bingo bango bongo points
+          </button>
         )}
         <ScorecardBody
           round={round}
@@ -659,6 +668,7 @@ export default function Scorecard() {
         showWinnerModal={showWinnerModal}
         playoffWinner={playoffWinner}
         onFinishWithWinner={handleFinishWithWinner}
+        onCloseWinnerModal={() => setShowWinnerModal(false)}
         showExitDialog={showExitDialog}
         onSetShowExitDialog={setShowExitDialog}
         showEndDialog={showEndDialog}

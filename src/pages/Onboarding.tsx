@@ -151,6 +151,12 @@ export default function Onboarding() {
     }
   };
 
+  const saveFailed = useRef(false);
+  const goHome = () => {
+    if (profile) markOnboardedOnDevice(profile.id);
+    navigate('/', { replace: true, state: { showTutorial: true, fromOnboarding: true } });
+  };
+
   const finish = async () => {
     setSaving(true);
     try {
@@ -165,14 +171,20 @@ export default function Onboarding() {
       if (phoneDigits) updates.phone = phoneDigits;
       const success = await updateProfile(updates);
       if (!success) {
-        toast.error('Failed to save profile. Please try again.');
+        // One retry, then let them in: a bad connection must not lock anyone out of the app.
+        if (saveFailed.current) {
+          toast.error("Couldn't save your details. You can add them in Profile.");
+          goHome();
+          return;
+        }
+        saveFailed.current = true;
+        toast.error("Couldn't save. Check your connection and try again.");
         hapticError();
         setSaving(false);
         return;
       }
       hapticSuccess();
-      if (profile) markOnboardedOnDevice(profile.id);
-      navigate('/', { replace: true, state: { showTutorial: true, fromOnboarding: true } });
+      goHome();
     } catch {
       toast.error('Something went wrong. Please try again.');
       hapticError();
@@ -195,6 +207,14 @@ export default function Onboarding() {
         if (ok && profile) markOnboardedOnDevice(profile.id);
       });
     }
+    if (step === 'handicap' && handicap !== '') {
+      const value = Number(handicap);
+      if (isNaN(value) || value < -5 || value > 54) {
+        toast.error('Handicap must be between -5 and 54');
+        hapticError();
+        return;
+      }
+    }
     if (isLastStep) {
       finish();
     } else {
@@ -204,6 +224,8 @@ export default function Onboarding() {
 
   const handleSkip = () => {
     hapticLight();
+    // Skipping a step drops what was typed there: a bad handicap would fail the save at the end.
+    if (step === 'handicap') setHandicap('');
     if (isLastStep) {
       finish();
     } else {
