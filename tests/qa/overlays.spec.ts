@@ -15,7 +15,7 @@ async function open(page: Page, path: string, opts: BackendOptions = {}) {
 }
 const settled = (page: Page) => page.waitForTimeout(800);
 
-test.beforeEach(({}, info) => { test.skip(info.project.name === 'ipad', 'phones'); });
+test.skip(({ viewport }) => (viewport?.width ?? 0) > 500, 'phones');
 
 test('app tour: Next is reachable above the bottom nav, and quitting mid-tour ends it', async ({ page }) => {
   await open(page, '/profile', { tutorialsSeen: false });
@@ -212,11 +212,19 @@ test('group tab: settling from the sheet of a player who owes has them paying', 
   await open(page, '/profile', { groups: true });
   const entry = (id: string, amount: number) => ({ id: `l-${id}`, group_id: GROUP_ID, round_id: R_DONE, profile_id: id, amount, game_breakdown: { skins: amount }, created_at: '2026-11-20T12:00:00Z', rounds: null });
   await page.route(/\/rest\/v1\/group_ledger_entries/, r => r.fulfill({ json: [entry(UID, 40), entry('u-jack', -40)] }));
+  let saved: Record<string, unknown> | undefined;
+  await page.route(/\/rest\/v1\/group_settlements/, r => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: [] });
+    saved = [r.request().postDataJSON()].flat()[0];
+    return r.fulfill({ status: 201, json: [] });
+  });
   await page.goto('/groups');
   await page.getByText('Saturday Skins').first().click();
-  await page.getByText('Jack Turner').first().click({ timeout: 15_000 });
+  await page.getByRole('button', { name: /Jack owes \$40/ }).getByText('Jack', { exact: true }).click({ timeout: 15_000 });
   await page.getByRole('button', { name: /Settle up ·/ }).click();
   await settled(page);
-  await expect(page.getByRole('dialog').last()).toContainText(/Jack\s*owes\s*Sam/);
+  await expect(page.getByRole('dialog').last()).toContainText(/Jack\s*owes\s*(SC)?\s*Sam/);
   await expect(page.getByRole('dialog').last()).toContainText('$40');
+  await page.getByRole('button', { name: /paid in cash/i }).click();
+  await expect.poll(() => saved).toMatchObject({ from_profile_id: 'u-jack', to_profile_id: UID, amount: 40 });
 });
