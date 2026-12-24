@@ -37,6 +37,9 @@ tags: [tournament]
 - tapOn: ".*Tell the field.*"
 - inputText: "Nice birdie on 12"
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Post"
+    centerElement: true
 - tapOn: "Post"
 - extendedWaitUntil:
     visible: ".*Nice birdie on 12.*"

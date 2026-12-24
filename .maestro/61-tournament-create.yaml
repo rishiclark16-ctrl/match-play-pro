@@ -12,13 +12,13 @@ tags: [tournament]
 - extendedWaitUntil:
     visible: "Start one"
     timeout: 15000
-- tapOn: ".*Member-guest.*"
-- inputText: "Saturday Cup"
-- hideKeyboard
 - scrollUntilVisible:
     element: ".*Stableford.*"
     centerElement: true
 - tapOn: ".*Stableford.*"
+- tapOn: ".*Member-guest.*"
+- inputText: "Saturday Cup"
+- hideKeyboard
 - scrollUntilVisible:
     element: ".*Sonoma.*"
 - tapOn: ".*Sonoma.*"
