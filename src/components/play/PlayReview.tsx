@@ -128,6 +128,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
       case 'teams': if (f.target) setSheet({ teams: f.target }); break;
       case 'paywall': setPaywallFor('More players'); break;
       case 'builder': navigate('/my-formats/new', { state: { prefillDescription: f.target ?? '' } }); break;
+      case 'tournament': navigate('/tournament/new'); break;
     }
   };
   const stakeSheet = sheet && typeof sheet === 'object' && 'stake' in sheet ? gameForKey(sheet.stake, draft.games, draft.gameKeys) : null;

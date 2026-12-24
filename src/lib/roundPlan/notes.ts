@@ -84,7 +84,13 @@ function message(u: PlanUnsupported, known: string | null): string {
   }
 }
 
+/** Several groups or a big field: a tournament links one round per group. */
+const BIG_FIELD = ROUND_TERMS.find(t => t.id === 'big_groups');
+const namesBigField = (said: string) =>
+  !!BIG_FIELD && BIG_FIELD.aliases.some(a => hasPhrase(said.toLowerCase(), a));
+
 function fixesFor(u: PlanUnsupported): DraftFix[] {
+  if (u.why === 'limit' && namesBigField(u.said)) return [{ label: 'Start a tournament', open: 'tournament' }];
   switch (u.why) {
     case 'unknown_game':
       return [{ label: 'Describe it', open: 'edit' }, { label: 'Game Builder', open: 'builder', target: u.said }];

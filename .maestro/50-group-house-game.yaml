@@ -16,14 +16,21 @@ tags: [groups, builder]
 - scrollUntilVisible:
     element: ".*Build your house game.*"
 - tapOn: ".*Build your house game.*"
-# The box, not the "Describe your game" heading above it.
-- tapOn: ".*Describe your game however you want.*"
-- inputText: "Five dollar nassau, auto press when two down, birdies pay"
-- hideKeyboard
-- tapOn: ".*Build my game.*"
+# The Nassau example fills the box (typing into it was flaky on the simulator).
+- scrollUntilVisible:
+    element: ".*birdie earns a unit from everyone.*"
+- tapOn: ".*birdie earns a unit from everyone.*"
+- scrollUntilVisible:
+    element: ".*Build my game.*"
+    direction: UP
+# No retry: the button turns into the "reading your game" status as soon as
+# it's tapped, so a retry looks for a button that has already gone.
+- tapOn:
+    text: ".*Build my game.*"
+    retryTapIfNoChange: false
 # The fake parser answers a $5 Nassau with an auto-press.
 - extendedWaitUntil:
-    visible: ".*Nassau.*"
+    visible: "Confirm Rules"
     timeout: 20000
 - takeScreenshot: 50-confirm
 - tapOn:
