@@ -153,8 +153,10 @@ function FormSheet({
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 340, damping: 38 }}
-      className="absolute inset-x-0 bottom-0 z-30 flex flex-col bg-background rounded-t-[28px] shadow-[0_-24px_80px_rgba(15,31,23,0.45)]"
-      style={{ maxHeight: '88vh' }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'signup' ? 'Create account' : 'Sign in'}
+      className="absolute inset-x-0 overlay-sheet z-30 flex flex-col bg-background rounded-t-[28px] shadow-[0_-24px_80px_rgba(15,31,23,0.45)]"
     >
       {/* Drag handle + close */}
       <div className="relative flex items-center justify-between px-3 pt-2 pb-1">

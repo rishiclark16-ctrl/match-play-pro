@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Sparkles, DollarSign } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 import { getPropBetIcon, getPropBetLabel, PropBetType } from '@/types/betting';
 
 interface PropBetCelebrationProps {
@@ -44,6 +45,7 @@ export function PropBetCelebration({
   }, [isVisible, onComplete]);
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isVisible && (
         <motion.div
@@ -209,5 +211,6 @@ export function PropBetCelebration({
         </motion.div>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

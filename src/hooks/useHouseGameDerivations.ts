@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { hapticSuccess } from '@/lib/haptics';
+import { whenNoPopup } from '@/lib/popups';
 import { buildConfig } from '@/engine/HouseGameEngine';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
 import type { GameConfig, PlayerWithScores } from '@/types/golf';
@@ -16,6 +17,8 @@ interface UseHouseGameDerivationsArgs {
   currentHolePar: number;
   /** True when every player has a score for the current hole. */
   allCurrentHoleScored: boolean;
+  /** Scorekeepers only: nobody else is asked for points. */
+  canEdit: boolean;
   saveScoreToSupabase: (playerId: string, hole: number, score: number) => void;
   setPlayerScore: (roundId: string, playerId: string, hole: number, score: number) => void;
   setSelectedPlayerId: (id: string | null) => void;
@@ -38,6 +41,10 @@ interface UseHouseGameDerivationsReturn {
   bbbHole: number;
   /** Imperatively dismiss the BBB sheet (used after save). */
   closeBBBSheet: () => void;
+  /** The hole on screen is scored but its BBB points aren't recorded. */
+  bbbPending: boolean;
+  /** Opens the BBB sheet for the hole on screen. */
+  openBBBSheet: () => void;
 }
 
 /**
@@ -58,6 +65,7 @@ export function useHouseGameDerivations({
   currentHole,
   currentHolePar,
   allCurrentHoleScored,
+  canEdit,
   saveScoreToSupabase,
   setPlayerScore,
   setSelectedPlayerId,
@@ -123,21 +131,28 @@ export function useHouseGameDerivations({
   const [showBBBSheet, setShowBBBSheet] = useState(false);
   const [bbbHole, setBBBHole] = useState(1);
   const closeBBBSheet = useCallback(() => setShowBBBSheet(false), []);
-
-  useEffect(() => {
-    if (!houseGameConfig) return;
-    if (!rawHouseScoringConfig?.bingoBangoBongo) return;
-    if (!allCurrentHoleScored) return;
-
-    // Only show if no BBB result recorded for this hole yet
-    const existing = houseGameEntry?.bbbResults ?? [];
-    const alreadyRecorded = existing.some(r => r.holeNumber === currentHole);
-    if (alreadyRecorded) return;
-
+  const openBBBSheet = useCallback(() => {
     setBBBHole(currentHole);
     setShowBBBSheet(true);
+  }, [currentHole]);
+
+  // This hole is fully scored but nobody has said who won its three points.
+  const bbbPending = canEdit && !!houseGameConfig && !!rawHouseScoringConfig?.bingoBangoBongo && allCurrentHoleScored
+    && !(houseGameEntry?.bbbResults ?? []).some(r => r.holeNumber === currentHole);
+
+  // Opens by itself only when the last score goes in on the hole being viewed. Opening
+  // it for any scored hole popped it up on every visit, and for hole 1 on every launch.
+  const lastSeen = useRef<{ hole: number; scored: boolean } | null>(null);
+
+  useEffect(() => {
+    if (playersWithScores.length === 0) return;
+    const prev = lastSeen.current;
+    lastSeen.current = { hole: currentHole, scored: allCurrentHoleScored };
+    const justScored = prev?.hole === currentHole && !prev.scored && allCurrentHoleScored;
+    if (!justScored || !bbbPending) return;
+    return whenNoPopup(openBBBSheet, 200);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allCurrentHoleScored, currentHole]);
+  }, [allCurrentHoleScored, currentHole, playersWithScores.length]);
 
   return {
     houseGameEntry,
@@ -148,5 +163,7 @@ export function useHouseGameDerivations({
     showBBBSheet,
     bbbHole,
     closeBBBSheet,
+    bbbPending,
+    openBBBSheet,
   };
 }

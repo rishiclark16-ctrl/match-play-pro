@@ -77,9 +77,9 @@ export default function NewTournament() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="h-screen bg-background flex flex-col">
       <PageHeader title="Tournament" eyebrow="Every group, one leaderboard" onBack={goBack} />
-      <main className="flex-1 px-5 pb-40 space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-40 space-y-6">
         <div className="flex gap-2" role="tablist">
           <button role="tab" aria-selected={mode === 'start'} className={chip(mode === 'start')} onClick={() => setMode('start')}>Start one</button>
           <button role="tab" aria-selected={mode === 'join'} className={chip(mode === 'join')} onClick={() => setMode('join')}>I have a code</button>

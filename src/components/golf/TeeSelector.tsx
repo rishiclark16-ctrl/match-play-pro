@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GolfCourseDetails } from '@/hooks/useGolfCourseSearch';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface TeeInfo {
   tee_name: string;
@@ -80,6 +81,7 @@ export function TeeSelector({ isOpen, courseDetails, onSelectTee, onClose }: Tee
   );
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -155,5 +157,6 @@ export function TeeSelector({ isOpen, courseDetails, onSelectTee, onClose }: Tee
         </motion.div>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

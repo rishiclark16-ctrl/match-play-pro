@@ -11,6 +11,7 @@ export type { BackendOptions } from './fixtures';
 export interface Backend {
   /** Every POST/PATCH/upsert the app sent, by table. */
   writes: Write[];
+  tables: ReturnType<typeof buildState>['tables'];
   /** Another group saves a score; pushes the tournament's live broadcast to the open socket. */
   pushScore: (b: { player_id: string; hole_number: number; strokes: number }) => number;
 }
@@ -57,5 +58,5 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
     to.forEach(x => x.ws.send(saved.frame!(x.arrays)));
     return to.length;
   };
-  return { writes: state.writes, pushScore };
+  return { writes: state.writes, tables: state.tables, pushScore };
 }

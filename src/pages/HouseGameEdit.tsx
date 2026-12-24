@@ -328,7 +328,7 @@ export default function HouseGameEdit() {
           whileTap={{ scale: 0.98 }}
           onClick={handleSave}
           disabled={checkedIds.size === 0 || saving}
-          className={cn(fdPrimaryCta, 'mt-2')}
+          className={cn(fdPrimaryCta, 'mt-2 shrink-0')}
         >
           {saving ? (
             <>

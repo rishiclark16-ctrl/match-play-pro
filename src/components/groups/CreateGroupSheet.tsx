@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, X, UserPlus } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -43,9 +43,15 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
   const [isSaving, setIsSaving] = useState(false);
   const [showAddGuest, setShowAddGuest] = useState(false);
 
-  // Reset form when opening/closing or editing different group
+  // Reset the form when it opens or switches group, never while it's being filled in
+  const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (open) {
+    if (!open) { filledFor.current = null; return; }
+    // A new group starts with you in it, so wait for your profile
+    const key = editingGroup ? editingGroup.id : `new:${profile?.id ?? ''}`;
+    if (filledFor.current === key) return;
+    filledFor.current = key;
+    {
       if (editingGroup) {
         setName(editingGroup.name);
         setDescription(editingGroup.description || '');
@@ -318,25 +324,27 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
                   placeholder="Name"
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
-                  className="bg-muted/50 rounded-xl border-0 py-3 px-4 flex-1 text-foreground placeholder:text-muted-foreground outline-none text-[15px]"
+                  className="bg-muted/50 rounded-xl border-0 py-3 px-4 flex-1 min-w-0 text-foreground placeholder:text-muted-foreground outline-none text-[15px]"
                 />
                 <input
                   placeholder="HCP"
                   type="number"
                   value={guestHandicap}
                   onChange={(e) => setGuestHandicap(e.target.value)}
-                  className="bg-muted/50 rounded-xl border-0 py-3 px-4 w-20 text-foreground placeholder:text-muted-foreground outline-none text-[15px]"
+                  className="bg-muted/50 rounded-xl border-0 py-3 px-3 w-20 shrink-0 text-foreground placeholder:text-muted-foreground outline-none text-[15px]"
                 />
                 <button
                   onClick={handleAddGuest}
                   disabled={!guestName.trim()}
-                  className="w-11 h-11 rounded-xl bg-foreground flex items-center justify-center text-background disabled:opacity-40"
+                  aria-label="Add guest"
+                  className="w-11 h-11 shrink-0 rounded-xl bg-foreground flex items-center justify-center text-background disabled:opacity-40"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setShowAddGuest(false)}
-                  className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center text-muted-foreground"
+                  aria-label="Cancel guest"
+                  className="w-11 h-11 shrink-0 rounded-xl bg-muted flex items-center justify-center text-muted-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -366,7 +374,7 @@ export function CreateGroupSheet({ open, onOpenChange, editingGroup }: CreateGro
         </div>
 
         {/* Save Button */}
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-6 pt-3 bg-background">
+        <div className="absolute bottom-0 left-0 right-0 px-6 pb-[max(24px,calc(env(safe-area-inset-bottom)+8px))] pt-3 bg-background">
           <motion.button
             whileTap={{ scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 300, damping: 28 }}

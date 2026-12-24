@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface DeleteAccountDialogProps {
   confirmText: string;
@@ -16,7 +17,9 @@ const spring = { type: 'spring' as const, stiffness: 300, damping: 28 };
 /** "Type DELETE to confirm" modal. Parent owns state and the delete call. */
 export function DeleteAccountDialog({ confirmText, onConfirmTextChange, isDeleting, onCancel, onDelete }: DeleteAccountDialogProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm px-4">
+    <OverlayPortal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm px-4 pt-[calc(var(--safe-top)+var(--vv-top,0px))] pb-[max(var(--safe-top),calc(var(--kb-bottom,0px)+8px))]"
+      onClick={(e) => { if (e.target === e.currentTarget && !isDeleting) onCancel(); }}>
       <motion.div
         role="alertdialog"
         aria-modal="true"
@@ -24,7 +27,7 @@ export function DeleteAccountDialog({ confirmText, onConfirmTextChange, isDeleti
         initial={{ opacity: 0, scale: 0.94, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={spring}
-        className="bg-card border border-border rounded-[28px] shadow-[0_24px_64px_rgba(15,31,23,0.2)] p-6 w-full max-w-sm space-y-4"
+        className="bg-card border border-border rounded-[28px] shadow-[0_24px_64px_rgba(15,31,23,0.2)] p-6 w-full max-w-sm max-h-full overflow-y-auto space-y-4"
       >
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-[14px] bg-loss/10 flex items-center justify-center flex-shrink-0">
@@ -68,5 +71,6 @@ export function DeleteAccountDialog({ confirmText, onConfirmTextChange, isDeleti
         </div>
       </motion.div>
     </div>
+    </OverlayPortal>
   );
 }

@@ -26,7 +26,7 @@ export function SocialFeedTab() {
       <section>
         <p className="text-[13px] font-semibold text-muted-foreground mb-2 px-1">Recent rounds</p>
 
-        {loading ? (
+        {loading && items.length === 0 ? (
           <div className="space-y-2">
             <FeedItemSkeleton />
             <FeedItemSkeleton />

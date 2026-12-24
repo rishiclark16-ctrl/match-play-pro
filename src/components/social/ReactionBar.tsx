@@ -31,7 +31,7 @@ export function ReactionBar({ roundId, compact = false }: ReactionBarProps) {
   const allTypes = Object.keys(REACTION_CONFIG) as ReactionType[];
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="relative flex flex-wrap items-center gap-1.5">
       {/* Existing reactions */}
       {reactions.map(r => {
         const config = REACTION_CONFIG[r.type];
@@ -60,7 +60,8 @@ export function ReactionBar({ roundId, compact = false }: ReactionBarProps) {
       })}
 
       {/* Add reaction button */}
-      <div className="relative">
+      {/* The picker hangs off the whole bar, not this button: near the right edge it ran off screen */}
+      <div>
         <motion.button
           whileTap={{ scale: 0.9 }}
           onClick={(e) => { e.stopPropagation(); setPickerOpen(v => !v); hapticLight(); }}
@@ -86,7 +87,7 @@ export function ReactionBar({ roundId, compact = false }: ReactionBarProps) {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: 4 }}
                 transition={{ duration: 0.15 }}
-                className="absolute bottom-full left-0 mb-2 bg-white rounded-2xl shadow-lg border border-border/40 p-2 flex gap-1 z-50"
+                className="absolute bottom-full left-0 max-w-full flex-wrap mb-2 bg-white rounded-2xl shadow-lg border border-border/40 p-2 flex gap-1 z-50"
                 onClick={(e) => e.stopPropagation()}
               >
                 {allTypes.map(type => {

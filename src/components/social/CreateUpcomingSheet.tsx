@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Calendar, MapPin, Users, Plus, Search, Loader2, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -168,6 +169,7 @@ export function CreateUpcomingSheet({ open, onClose, onCreated }: CreateUpcoming
       const hint = errObj?.hint;
       console.error('CreateUpcomingSheet error:', msg, details, hint);
       hapticError();
+      toast.error("Couldn't schedule the round. Check your signal and try again.");
     } finally {
       setSubmitting(false);
     }

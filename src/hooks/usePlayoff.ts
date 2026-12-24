@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { whenNoPopup } from '@/lib/popups';
 import { hapticSuccess } from '@/lib/haptics';
 import { toast } from 'sonner';
 import { PlayerWithScores } from '@/types/golf';
@@ -10,6 +11,7 @@ export interface PlayoffWinner {
 }
 
 interface UsePlayoffOptions {
+  roundId: string | undefined;
   players: PlayerWithScores[];
   hole18FullyScored: boolean;
 }
@@ -31,6 +33,7 @@ interface UsePlayoffReturn {
 }
 
 export function usePlayoff({
+  roundId,
   players,
   hole18FullyScored,
 }: UsePlayoffOptions): UsePlayoffReturn {
@@ -40,12 +43,18 @@ export function usePlayoff({
   const [playoffWinner, setPlayoffWinner] = useState<PlayoffWinner | null>(null);
   const [showWinnerModal, setShowWinnerModal] = useState(false);
 
-  // Auto-show finish options when hole 18 is scored
+  // Offer to finish once, when the last hole is in. After "Keep scoring" it stays away
+  // (also after a reload); the Finish round button in the bottom bar opens it again.
   useEffect(() => {
-    if (hole18FullyScored && !playoffHole && !playoffWinner) {
+    if (!roundId || !hole18FullyScored || playoffHole || playoffWinner) return;
+    const key = `match-finish-offered-${roundId}`;
+    try { if (localStorage.getItem(key)) return; } catch { /* storage unavailable */ }
+    // Longer than the side-points sheet's delay, so the last hole's points come first.
+    return whenNoPopup(() => {
+      try { localStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
       setShowFinishOptions(true);
-    }
-  }, [hole18FullyScored, playoffHole, playoffWinner]);
+    }, 900);
+  }, [roundId, hole18FullyScored, playoffHole, playoffWinner]);
 
   // Get playoff score for a player on a specific playoff hole
   const getPlayoffScore = useCallback((playerId: string, holeNum: number) => {
@@ -59,6 +68,7 @@ export function usePlayoff({
   }, [playoffHole, players, getPlayoffScore]);
 
   // Check for playoff winner after all scores are in
+  const announced = useRef('');
   useEffect(() => {
     if (!allPlayoffScored || playoffHole === 0) return;
 
@@ -68,6 +78,11 @@ export function usePlayoff({
       name: player.name,
       score: getPlayoffScore(player.id, playoffHole) || 0
     }));
+
+    // Same scores as last time (the round only refreshed): don't announce the winner again.
+    const key = `${playoffHole}:${holeScores.map(s => `${s.id}=${s.score}`).join()}`;
+    if (announced.current === key) return;
+    announced.current = key;
 
     // Find minimum score
     const minScore = Math.min(...holeScores.map(s => s.score));
@@ -82,6 +97,8 @@ export function usePlayoff({
       });
       setShowWinnerModal(true);
       hapticSuccess();
+    } else {
+      setPlayoffWinner(null); // a corrected score can make it a tie again
     }
   }, [allPlayoffScored, playoffHole, players, getPlayoffScore]);
 

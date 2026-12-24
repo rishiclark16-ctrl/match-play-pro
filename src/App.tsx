@@ -7,6 +7,7 @@ import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AuthGuard } from "@/components/AuthGuard";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { BottomNav } from "@/components/BottomNav";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { OfflineProvider } from "@/contexts/OfflineContext";
 import { Capacitor } from '@capacitor/core';
 import { setStatusBarDefault } from '@/lib/statusBar';
@@ -95,6 +96,8 @@ function AppContent() {
 
   // Handle deep links from native app
   useDeepLinks();
+  // Popups stay above the keyboard
+  useKeyboardInset();
   // Register for push notifications and handle taps
   usePushNotifications();
   // Keep the Apple Watch app signed in as this user (iPhone only)

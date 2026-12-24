@@ -116,12 +116,12 @@ export function GameSettingsSheet({
         </SheetTrigger>
       )}
 
-      <SheetContent side="bottom" className="h-[85vh] bg-[#FAFAF7] rounded-t-3xl p-0 border-0 [&>button]:hidden">
+      <SheetContent side="bottom" className="h-[85vh] flex flex-col gap-0 bg-[#FAFAF7] rounded-t-3xl p-0 border-0 [&>button]:hidden">
         {/* Drag handle */}
-        <div className="w-10 h-1 rounded-full bg-muted mx-auto mb-4 mt-3" />
+        <div className="w-10 h-1 rounded-full bg-muted mx-auto mb-4 mt-3 shrink-0" />
 
         {/* Header */}
-        <div className="px-6 pb-3 flex items-center justify-between">
+        <div className="px-6 pb-3 flex items-center justify-between shrink-0">
           <SheetTitle className="text-[20px] font-black tracking-[-0.04em] text-foreground">
             Game Settings
           </SheetTitle>
@@ -507,7 +507,7 @@ export function GameSettingsSheet({
         </div>
 
         {/* CTA Button */}
-        <div className="px-6 pb-4 pt-2">
+        <div className="px-6 pb-[max(16px,calc(env(safe-area-inset-bottom)+8px))] pt-2 shrink-0">
           <motion.button
             whileTap={{ scale: 0.97 }}
             onClick={handleSave}

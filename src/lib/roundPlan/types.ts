@@ -212,7 +212,7 @@ export interface DraftOverrides {
 export interface DraftFix {
   label: string;
   apply?: DraftOverrides;
-  open?: 'edit' | 'course' | 'stake' | 'teams' | 'builder' | 'paywall';
+  open?: 'edit' | 'course' | 'stake' | 'teams' | 'builder' | 'paywall' | 'tournament';
   /** For open 'stake' / 'teams': the game key. For 'builder': the text to start from. */
   target?: string;
 }

@@ -610,7 +610,7 @@ export const ROUND_TERMS: RoundTerm[] = [
     why: 'limit', handling: 'Score the holes as you play them; the card still runs 1 to 18.' },
   { id: 'big_groups', name: 'More than one group / a big field',
     aliases: ['two groups', 'three groups', 'two foursomes', 'the whole league', 'the whole club', 'tournament'],
-    why: 'limit', handling: 'A round holds up to 8 players; start one round per group.' },
+    why: 'limit', handling: 'A round holds up to 8 players. For more than one group, start a tournament: each group plays its own round and they share one leaderboard.' },
   { id: 'not_golf', name: 'Not a golf round',
     aliases: ['mini golf', 'minigolf', 'putt putt', 'putt-putt', 'topgolf', 'top golf', 'disc golf', 'frisbee golf', 'footgolf', 'foot golf', 'driving range', 'range session', 'bowling', 'pickleball', 'tennis'],
     why: 'not_golf', handling: 'MATCH sets up golf rounds on a course.' },

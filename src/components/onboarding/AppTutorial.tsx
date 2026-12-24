@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { hapticLight, hapticSuccess } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 const STEPS = [
   {
@@ -57,6 +58,7 @@ export function AppTutorial({ onDone }: AppTutorialProps) {
   };
 
   return (
+    <OverlayPortal>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -126,5 +128,6 @@ export function AppTutorial({ onDone }: AppTutorialProps) {
         </motion.button>
       </div>
     </motion.div>
+    </OverlayPortal>
   );
 }
