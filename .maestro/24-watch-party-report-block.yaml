@@ -29,6 +29,10 @@ tags: [social, safety]
     timeout: 15000
 - takeScreenshot: 24-watch-party
 - tapOn: "More options for Jack's message"
+# Wait for the menu to open before tapping it (a run on 2026-12-24 tapped too early).
+- extendedWaitUntil:
+    visible: "Report message"
+    timeout: 10000
 - tapOn: "Report message"
 - extendedWaitUntil:
     visible: ".*Why are you reporting.*"
