@@ -18,7 +18,8 @@ tags: [tournament]
 - tapOn: ".*Stableford.*"
 - tapOn: ".*Member-guest.*"
 - inputText: "Saturday Cup"
-- hideKeyboard
+# hideKeyboard fails on this screen; tapping a heading closes the keyboard.
+- tapOn: "Scoring"
 - scrollUntilVisible:
     element: ".*Sonoma.*"
 - tapOn: ".*Sonoma.*"
