@@ -902,7 +902,7 @@ Phase P3.35 (tournaments hardening, step 1) — 2026-12-22, on `claude/tender-ga
 - **Load:** `load.test.ts`: 80 players × 2 days, every option on, `computeTournament` ~6–7 ms (limit 100 ms); pot to the cent.
 - **Incremental live updates:** migration **`20261222100000_tournament_live_scores` (applied to prod)**: the `scores` broadcast now carries `{round_id, op, id, player_id, hole_number, strokes}`. `lib/tournament/patch.ts` `patchBoard` patches the cached board; unknown player/round, round changes and old-style messages still refetch once per burst. Poll 60 s while live (20 s otherwise). QA journey asserts zero `get_tournament_board` reads after a live score.
 - **Sentry:** `useTournament` reports `Tournament live channel failed` (CHANNEL_ERROR/TIMED_OUT) and `Tournament board failed to load` via `logger.error`. A Sentry alert rule on those titles still has to be added in the Sentry dashboard.
-- **Maestro:** new `62-tournament-tabs.yaml` (Teams, Ryder Cup, Side games, Feed post saved, Manage, TV board); coverage maps `/tournament/:id/tv` to it. Not run on CI yet.
+- **Maestro:** new `62-tournament-tabs.yaml` (Teams, Ryder Cup, Side games, Feed post saved, Manage, TV board); coverage maps `/tournament/:id/tv` to it. Not run on CI yet. Flow fixes from the 2026-12-22 run: 22 (settle-up) and 24 (watch party) tapped "the last Sonoma card", which is the live round's card in Recent, not the finished one: both now tap the finished card's "Final" badge; 61 scrolls to the Stableford chip (Say the tournament pushed it below the fold). The two builder flows (50, 52: "Build my game" / Save not found) still fail as on `main` before this PR.
 - Checks: 1773 unit + 3 page, typecheck 133, lint 0 errors, tournament QA 36/36 + live journeys.
 
 ## V2 Feature Status

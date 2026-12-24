@@ -15,7 +15,9 @@ tags: [tournament]
 - tapOn: ".*Member-guest.*"
 - inputText: "Saturday Cup"
 - hideKeyboard
-- tapOn: "Stableford"
+- scrollUntilVisible:
+    element: "Stableford.*"
+- tapOn: "Stableford.*"
 - scrollUntilVisible:
     element: ".*Sonoma.*"
 - tapOn: ".*Sonoma.*"
