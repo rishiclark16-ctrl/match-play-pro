@@ -7,6 +7,7 @@ import { usePersonalGameFormats } from '@/hooks/usePersonalGameFormats';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 import { useSubscription } from '@/hooks/useSubscription';
 import { PaywallModal } from '@/components/subscription/PaywallModal';
+import { markTutorialSeen, onSeenKnown } from '@/lib/tutorialsSeen';
 import { AIBuilderTutorial, shouldShowAIBuilderTutorial } from '@/components/golf/AIBuilderTutorial';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
@@ -59,9 +60,12 @@ export default function HouseGameBuilder() {
     if (subLoading || formatsLoading) return;
     if (!isPersonal && !isPro) { setShowPaywall(true); return; }
     if (freeUsageExhausted) { setShowPaywall(true); return; }
-    if (isPersonal && shouldShowAIBuilderTutorial()) {
+    if (!isPersonal) return;
+    return onSeenKnown(() => {
+      if (!shouldShowAIBuilderTutorial()) return;
+      markTutorialSeen('ai_builder');
       setShowTutorial(true);
-    }
+    });
   }, [subLoading, formatsLoading, isPro, isPersonal, freeUsageExhausted]);
 
   // Cycle parse step text while parsing

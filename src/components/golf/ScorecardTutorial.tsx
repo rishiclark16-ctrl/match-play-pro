@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, Plus, Minus, ChevronLeft, ChevronRight, Trophy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface TutorialStep {
   id: string;
@@ -146,6 +147,7 @@ export function ScorecardTutorial({
   // Always center the tooltip - simpler and works on all screen sizes
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -324,5 +326,6 @@ export function ScorecardTutorial({
         </motion.div>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

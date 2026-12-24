@@ -3,6 +3,7 @@ import Cropper, { Area } from 'react-easy-crop';
 import { Camera, Loader2, X, Check, ZoomIn } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface AvatarUploadProps {
   avatarUrl: string | null;
@@ -212,6 +213,7 @@ export function AvatarUpload({
 
       {/* Crop Modal */}
       {cropImageSrc && (
+        <OverlayPortal>
         <div className="fixed inset-0 z-[100] flex flex-col bg-black">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-black/80 backdrop-blur-sm pt-safe-content">
@@ -270,6 +272,7 @@ export function AvatarUpload({
             />
           </div>
         </div>
+        </OverlayPortal>
       )}
     </>
   );

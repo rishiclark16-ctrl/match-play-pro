@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Check, Flag, PencilLine, Sparkles } from 'lu
 import type { ParsedPrimitive } from '@/types/houseGame';
 import { cn } from '@/lib/utils';
 import { ConfidenceBars } from './HouseGamePrimitives';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 // ── Forest summary hero ────────────────────────────────────────────────────────
 interface ConfirmHeroProps {
@@ -123,12 +124,13 @@ interface SavedSheetProps {
 
 export function SavedSheet({ isPersonal, name, ruleCount, doneLabel, onStartRound, onDone }: SavedSheetProps) {
   return (
+    <OverlayPortal>
     <motion.div
       key="success-overlay"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="absolute inset-0 bg-[#0F1F17]/50 backdrop-blur-sm flex items-end z-50"
+      className="fixed inset-0 bg-[#0F1F17]/50 backdrop-blur-sm flex items-end z-50"
     >
       <motion.div
         initial={{ y: '100%' }}
@@ -186,5 +188,6 @@ export function SavedSheet({ isPersonal, name, ruleCount, doneLabel, onStartRoun
         </div>
       </motion.div>
     </motion.div>
+    </OverlayPortal>
   );
 }

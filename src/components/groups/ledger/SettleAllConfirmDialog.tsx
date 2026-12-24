@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { ledgerSpringTransition } from './ledgerHelpers';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface SettleAllConfirmDialogProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface SettleAllConfirmDialogProps {
 
 export function SettleAllConfirmDialog({ open, settling, onCancel, onConfirm }: SettleAllConfirmDialogProps) {
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {open && (
         <>
@@ -18,7 +20,7 @@ export function SettleAllConfirmDialog({ open, settling, onCancel, onConfirm }: 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-[#0F1F17]/40 z-40"
+            className="fixed inset-0 bg-[#0F1F17]/40 z-40"
             onClick={() => !settling && onCancel()}
           />
           {/* Sheet */}
@@ -27,7 +29,10 @@ export function SettleAllConfirmDialog({ open, settling, onCancel, onConfirm }: 
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={ledgerSpringTransition}
-            className="absolute bottom-0 left-0 right-0 bg-card rounded-t-[28px] z-50 px-5 pt-3 pb-[120px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settle all debts"
+            className="fixed bottom-0 left-0 right-0 bg-card rounded-t-[28px] z-50 px-5 pt-3 pb-[max(24px,calc(env(safe-area-inset-bottom)+12px))]"
           >
             <div className="w-10 h-1 rounded-full bg-border-strong mx-auto mb-5" />
             <p className="text-[22px] font-extrabold tracking-[-0.02em] text-foreground mb-1">Settle all debts?</p>
@@ -55,5 +60,6 @@ export function SettleAllConfirmDialog({ open, settling, onCancel, onConfirm }: 
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

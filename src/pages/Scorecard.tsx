@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
+import { hasSeenTutorial, markTutorialSeen, onSeenKnown } from '@/lib/tutorialsSeen';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { Mic } from 'lucide-react';
@@ -135,15 +135,18 @@ export default function Scorecard() {
     if (!settingsLoaded || !hasRound || isSpectator) return;
     if (hasSeenTutorial('scorecard')) return;
 
-    // Delay to let scorecard render first
-    const timer = setTimeout(() => setShowTutorial(true), 800);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = onSeenKnown(() => {
+      if (hasSeenTutorial('scorecard')) return;
+      // Delay to let scorecard render first
+      timer = setTimeout(() => { markTutorialSeen('scorecard'); setShowTutorial(true); }, 800);
+    });
+    return () => { cancel(); clearTimeout(timer); };
   }, [settingsLoaded, hasRound, isSpectator]);
 
-  // Finished, skipped or closed: it never shows again
+  // Already recorded as seen when it opened, so it never shows again
   const handleTutorialComplete = useCallback(() => {
     setShowTutorial(false);
-    markTutorialSeen('scorecard');
     updateSettings({ tutorialViewCount: settings.tutorialViewCount + 1, tutorialDismissed: true });
   }, [settings.tutorialViewCount, updateSettings]);
 

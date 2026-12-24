@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { validatePlayerName, normalizePhone } from '@/lib/validation';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { markOnboardedOnDevice, needsOnboarding } from '@/lib/tutorialsSeen';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 async function getCroppedFile(imageSrc: string, cropArea: Area, fileName: string): Promise<File> {
   const image = new Image();
@@ -460,6 +461,7 @@ export default function Onboarding() {
 
       {/* Crop Modal */}
       {cropImageSrc && (
+        <OverlayPortal>
         <div className="fixed inset-0 z-[100] flex flex-col bg-black">
           <div className="flex items-center justify-between px-4 py-3 bg-black/80 backdrop-blur-sm pt-safe-content">
             <button
@@ -520,6 +522,7 @@ export default function Onboarding() {
             />
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { X, Sparkles, Check } from 'lucide-react';
 import { PersonalGameFormat } from '@/types/houseGame';
 import { cn } from '@/lib/utils';
 import { hapticLight } from '@/lib/haptics';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface GroupFormatPickerSheetProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export function GroupFormatPickerSheet({
   onSelect,
 }: GroupFormatPickerSheetProps) {
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -100,5 +102,6 @@ export function GroupFormatPickerSheet({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

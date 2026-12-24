@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Eye } from 'lucide-react';
 import { popIn } from '@/lib/animations';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface JoinRoundModalProps {
   open: boolean;
@@ -15,6 +16,7 @@ interface JoinRoundModalProps {
 /** "Watch a round" code entry dialog on Home. */
 export function JoinRoundModal({ open, code, onCodeChange, error, loading, onClose, onJoin }: JoinRoundModalProps) {
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {open && (
         <>
@@ -30,7 +32,7 @@ export function JoinRoundModal({ open, code, onCodeChange, error, loading, onClo
             initial="initial"
             animate="animate"
             exit="exit"
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50"
+            className="fixed inset-x-4 inset-y-0 my-auto h-fit max-h-[calc(100vh-2*var(--safe-top))] overflow-y-auto z-50"
             role="dialog"
             aria-modal="true"
             aria-labelledby="join-round-title"
@@ -88,5 +90,6 @@ export function JoinRoundModal({ open, code, onCodeChange, error, loading, onClo
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

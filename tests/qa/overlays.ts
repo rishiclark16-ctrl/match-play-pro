@@ -1,0 +1,52 @@
+/**
+ * Checks on whatever popup is open: sheets, dialogs, menus, tours.
+ * Chromium reports no safe areas, so `iphoneInsets` turns on a real iPhone's
+ * (Dynamic Island 59pt, home bar 34pt); without it, home-bar clipping is invisible.
+ */
+import type { Page } from '@playwright/test';
+
+export const HOME_BAR = 34;
+
+export async function iphoneInsets(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 59, topMax: 59, bottom: HOME_BAR, bottomMax: HOME_BAR } } as never);
+}
+
+/** Every control in the open popup that a finger can't reach, plus a panel that runs off screen. */
+export async function overlayProblems(page: Page): Promise<string[]> {
+  return page.evaluate(async homeBar => {
+    const vh = window.innerHeight, vw = window.innerWidth;
+    const phone = vw <= 600;
+    const shown = (el: Element) => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+    };
+    const CONTROLS = 'button:not([disabled]), a[href], input:not([type="hidden"]), textarea, select, [role^="menuitem"], [role="option"], [role="switch"], [role="tab"]';
+    const roots = Array.from(document.querySelectorAll('body *')).filter(el => {
+      if (!shown(el) || el.closest('nav, [data-sonner-toaster]')) return false;
+      if (/^(dialog|alertdialog|menu|listbox)$/.test(el.getAttribute('role') ?? '')) return true;
+      const s = getComputedStyle(el);
+      return s.position === 'fixed' && Number(s.zIndex) >= 40 && el.getBoundingClientRect().height > 120;
+    }).filter(el => el.querySelector(CONTROLS));
+    // The one opened last sits on top.
+    const root = roots.filter(r => !roots.some(o => o !== r && o.contains(r))).pop();
+    if (!root) return ['no popup is open'];
+    const out: string[] = [];
+    const name = (el: Element) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+    const p = root.getBoundingClientRect();
+    if (p.top < -1 || p.bottom > vh + 1 || p.left < -1 || p.right > vw + 1) out.push(`panel runs off screen (top ${Math.round(p.top)}, bottom ${Math.round(p.bottom)} of ${vh}, left ${Math.round(p.left)}, right ${Math.round(p.right)} of ${vw})`);
+    for (const el of Array.from(root.querySelectorAll(CONTROLS))) {
+      if (!shown(el)) continue;
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' as ScrollBehavior });
+      await new Promise(r => requestAnimationFrame(r));
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (r.top < -1 || r.bottom > vh + 1 || r.left < -1 || r.right > vw + 1) { out.push(`${name(el)} is cut off (top ${Math.round(r.top)}, bottom ${Math.round(r.bottom)} of ${vh}, right ${Math.round(r.right)} of ${vw})`); continue; }
+      const hit = document.elementFromPoint(x, y);
+      if (hit && !el.contains(hit) && !hit.contains(el) && !el.closest('label')?.contains(hit)) out.push(`${name(el)} is covered by ${hit.tagName.toLowerCase()}.${String(hit.getAttribute('class')).slice(0, 50)}`);
+      if (phone && r.bottom > vh - homeBar + 1) out.push(`${name(el)} sits on the home bar (bottom ${Math.round(r.bottom)} of ${vh})`);
+      if (phone && r.top < 54) out.push(`${name(el)} is under the Dynamic Island (top ${Math.round(r.top)})`);
+    }
+    return out;
+  }, HOME_BAR);
+}

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { BingoBangoHoleResult, PlayerWithScores } from '@/types/golf';
 import { hapticLight, hapticSuccess } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface BingoBangoSheetProps {
   isOpen: boolean;
@@ -65,6 +66,7 @@ export function BingoBangoSheet({
   };
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -180,5 +182,6 @@ export function BingoBangoSheet({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

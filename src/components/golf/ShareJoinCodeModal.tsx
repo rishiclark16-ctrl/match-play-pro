@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Copy, Share2, Check, Eye, Users, QrCode } from 'lucide-react';
 import { toast } from 'sonner';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 const QRCodeSVG = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })));
 
@@ -75,6 +76,7 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
   };
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -90,7 +92,10 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 bg-white rounded-3xl shadow-2xl p-5 mx-6 z-50 max-w-sm mx-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Share this round"
+            className="fixed inset-x-4 inset-y-0 my-auto h-fit max-h-[calc(100vh-2*var(--safe-top))] overflow-y-auto bg-white rounded-3xl shadow-2xl p-5 z-50 max-w-sm mx-auto"
           >
             {/* Header */}
             <div className="flex items-start justify-between mb-4">
@@ -210,5 +215,6 @@ export function ShareJoinCodeModal({ isOpen, onClose, joinCode, courseName, roun
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

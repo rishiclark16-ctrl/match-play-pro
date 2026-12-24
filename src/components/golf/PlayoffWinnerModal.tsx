@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy } from 'lucide-react';
 import { PlayoffWinner } from '@/hooks/usePlayoff';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface PlayoffWinnerModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ export function PlayoffWinnerModal({ isOpen, winner, onFinish }: PlayoffWinnerMo
   }, [isOpen]);
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && winner && (
         <motion.div
@@ -132,5 +134,6 @@ export function PlayoffWinnerModal({ isOpen, winner, onFinish }: PlayoffWinnerMo
         </motion.div>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

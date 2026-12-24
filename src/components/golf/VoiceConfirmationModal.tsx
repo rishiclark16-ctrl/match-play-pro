@@ -6,6 +6,7 @@ import { getScoreLabel, PlayerWithScores } from '@/types/golf';
 import { ScoreMark } from '@/components/ui/score-mark';
 import { ScoreInputSheet } from './ScoreInputSheet';
 import { feedbackVoiceSuccess } from '@/lib/voiceFeedback';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface VoiceConfirmationModalProps {
   isOpen: boolean;
@@ -70,6 +71,7 @@ export function VoiceConfirmationModal({
   const hasParsedScores = parseResult?.success && parseResult.scores.length > 0;
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -240,5 +242,6 @@ export function VoiceConfirmationModal({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

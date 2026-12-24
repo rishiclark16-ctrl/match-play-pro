@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface DeleteAccountDialogProps {
   confirmText: string;
@@ -16,6 +17,7 @@ const spring = { type: 'spring' as const, stiffness: 300, damping: 28 };
 /** "Type DELETE to confirm" modal. Parent owns state and the delete call. */
 export function DeleteAccountDialog({ confirmText, onConfirmTextChange, isDeleting, onCancel, onDelete }: DeleteAccountDialogProps) {
   return (
+    <OverlayPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm px-4">
       <motion.div
         role="alertdialog"
@@ -68,5 +70,6 @@ export function DeleteAccountDialog({ confirmText, onConfirmTextChange, isDeleti
         </div>
       </motion.div>
     </div>
+    </OverlayPortal>
   );
 }

@@ -5,6 +5,7 @@ import { getScoreLabel, getScoreColor } from '@/types/golf';
 import { cn } from '@/lib/utils';
 import { ScoreMark } from '@/components/ui/score-mark';
 import { hapticLight, hapticSuccess } from '@/lib/haptics';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface ScoreInputSheetProps {
   isOpen: boolean;
@@ -69,6 +70,7 @@ export function ScoreInputSheet({
   };
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -235,5 +237,6 @@ export function ScoreInputSheet({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

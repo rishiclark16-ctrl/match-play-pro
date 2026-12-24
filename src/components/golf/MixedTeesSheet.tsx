@@ -4,6 +4,7 @@ import { X, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import { TeeSet } from '@/types/golf';
 import { hapticLight } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 // Preset tees with standard default values
 const PRESET_TEES: Omit<TeeSet, 'id'>[] = [
@@ -50,6 +51,7 @@ export function MixedTeesSheet({ isOpen, onClose, teeSets, onUpdateTeeSets }: Mi
   };
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -204,5 +206,6 @@ export function MixedTeesSheet({ isOpen, onClose, teeSets, onUpdateTeeSets }: Mi
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }
