@@ -37,7 +37,13 @@ test('scorecard tour: closes, and does not come back after a quit', async ({ pag
   const skip = page.getByRole('button', { name: 'Skip tutorial' });
   await expect(skip).toBeVisible({ timeout: 15_000 });
   await settled(page);
-  expect(await overlayProblems(page)).toEqual([]);
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  for (;;) { // every step: the cards differ in height
+    expect(await overlayProblems(page)).toEqual([]);
+    if (!(await next.count())) break;
+    await next.click();
+    await settled(page);
+  }
   await skip.click();
   await expect(skip).toHaveCount(0);
   await page.reload();

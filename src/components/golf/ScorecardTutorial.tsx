@@ -226,9 +226,9 @@ export function ScorecardTutorial({
             <X className="w-5 h-5" />
           </button>
 
-          {/* Tutorial card - always centered */}
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none">
-            <div className="w-full max-w-sm pointer-events-auto">
+          {/* Tutorial card - centered in the space below the close button */}
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-6 pt-[calc(var(--safe-top)+60px)] pb-[max(16px,env(safe-area-inset-bottom))] pointer-events-none">
+            <div className="w-full max-w-sm max-h-full overflow-y-auto overscroll-contain rounded-3xl pointer-events-auto">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentStep}
@@ -239,7 +239,7 @@ export function ScorecardTutorial({
                   className="bg-white rounded-3xl overflow-hidden shadow-[0_8px_40px_rgba(0,0,0,0.16)]"
                 >
                   {/* Icon / illustration area */}
-                  <div className="bg-[#FAFAF7] p-8 flex items-center justify-center">
+                  <div className="bg-[#FAFAF7] py-5 flex items-center justify-center">
                     <div className="w-16 h-16 rounded-2xl bg-[#BEF264] flex items-center justify-center text-[#0F1F17]">
                       {currentStepData.icon}
                     </div>

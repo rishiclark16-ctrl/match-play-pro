@@ -40,10 +40,13 @@ export async function overlayProblems(page: Page): Promise<string[]> {
       el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' as ScrollBehavior });
       await new Promise(r => requestAnimationFrame(r));
       const r = el.getBoundingClientRect();
-      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const x = r.left + r.width / 2;
       if (r.top < -1 || r.bottom > vh + 1 || r.left < -1 || r.right > vw + 1) { out.push(`${name(el)} is cut off (top ${Math.round(r.top)}, bottom ${Math.round(r.bottom)} of ${vh}, right ${Math.round(r.right)} of ${vw})`); continue; }
-      const hit = document.elementFromPoint(x, y);
-      if (hit && !el.contains(hit) && !hit.contains(el) && !el.closest('label')?.contains(hit)) out.push(`${name(el)} is covered by ${hit.tagName.toLowerCase()}.${String(hit.getAttribute('class')).slice(0, 50)}`);
+      // Middle, then just inside the top and bottom edges: half a button under the nav is still a bug.
+      const over = [r.top + r.height / 2, r.top + 5, r.bottom - 5]
+        .map(y => document.elementFromPoint(x, y))
+        .find(hit => hit && !el.contains(hit) && !hit.contains(el) && !el.closest('label')?.contains(hit));
+      if (over) out.push(`${name(el)} is covered by ${over.tagName.toLowerCase()}.${String(over.getAttribute('class')).slice(0, 50)}`);
       if (phone && r.bottom > vh - homeBar + 1) out.push(`${name(el)} sits on the home bar (bottom ${Math.round(r.bottom)} of ${vh})`);
       if (phone && r.top < 54) out.push(`${name(el)} is under the Dynamic Island (top ${Math.round(r.top)})`);
     }
