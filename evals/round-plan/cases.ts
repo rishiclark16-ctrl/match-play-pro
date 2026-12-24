@@ -46,6 +46,10 @@ export interface EvalCase {
     handicaps?: { mode: 'full' | 'none' | 'percent'; percent?: number };
     userPlaying?: boolean;
     userHandicap?: number;
+    /** Shots given for the round, by player as said ("David gets 5 shots" -> { David: 5 }). */
+    shots?: Record<string, number>;
+    /** Shots the speaker gets. */
+    userShots?: number;
     /**
      * Why things weren't set up: the unsupported item whose `said` matches the pattern
      * must carry one of these reasons. In the draft eval, the first alternative of the

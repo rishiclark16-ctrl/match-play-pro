@@ -81,7 +81,7 @@ export async function planRoundWithAI(
   try {
     // capabilities: what this build can play. The server keeps anything newer out of older apps.
     // 'reasons': unsupported items come as { said, why } (older apps get plain phrases).
-    const call = invoke({ text, friends: friendNames, capabilities: ['teamScoring', 'custom', 'reasons'] });
+    const call = invoke({ text, friends: friendNames, capabilities: ['teamScoring', 'custom', 'reasons', 'shots'] });
     const res = await Promise.race([call, timeout]);
     if (res === TIMED_OUT) return fail({ reason: 'timeout' });
 

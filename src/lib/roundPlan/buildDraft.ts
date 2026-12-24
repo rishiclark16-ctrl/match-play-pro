@@ -65,6 +65,8 @@ export interface RoundDraft {
   gameKeys: Record<string, string>;
   handicapMode: 'full' | 'none' | 'percent';
   handicapPercent: number | null;
+  /** Shots were said ("David gets 5 shots"): the round gives exactly those, nobody else gets any. */
+  useShots: boolean;
   assumptions: DraftAssumption[];
   issues: DraftIssue[];
   /** Things said that weren't set up, each explained (never blocking). */
@@ -269,8 +271,16 @@ export async function buildDraft(
   assumptions.push(...p.assumptions);
   let players = p.players;
 
+  // ── Shots ("David gets 5 shots": a shot on each of the 5 hardest holes) ──
+  const saidShots = (pl: DraftPlayer) => {
+    const n = pl.kind === 'you' ? plan.userShots : plan.players.find(pp => pp.name === pl.spoken)?.shots;
+    return n && n > 0 ? Math.min(36, Math.round(n)) : 0;
+  };
+  players = players.map(pl => ({ ...pl, shots: saidShots(pl) }));
+  const useShots = players.some(pl => (pl.shots ?? 0) > 0);
+
   // ── Handicaps ──
-  const handicapMode = plan.handicaps?.mode ?? 'full';
+  const handicapMode = useShots ? 'full' : plan.handicaps?.mode ?? 'full';
   const handicapPercent = handicapMode === 'percent' ? plan.handicaps?.percent ?? null : null;
   if (handicapMode === 'percent') {
     if (handicapPercent == null || handicapPercent <= 0 || handicapPercent > 100) {
@@ -289,6 +299,15 @@ export async function buildDraft(
     }
   } else if (handicapMode === 'none') {
     assumptions.push({ field: 'handicaps', message: 'Gross scores, no handicap strokes' });
+  }
+  if (useShots) {
+    const who = players.filter(pl => (pl.shots ?? 0) > 0)
+      .map(pl => `${pl.kind === 'you' ? 'You get' : `${pl.name} gets`} ${pl.shots} ${pl.shots === 1 ? 'shot' : 'shots'}`);
+    const top = Math.max(...players.map(pl => pl.shots ?? 0));
+    assumptions.push({
+      field: 'handicaps',
+      message: `${who.join(', ')}, one on each of the ${top === 1 ? 'hardest hole' : `${Math.min(top, holes)} hardest holes`} by stroke index. Everyone else plays off scratch`,
+    });
   }
 
   // ── Games ──
@@ -348,6 +367,7 @@ export async function buildDraft(
     gameKeys: g.keys,
     handicapMode,
     handicapPercent,
+    useShots,
     assumptions,
     issues,
     notes: explained.notes,

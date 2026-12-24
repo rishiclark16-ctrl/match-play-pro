@@ -139,7 +139,7 @@ export function wireToPlan(raw: Rec): Rec {
 export const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["course", "players", "userPlaying", "userHandicap", "games", "customGames", "handicaps", "unsupported"],
+  required: ["course", "players", "userPlaying", "userHandicap", "userShots", "games", "customGames", "handicaps", "unsupported"],
   properties: {
     course: {
       type: "object",
@@ -157,12 +157,13 @@ export const PLAN_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "handicap"],
-        properties: { name: { type: "string" }, handicap: nullable({ type: "number" }) },
+        required: ["name", "handicap", "shots"],
+        properties: { name: { type: "string" }, handicap: nullable({ type: "number" }), shots: { type: "integer" } },
       },
     },
     userPlaying: { type: "boolean" },
     userHandicap: nullable({ type: "number" }),
+    userShots: { type: "integer" },
     games: {
       type: "array",
       items: {
@@ -248,6 +249,7 @@ export const SYSTEM = `You set up golf rounds for the MATCH Golf app from what a
 Extract only what was said into the JSON schema. Never invent a course, player, game or amount. Use null for anything not said.
 
 The speaker is the user. "players" lists the OTHER people playing; never include the speaker ("me", "I", "myself"). Keep names as said, except fix an obvious speech-to-text slip when it clearly matches a name in <friends> (prefer that spelling). A nickname like "Jim" stays "Jim". If the speaker says they are not playing (just keeping score), set userPlaying false. If the speaker gives their own handicap ("I'm a 12"), set userHandicap.
+Shots (strokes given for the round, not a handicap): "David gets 5 shots", "I'm giving Jack 4", "Jim gets two pops a side" -> that player's shots (a side = per nine, so "two a side" over 18 holes is 4; on a 9-hole round it is 2). "I get 3 from Jack" -> userShots 3. The app gives each shot on the hardest holes by stroke index (5 shots = a shot on the 5 hardest holes) and everyone else plays off scratch, so do not also turn shots into a handicap. Use 0 when no shots were said. Shots are not a limit: never put them in unsupported.
 
 course.query: the course name as said, without tee or hole words ("Sonoma Golf Club", "the muni", "Torrey South"). course.tee: the tee as said ("blues", "tips", "whites", "golds", "II", "back tees"). holes: 9 or 18 when said; nine: "front" or "back" for a 9-hole round when said.
 
@@ -281,7 +283,7 @@ handicaps: {"mode":"none"} for "no handicaps", "gross", "scratch", "straight up"
 unsupported: one entry for each thing asked that the app does not set up, so the app can explain it and offer what to do instead. said is a short phrase in the speaker's words ("closest to the pin", "27 holes", "Flamingo"); why is one of:
 - not_golf: not a golf round at all (mini golf, bowling, a question or request that isn't setting up a round, e.g. "what's the weather", "order a pizza"). Leave everything else empty unless a real round was also described.
 - unknown_game: a game name that is not in the glossary and whose rules weren't said ("Flamingo", "Bonanza"). If the rules are said and the strokes on the card decide it, build it as a custom game instead.
-- side_bet, game_builder, in_hole, format, limit: as listed in the glossary. limit also covers a round that is not 9 or 18 holes (holes null), strokes one player gives another, different tees per player, more than 8 players, and one game played for different amounts by different players (Jack for $5, Tim for $10). Different amounts on different games are normal: set each game up, including two custom bets that differ only in net or gross ("low net takes $10, low gross takes $5" is two medal games).
+- side_bet, game_builder, in_hole, format, limit: as listed in the glossary. limit also covers a round that is not 9 or 18 holes (holes null), different tees per player, more than 8 players, and one game played for different amounts by different players (Jack for $5, Tim for $10). Different amounts on different games are normal: set each game up, including two custom bets that differ only in net or gross ("low net takes $10, low gross takes $5" is two medal games).
 - not_money, house_rule: as listed in the glossary.
 - conflict: two things said that can't both be true ("a $5 Nassau and a $10 Nassau with Jack", "net, no handicaps", "carryovers, no carryovers", "me and Jack vs Jack and Tim"). Leave the conflicting field null (or the teams null) and say both sides in said ("$5 or $10 on the Nassau"). A spoken correction is not a conflict: "five, no wait, make it ten" or "Tom, sorry, Tim" means the corrected value, with nothing in unsupported.
 - unclear: too vague to set up ("the usual", "a $5 game" with no game named, "some skins or something for whatever") or a rule that doesn't work in golf as said ("highest score wins", "everyone wins", "negative skins", a handicap above 54). Don't guess a game for it.

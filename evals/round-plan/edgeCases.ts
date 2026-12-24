@@ -157,15 +157,30 @@ export const EDGE_CASES: EvalCase[] = [
     expect: { players: ['Jack'], games: [{ type: 'match', stake: 10 }], why: [{ said: '12', why: 'limit' }] },
   },
   {
-    id: 'edge-strokes-given', catalog: ['strokes_given', 'match_singles'], aiOnly: true,
+    id: 'edge-strokes-given', catalog: ['match_singles'],
     text: "$20 match with Jack, I'm giving him 4 shots",
-    expect: { players: ['Jack'], games: [{ type: 'match', stake: 20 }], why: [{ said: 'shot|stroke|4', why: 'limit' }] },
-    draft: { notes: ['limit'], ready: true },
+    expect: { players: ['Jack'], games: [{ type: 'match', stake: 20 }], shots: { Jack: 4 }, nothingUnsupported: true },
+    draft: { ready: true },
   },
   {
-    id: 'edge-pops-a-side', catalog: ['strokes_given', 'nassau'],
+    id: 'edge-pops-a-side', catalog: ['nassau'],
     text: 'Jim gets two pops a side, $5 nassau, me and Jim',
-    expect: { players: ['Jim'], games: [{ type: 'nassau', stake: 5 }], why: [{ said: 'pop|stroke', why: 'limit' }] },
+    expect: { players: ['Jim'], games: [{ type: 'nassau', stake: 5 }], shots: { Jim: 4 }, nothingUnsupported: true },
+  },
+  {
+    id: 'shots-david-five', catalog: ['skins'],
+    text: 'Sonoma with Jack, Tim and David, David gets 5 shots, $5 skins',
+    expect: { players: ['Jack', 'Tim', 'David'], games: [{ type: 'skins', stake: 5 }], shots: { David: 5, Jack: 0, Tim: 0 }, nothingUnsupported: true },
+  },
+  {
+    id: 'shots-i-get', catalog: ['match_singles'],
+    text: '$10 match with Jack, I get 3 from him',
+    expect: { players: ['Jack'], games: [{ type: 'match', stake: 10 }], userShots: 3, shots: { Jack: 0 } },
+  },
+  {
+    id: 'shots-not-handicap', catalog: ['nassau'], aiOnly: true,
+    text: "$5 nassau with Jack and Tim, Jack's a 10, Tim gets 7 strokes",
+    expect: { players: ['Jack', 'Tim'], games: [{ type: 'nassau', stake: 5 }], shots: { Tim: 7 } },
   },
   {
     id: 'edge-mixed-tees', catalog: ['mixed_tees', 'match_singles'], aiOnly: true,

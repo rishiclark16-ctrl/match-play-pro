@@ -909,6 +909,15 @@ Phase P3.35 (tournaments hardening, step 1) — 2026-12-22, on `claude/tender-ga
 - **Maestro:** new `62-tournament-tabs.yaml` (Teams, Ryder Cup, Side games, Feed post saved, Manage, TV board); coverage maps `/tournament/:id/tv` to it. Not run on CI yet. Flow fixes from the 2026-12-22 run: 22 (settle-up) and 24 (watch party) tapped "the last Sonoma card", which is the live round's card in Recent, not the finished one: both now tap the finished card's "Final" badge; 61 scrolls to the Stableford chip (Say the tournament pushed it below the fold). The two builder flows (50, 52: "Build my game" / Save not found) still fail as on `main` before this PR.
 - Checks: 1773 unit + 3 page, typecheck 133, lint 0 errors, tournament QA 36/36 + live journeys.
 
+Phase P3.36 (AI builder: "David gets 5 shots") — 2026-12-24, on `claude/tender-galileo-4h8wv5` (PR #73, ships in 3.8):
+- **Why (owner report):** the builder didn't understand "David gets 5 shots" (a shot on each of the 5 hardest holes by stroke index). Strokes given were catalogued as a `limit` and only flagged.
+- **Plan:** `PlanPlayer.shots` and `RoundPlan.userShots` (schema: required integers, 0 = none; still 15 `anyOf`). Prompt: "a side" = per nine (doubles over 18); shots are not a handicap and not a limit. `strokes_given` removed from `ROUND_TERMS`.
+- **Draft:** `buildDraft` sets `DraftPlayer.shots` and `useShots`, with the assumption "David gets 5 shots, one on each of the 5 hardest holes by stroke index. Everyone else plays off scratch". `useRoundBuilder` then creates the round with `handicapMode: 'manual'` and `manualStrokes` per player, so the existing manual-strokes engine puts them on SI 1–5 (checked).
+- **Offline parser:** `extractShots` ("X gets N shots/strokes/pops [a side]", "giving him N", "I get N from Jack"); "get/getting" are no longer read as names.
+- **Compatibility:** the app sends capability `shots`; for older apps `finalizePlan` strips shots and names them in `unsupported` (`limit`), as before.
+- **Evals:** `edge-strokes-given` / `edge-pops-a-side` now expect shots (4 for "two pops a side" over 18); new `shots-david-five`, `shots-i-get`, `shots-not-handicap` (AI only). Scorer checks `shots` / `userShots`.
+- **Not done yet:** live eval through `plan-round-eval` (repo now locks it to the tournament eval token's hash and sends `shots`; needs an MCP redeploy) and the production `plan-round` deploy. Deploy `plan-round` before 3.8 goes live; it is safe for 3.7 (it gets the old note).
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
