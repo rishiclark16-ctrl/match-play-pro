@@ -462,6 +462,21 @@
    */
 
   /* Content padding - clears notch/dynamic island */
+  /* Hand-built popups. They shrink and lift when the keyboard opens (useKeyboardInset). */
+  .overlay-sheet {
+    bottom: var(--kb-bottom, 0px);
+    max-height: calc(100vh - var(--safe-top) - 8px - var(--kb, 0px));
+  }
+  .overlay-center {
+    top: calc(var(--safe-top) + var(--vv-top, 0px));
+    bottom: max(var(--safe-top), calc(var(--kb-bottom, 0px) + 8px));
+    margin-top: auto;
+    margin-bottom: auto;
+    height: fit-content;
+    max-height: calc(100vh - var(--safe-top) - max(var(--safe-top), var(--kb, 0px) + 8px));
+    overflow-y: auto;
+  }
+
   .pt-safe-content {
     padding-top: var(--safe-top);
   }

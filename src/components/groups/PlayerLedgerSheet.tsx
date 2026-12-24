@@ -12,7 +12,7 @@ interface PlayerLedgerSheetProps {
   groupId: string;
   open: boolean;
   onClose: () => void;
-  onSettle: (toProfileId: string) => void;
+  onSettle: (debtorProfileId: string) => void;
 }
 
 const springTransition = { type: 'spring', stiffness: 300, damping: 28 } as const;

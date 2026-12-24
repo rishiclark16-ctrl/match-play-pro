@@ -14,6 +14,9 @@ interface QRCodeScannerProps {
 export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const containerId = 'qr-reader';
+  // Callers pass a new function every render; restarting the camera for it stacked up video feeds.
+  const onScanRef = useRef(onScan);
+  useEffect(() => { onScanRef.current = onScan; }, [onScan]);
 
   const stopScanner = useCallback(async () => {
     if (scannerRef.current) {
@@ -35,17 +38,19 @@ export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
       return;
     }
 
+    let cancelled = false;
     // Small delay to ensure DOM is ready
     const startScanner = async () => {
       await new Promise(resolve => setTimeout(resolve, 100));
       
       const container = document.getElementById(containerId);
-      if (!container) return;
+      if (!container || cancelled) return;
 
       try {
         // Lazy-load the 334 kB html5-qrcode bundle only when the user
         // actually opens the scanner.
         const { Html5Qrcode: Html5QrcodeCtor } = await import('html5-qrcode');
+        if (cancelled) return;
         const html5QrCode = new Html5QrcodeCtor(containerId);
         scannerRef.current = html5QrCode;
 
@@ -70,13 +75,15 @@ export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
               // Not a URL, use as-is
             }
 
-            onScan(friendCode);
+            onScanRef.current(friendCode);
             stopScanner();
           },
           () => {
             // Ignore scan errors (no QR found in frame)
           }
         );
+        // Closed while the camera was still starting: turn it off again.
+        if (cancelled) { await html5QrCode.stop(); html5QrCode.clear(); }
       } catch {
         // Camera access denied or not available
       }
@@ -85,9 +92,10 @@ export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
     startScanner();
 
     return () => {
+      cancelled = true;
       stopScanner();
     };
-  }, [open, onScan, stopScanner]);
+  }, [open, stopScanner]);
 
   const handleClose = async () => {
     await stopScanner();
@@ -96,7 +104,7 @@ export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && handleClose()}>
-      <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+      <DialogContent className="sm:max-w-md p-0 gap-0 overflow-x-hidden">
         <DialogHeader className="p-4 pb-2">
           <DialogTitle className="flex items-center gap-2">
             <Camera className="h-5 w-5 text-primary" />
@@ -108,7 +116,7 @@ export function QRCodeScanner({ open, onClose, onScan }: QRCodeScannerProps) {
           {/* Scanner Container */}
           <div 
             id={containerId} 
-            className="w-full aspect-square"
+            className="w-full aspect-square overflow-hidden"
           />
           
           {/* Scanning overlay animation */}

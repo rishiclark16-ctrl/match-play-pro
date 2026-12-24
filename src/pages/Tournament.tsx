@@ -44,7 +44,7 @@ export default function Tournament() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="h-screen bg-background flex flex-col">
       <PageHeader
         title={t.name}
         eyebrow={`${FORMAT_LABEL[t.format]} · ${board.rounds.length} ${board.rounds.length === 1 ? 'group' : 'groups'}`}
@@ -55,7 +55,7 @@ export default function Tournament() {
           </button>
         }
       />
-      <main className="px-5 pb-32 space-y-4">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-32 space-y-4">
         <div className="rounded-[20px] bg-primary text-primary-foreground p-4 flex items-center justify-between">
           <div>
             <p className="text-[13px] text-on-forest-muted">Code for other groups</p>

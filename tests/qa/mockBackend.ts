@@ -41,5 +41,5 @@ export async function mockBackend(page: Page, opts: BackendOptions = {}): Promis
 
   // External analytics only: the app's own bundled sentry/posthog modules must still load.
   await page.route(/^https:\/\/[^/]*(sentry\.io|posthog\.com)/, r => r.abort());
-  return { writes: state.writes };
+  return { writes: state.writes, tables: state.tables };
 }

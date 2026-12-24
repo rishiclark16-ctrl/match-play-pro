@@ -103,6 +103,9 @@ export default function RoundComplete() {
   useEffect(() => {
     const autoShare = async () => {
       if (!round || sharedWithFriends || autoSharedFor.current === round.id) return;
+      // Remembered on this phone too, or every visit to the results would share and toast again.
+      const sharedKey = `match-auto-shared-${round.id}`;
+      if (localStorage.getItem(sharedKey)) { setSharedWithFriends(true); return; }
       autoSharedFor.current = round.id;
 
       const { data: dbPlayers } = await supabase
@@ -118,6 +121,7 @@ export default function RoundComplete() {
 
         const sharedCount = await shareRoundWithFriends(round.id, profileIds);
         if (sharedCount > 0) {
+          try { localStorage.setItem(sharedKey, '1'); } catch { /* storage unavailable: it only toasts again */ }
           toast.success(`Shared with ${sharedCount} friend${sharedCount > 1 ? 's' : ''}`);
         }
       }

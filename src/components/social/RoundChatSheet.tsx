@@ -111,7 +111,7 @@ export function RoundChatSheet({ round, onClose }: RoundChatSheetProps) {
             Chat {messages.length > 0 && `(${messages.length})`}
           </p>
 
-          {loading ? (
+          {loading && messages.length === 0 ? (
             <div className="space-y-3">
               {[1, 2].map(i => (
                 <div key={i} className="flex gap-2">
@@ -149,7 +149,7 @@ export function RoundChatSheet({ round, onClose }: RoundChatSheetProps) {
                         <span className="text-[12px] font-bold text-foreground">{m.authorName.split(' ')[0]}</span>
                         <span className="text-[10px] text-muted-foreground">{timeAgo(m.createdAt)}</span>
                       </div>
-                      <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed">{m.body}</p>
+                      <p className="text-[12px] text-foreground/80 mt-0.5 leading-relaxed [overflow-wrap:anywhere]">{m.body}</p>
                     </div>
                     {m.authorId === user?.id ? (
                       <button

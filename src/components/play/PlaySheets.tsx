@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Search, Loader2, MapPin } from 'lucide-react';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { fdInput } from '@/components/golf/setupStyles';
 import { cn } from '@/lib/utils';
 import { courseDisplayName, type CourseCandidate } from '@/lib/roundPlan/courseMatch';
@@ -13,9 +13,9 @@ function SheetShell({ open, onOpenChange, title, children }: {
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="[&>button]:hidden rounded-t-[28px] p-0 max-h-[85vh] overflow-y-auto bg-background">
+      <SheetContent side="bottom" aria-describedby={undefined} className="rounded-t-[28px] p-0 bg-background">
         <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
-        <h2 className="px-5 pt-4 pb-2 text-[20px] font-extrabold tracking-[-0.02em] text-foreground">{title}</h2>
+        <SheetTitle className="pl-5 pr-16 pt-4 pb-3 text-[20px]">{title}</SheetTitle>
         <div className="px-5" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>{children}</div>
       </SheetContent>
     </Sheet>
@@ -89,7 +89,8 @@ export function CourseSheet({ open, onOpenChange, initialQuery, choices, onPick 
 
   useEffect(() => { setResults(choices); }, [choices]);
   useEffect(() => {
-    if (q.trim().length < 3 || q === initialQuery) return;
+    // Opened with nothing to choose from: look the name up instead of saying "No courses found"
+    if (!open || q.trim().length < 3 || (q === initialQuery && choices.length > 0)) return;
     let live = true;
     const t = setTimeout(async () => {
       setLoading(true);
@@ -103,7 +104,7 @@ export function CourseSheet({ open, onOpenChange, initialQuery, choices, onPick 
       }
     }, 350);
     return () => { live = false; clearTimeout(t); };
-  }, [q, initialQuery]);
+  }, [open, q, initialQuery, choices.length]);
 
   return (
     <SheetShell open={open} onOpenChange={onOpenChange} title="Which course?">

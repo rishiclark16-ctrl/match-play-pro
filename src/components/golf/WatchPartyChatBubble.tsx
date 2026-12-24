@@ -64,7 +64,7 @@ export function WatchPartyChatBubble({ message, isSelf, showSender, showTimestam
         {/* Bubble */}
         <div
           className={cn(
-            'px-3.5 py-2 text-[14px] leading-snug',
+            'px-3.5 py-2 text-[14px] leading-snug max-w-full [overflow-wrap:anywhere]',
             isSelf
               ? 'bg-violet-600 text-white rounded-2xl rounded-br-md'
               : 'bg-gray-100 text-gray-900 rounded-2xl rounded-bl-md'

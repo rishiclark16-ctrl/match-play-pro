@@ -3,12 +3,26 @@ import {
   hasSeenTutorial,
   markTutorialSeen,
   needsOnboarding,
+  onSeenKnown,
   markOnboardedOnDevice,
   syncSeenFromProfile,
 } from './tutorialsSeen';
 
 describe('tutorialsSeen', () => {
   beforeEach(() => localStorage.clear());
+
+  // First in the file: once a profile has loaded, the answer is known for good.
+  it('a tour waits for the profile, so a reinstall does not replay it', () => {
+    let opened = 0;
+    const cancelled = onSeenKnown(() => { opened += 100; });
+    cancelled();
+    onSeenKnown(() => { if (!hasSeenTutorial('scorecard')) opened += 1; });
+    expect(opened).toBe(0);
+    syncSeenFromProfile({ id: 'u0', has_onboarded: true, tutorials_seen: ['scorecard'] });
+    expect(opened).toBe(0);
+    onSeenKnown(() => { opened += 1; });
+    expect(opened).toBe(1);
+  });
 
   it('a tutorial shows until it is marked seen, then never again', () => {
     expect(hasSeenTutorial('scorecard')).toBe(false);

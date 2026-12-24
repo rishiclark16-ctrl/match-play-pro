@@ -23,13 +23,14 @@ export function FinishOptionsOverlay({
   const totalSettlementAmount = settlements.reduce((sum, s) => sum + s.amount, 0);
 
   return (
+    <div data-overlay="">
     <AnimatePresence>
       {isOpen && (
         <motion.div
           initial={{ opacity: 0, y: 100 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 100 }}
-          className="fixed inset-x-0 bottom-0 z-40 bg-[#FAFAF7] rounded-t-[28px] border-t border-[#E7E9E3] shadow-[0_-12px_40px_rgba(15,31,23,0.12)] pt-6"
+          className="fixed inset-x-0 bottom-0 z-40 max-h-[calc(100dvh-var(--safe-top)-12px)] overflow-y-auto overscroll-contain bg-[#FAFAF7] rounded-t-[28px] border-t border-[#E7E9E3] shadow-[0_-12px_40px_rgba(15,31,23,0.12)] pt-6"
           style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 12px)' }}
         >
           <div className="px-5 mb-4">
@@ -116,5 +117,6 @@ export function FinishOptionsOverlay({
         </motion.div>
       )}
     </AnimatePresence>
+    </div>
   );
 }
