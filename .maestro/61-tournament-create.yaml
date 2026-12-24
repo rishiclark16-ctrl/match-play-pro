@@ -16,8 +16,9 @@ tags: [tournament]
 - inputText: "Saturday Cup"
 - hideKeyboard
 - scrollUntilVisible:
-    element: "Stableford.*"
-- tapOn: "Stableford.*"
+    element: ".*Stableford.*"
+    centerElement: true
+- tapOn: ".*Stableford.*"
 - scrollUntilVisible:
     element: ".*Sonoma.*"
 - tapOn: ".*Sonoma.*"

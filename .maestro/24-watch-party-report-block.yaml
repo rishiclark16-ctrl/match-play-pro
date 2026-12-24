@@ -33,6 +33,7 @@ tags: [social, safety]
 - tapOn:
     text: "Submit"
     index: -1
+    retryTapIfNoChange: true
 # The thanks toast only shows for a few seconds; the saved report is the real check.
 - extendedWaitUntil:
     notVisible: ".*Why are you reporting.*"

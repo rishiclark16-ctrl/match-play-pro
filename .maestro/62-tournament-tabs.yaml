@@ -27,6 +27,9 @@ tags: [tournament]
     visible: ".*Skins.*"
     timeout: 10000
 - takeScreenshot: 62-side-games
+- swipe:
+    from: "Side games"
+    direction: LEFT
 - tapOn: "Feed"
 - extendedWaitUntil:
     visible: ".*Brutal field.*"
