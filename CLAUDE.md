@@ -884,6 +884,12 @@ Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
 - **Website `/tournaments` page (2026-12-22, `matchgolf` PR #8):** `src/pages/Tournaments.tsx` (demo, how it works, formats, payout table matching `defaultPayouts`, FAQ in `src/content/tournaments.ts` with FAQPage schema), prerendered and in the sitemap. Header, home nav and both footers link to it (PRs #5–#8).
 - **3.7 approved and live (READY_FOR_SALE), checked 2026-12-22 19:32 UTC**; submission `b5ed11ad` COMPLETE. Apple has closed the 3.7 TestFlight train, so `main` must go to 3.8 before its next upload. **Tournament promo text** set in `appstore/listing.json` and pushed with `listing-promo`: "New: tournaments. Start one, share the code, and every group adds its round. One leaderboard across the whole field, net, gross or Stableford."
 
+Phase P3.33 (Maestro builder flows, tournament note, 3.8) — 2026-12-24, PR #77:
+- **Maestro flows fixed (50 group house game, 52 personal format):** the "Build my game" tap worked, but Maestro's retry-if-no-change tapped again after the button had become the parsing status and reported it missing; flow 52 also never got text into the box. Both now fill the box from the Nassau example card, tap with `retryTapIfNoChange: false`, and wait for "Confirm Rules" (the example card also contains "Nassau").
+- **Say it and play, several groups:** the `big_groups` round term ("tournament", "two foursomes", "the whole league") now says to start a tournament, and `notes.ts` adds a **Start a tournament** fix (`DraftFix.open: 'tournament'` → `/tournament/new` in `PlayReview`). Client-side text only (the prompt uses names/aliases, not `handling`), so no plan-round deploy; the deployed `_shared/golfGames.ts` differs from the repo only in that unused string. Tests in `roundPlan/notes.test.ts`.
+- **`MARKETING_VERSION` 3.8** (App + MatchWatch), identical to PR #73's bump so the two merge cleanly.
+- **Not done: tournament push notifications.** Left for PR #73 (Tournaments v2 + v3, another session), whose migration is already in prod; a push would need `push_allowed_recipients` to allow the tournament creator, which isn't a friend/co-player of other groups.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
