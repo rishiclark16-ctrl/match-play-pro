@@ -10,16 +10,20 @@ tags: [builder]
 - scrollUntilVisible:
     element: ".*Build your first AI game.*"
 - tapOn: ".*Build your first AI game.*"
+# The Nassau example fills the box (typing into it was flaky on the simulator).
+- scrollUntilVisible:
+    element: ".*birdie earns a unit from everyone.*"
+- tapOn: ".*birdie earns a unit from everyone.*"
+- scrollUntilVisible:
+    element: ".*Build my game.*"
+    direction: UP
+# No retry: the button turns into the "reading your game" status as soon as
+# it's tapped, so a retry looks for a button that has already gone.
+- tapOn:
+    text: ".*Build my game.*"
+    retryTapIfNoChange: false
 - extendedWaitUntil:
-    visible: ".*Describe your game however you want.*"
-    timeout: 15000
-# The box, not the "Describe your game" heading above it.
-- tapOn: ".*Describe your game however you want.*"
-- inputText: "Five dollar nassau, auto press when two down, birdies pay"
-- hideKeyboard
-- tapOn: ".*Build my game.*"
-- extendedWaitUntil:
-    visible: ".*Nassau.*"
+    visible: "Confirm Rules"
     timeout: 20000
 - takeScreenshot: 52-confirm
 - tapOn:
