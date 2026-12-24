@@ -45,6 +45,7 @@ interface ScorecardModalsProps {
   showWinnerModal: boolean;
   playoffWinner: PlayoffWinner | null;
   onFinishWithWinner: () => void;
+  onCloseWinnerModal: () => void;
 
   // Exit dialog
   showExitDialog: boolean;
@@ -80,6 +81,7 @@ export function ScorecardModals({
   showWinnerModal,
   playoffWinner,
   onFinishWithWinner,
+  onCloseWinnerModal,
   showExitDialog,
   onSetShowExitDialog,
   showEndDialog,
@@ -130,6 +132,7 @@ export function ScorecardModals({
         isOpen={showWinnerModal}
         winner={playoffWinner}
         onFinish={onFinishWithWinner}
+        onClose={onCloseWinnerModal}
       />
 
       {/* Exit Dialog */}

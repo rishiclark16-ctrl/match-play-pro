@@ -110,8 +110,8 @@ export default function JoinRound() {
 
       {/* Content */}
       {seats ? (
-        <main className="flex-1 overflow-y-auto flex items-center justify-center px-5">
-          <div className="w-full max-w-sm" data-testid="seat-picker">
+        <main className="flex-1 min-h-0 overflow-y-auto flex px-5 pt-2 pb-nav">
+          <div className="w-full max-w-sm m-auto" data-testid="seat-picker">
             <div className="text-center mb-6">
               <div className="w-16 h-16 rounded-[20px] bg-[#14532D] flex items-center justify-center mx-auto mb-4">
                 <UserCheck className="w-7 h-7 text-[#BEF264]" />
@@ -144,12 +144,12 @@ export default function JoinRound() {
           </div>
         </main>
       ) : (
-      <main className="flex-1 overflow-y-auto flex items-center justify-center px-5">
+      <main className="flex-1 min-h-0 overflow-y-auto flex px-5 pt-2 pb-nav">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-          className="w-full max-w-sm"
+          className="w-full max-w-sm m-auto"
         >
           {/* Icon + title */}
           <div className="text-center mb-8">

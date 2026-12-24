@@ -7,6 +7,7 @@ import { usePersonalGameFormats } from '@/hooks/usePersonalGameFormats';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 import { useSubscription } from '@/hooks/useSubscription';
 import { PaywallModal } from '@/components/subscription/PaywallModal';
+import { markTutorialSeen, onSeenKnown } from '@/lib/tutorialsSeen';
 import { AIBuilderTutorial, shouldShowAIBuilderTutorial } from '@/components/golf/AIBuilderTutorial';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
@@ -37,7 +38,7 @@ export default function HouseGameBuilder() {
   const goBack = useGoBack();
   const location = useLocation();
   const returnTo = (location.state as Record<string, unknown> | null)?.returnTo as string | undefined;
-  const { isPro, isLoading: subLoading } = useSubscription();
+  const { isPro, isLoading: subLoading, refreshSubscription } = useSubscription();
   const { parsing: groupParsing, parseDescription: groupParseDescription } = useHouseGame(isPersonal ? null : groupId ?? null);
   const { formats, loading: formatsLoading, parsing: personalParsing, parseDescription: personalParseDescription } = usePersonalGameFormats();
   const parsing = isPersonal ? personalParsing : groupParsing;
@@ -59,9 +60,12 @@ export default function HouseGameBuilder() {
     if (subLoading || formatsLoading) return;
     if (!isPersonal && !isPro) { setShowPaywall(true); return; }
     if (freeUsageExhausted) { setShowPaywall(true); return; }
-    if (isPersonal && shouldShowAIBuilderTutorial()) {
+    if (!isPersonal) return;
+    return onSeenKnown(() => {
+      if (!shouldShowAIBuilderTutorial()) return;
+      markTutorialSeen('ai_builder');
       setShowTutorial(true);
-    }
+    });
   }, [subLoading, formatsLoading, isPro, isPersonal, freeUsageExhausted]);
 
   // Cycle parse step text while parsing
@@ -151,6 +155,8 @@ export default function HouseGameBuilder() {
     <div className="h-screen flex flex-col bg-background">
       <PaywallModal
         open={showPaywall}
+        // Just paid: stay here and build. onOpenChange would still see the old plan and leave.
+        onUnlocked={() => { setShowPaywall(false); void refreshSubscription(); }}
         onOpenChange={(open) => {
           setShowPaywall(open);
           if (!open && (freeUsageExhausted || (!isPersonal && !isPro))) goBack();

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flag, Users, Gamepad2 } from 'lucide-react';
 import { TeeSelector } from '@/components/golf/TeeSelector';
@@ -49,6 +49,7 @@ interface PlayerData {
 export default function NewRound() {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const { isPro } = useSubscription();
   const { createRound } = useCreateSupabaseRound();
   const { courses, createCourse, getDefaultHoles } = useCourses();
@@ -183,6 +184,30 @@ export default function NewRound() {
     }
   }, [profile, profileApplied]);
 
+  // The round being set up, saved before leaving for the AI builder.
+  const restoreSavedRound = (): boolean => {
+    let restoredCourse = false;
+    try {
+      const saved = sessionStorage.getItem('newRoundState');
+      if (saved) {
+        const s = JSON.parse(saved);
+        if (s.selectedCourse) { setSelectedCourse(s.selectedCourse); restoredCourse = true; }
+        if (s.courseName) setCourseName(s.courseName);
+        if (s.holeCount) setHoleCount(s.holeCount);
+        if (s.players?.length) {
+          setPlayers(s.players);
+          setProfileApplied(true);
+        }
+        if (s.handicapMode) setHandicapMode(s.handicapMode);
+        if (s.strokePlay !== undefined) setStrokePlay(s.strokePlay);
+        if (s.matchPlay !== undefined) setMatchPlay(s.matchPlay);
+        if (s.stakes) setStakes(s.stakes);
+        sessionStorage.removeItem('newRoundState');
+      }
+    } catch { /* ignore parse errors */ }
+    return restoredCourse;
+  };
+
   // Pre-select format when coming back from AI builder — restore saved form state
   useEffect(() => {
     const preSelectFormatId = (location.state as { preSelectFormatId?: string } | null)?.preSelectFormatId;
@@ -195,30 +220,20 @@ export default function NewRound() {
       // state: no course and no players yet. Start at the course step in that case,
       // with the format already selected, instead of jumping to the last step where
       // "Start round" silently did nothing (useStartRound needs a course).
-      let restoredCourse = false;
-      try {
-        const saved = sessionStorage.getItem('newRoundState');
-        if (saved) {
-          const s = JSON.parse(saved);
-          if (s.selectedCourse) { setSelectedCourse(s.selectedCourse); restoredCourse = true; }
-          if (s.courseName) setCourseName(s.courseName);
-          if (s.holeCount) setHoleCount(s.holeCount);
-          if (s.players?.length) {
-            setPlayers(s.players);
-            setProfileApplied(true);
-          }
-          if (s.handicapMode) setHandicapMode(s.handicapMode);
-          if (s.strokePlay !== undefined) setStrokePlay(s.strokePlay);
-          if (s.matchPlay !== undefined) setMatchPlay(s.matchPlay);
-          if (s.stakes) setStakes(s.stakes);
-          sessionStorage.removeItem('newRoundState');
-        }
-      } catch { /* ignore parse errors */ }
+      const restoredCourse = restoreSavedRound();
 
       // Jump to the format step only when the earlier steps are already filled in.
       setStep(restoredCourse ? 'format' : 'course');
       // Clear state so back-navigation doesn't re-trigger
       window.history.replaceState({}, '');
+    } else if (navigationType === 'POP') {
+      // Came back without building anything (closed the paywall, pressed Back): keep what was filled in.
+      if (sessionStorage.getItem('newRoundState')) {
+        setMode('multi');
+        if (restoreSavedRound()) setStep('format');
+      }
+    } else {
+      sessionStorage.removeItem('newRoundState');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

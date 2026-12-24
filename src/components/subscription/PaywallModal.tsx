@@ -17,12 +17,14 @@ import { toast } from 'sonner';
 interface PaywallModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Bought or restored Pro. Without it the paywall just closes. */
+  onUnlocked?: () => void;
   feature?: string; // Optional context for what feature triggered the paywall
 }
 
 type PlanType = 'monthly' | 'annual';
 
-export function PaywallModal({ open, onOpenChange, feature }: PaywallModalProps) {
+export function PaywallModal({ open, onOpenChange, onUnlocked, feature }: PaywallModalProps) {
   const { refreshSubscription } = useSubscription();
   const [selectedPlan, setSelectedPlan] = useState<PlanType>('annual');
   const [offerings, setOfferings] = useState<PurchaseOffering | null>(null);
@@ -64,7 +66,7 @@ export function PaywallModal({ open, onOpenChange, feature }: PaywallModalProps)
       if (result.success) {
         await refreshSubscription();
         toast.success('Welcome to MATCH Golf Pro!');
-        onOpenChange(false);
+        if (onUnlocked) onUnlocked(); else onOpenChange(false);
       } else if (result.cancelled) {
         // User cancelled, no action needed
       } else {
@@ -107,7 +109,7 @@ export function PaywallModal({ open, onOpenChange, feature }: PaywallModalProps)
       if (result.success && result.customerInfo?.isPro) {
         await refreshSubscription();
         toast.success('Subscription restored!');
-        onOpenChange(false);
+        if (onUnlocked) onUnlocked(); else onOpenChange(false);
       } else if (result.success) {
         toast.info('No active subscription found');
       } else {

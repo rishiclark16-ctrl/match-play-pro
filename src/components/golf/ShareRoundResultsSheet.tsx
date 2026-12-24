@@ -23,6 +23,7 @@ import { MatchPlayResult } from '@/lib/games/matchPlay';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { sendPushToProfiles } from '@/lib/pushUtils';
 import { toast } from 'sonner';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 interface ShareRoundResultsSheetProps {
   isOpen: boolean;
@@ -218,6 +219,7 @@ export function ShareRoundResultsSheet({
   ];
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -236,8 +238,8 @@ export function ShareRoundResultsSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            className="fixed bottom-0 left-0 right-0 bg-background rounded-t-[28px] z-50 max-h-[90vh] flex flex-col"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            className="fixed overlay-sheet left-0 right-0 bg-background rounded-t-[28px] z-50 flex flex-col"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
           >
             {/* Handle */}
             <div className="w-10 h-1 rounded-full bg-border mx-auto mb-3 mt-3 shrink-0" />
@@ -437,5 +439,6 @@ export function ShareRoundResultsSheet({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

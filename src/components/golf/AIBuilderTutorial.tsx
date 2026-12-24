@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { hasSeenTutorial, markTutorialSeen } from '@/lib/tutorialsSeen';
+import { hasSeenTutorial } from '@/lib/tutorialsSeen';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Type, BookMarked } from 'lucide-react';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 
 const STEPS = [
@@ -140,7 +141,6 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
 
   const handleNext = () => {
     if (isLast) {
-      markTutorialSeen('ai_builder');
       onDismiss();
     } else {
       setStep(s => s + 1);
@@ -148,6 +148,7 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
   };
 
   return (
+    <OverlayPortal>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -156,14 +157,14 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
       style={{ background: 'rgba(15,31,23,0.6)' }}
     >
       {/* Tap backdrop to skip */}
-      <div className="absolute inset-0" onClick={() => { markTutorialSeen('ai_builder'); onDismiss(); }} />
+      <div className="absolute inset-0" onClick={() => onDismiss()} />
 
       <motion.div
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-        className="relative w-full bg-background rounded-t-[28px] px-5 pt-5"
+        className="relative w-full max-h-[calc(100vh-var(--safe-top)-8px)] overflow-y-auto overscroll-contain bg-background rounded-t-[28px] px-5 pt-5"
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
         onClick={e => e.stopPropagation()}
       >
@@ -225,13 +226,14 @@ export function AIBuilderTutorial({ onDismiss }: Props) {
 
         {/* Skip */}
         <button
-          onClick={() => { markTutorialSeen('ai_builder'); onDismiss(); }}
+          onClick={() => onDismiss()}
           className="w-full h-11 text-center text-[14px] font-semibold text-muted-foreground"
         >
           Skip tutorial
         </button>
       </motion.div>
     </motion.div>
+    </OverlayPortal>
   );
 }
 

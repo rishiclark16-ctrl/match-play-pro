@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { PlayerWithScores, HoleInfo } from '@/types/golf';
 import { PropBet, PROP_BET_TEMPLATES, getPropBetLabel, getPropBetIcon } from '@/types/betting';
+import { OverlayPortal } from '@/components/ui/overlay-portal';
 
 const JUNK_TYPES = ['greenie', 'sandie', 'barkie', 'oozle', 'chippy'] as const;
 type JunkType = typeof JUNK_TYPES[number];
@@ -135,6 +136,7 @@ export function JunkBetSheet({
   const spring = { type: 'spring' as const, stiffness: 380, damping: 32 };
 
   return (
+    <OverlayPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -153,7 +155,7 @@ export function JunkBetSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={spring}
-            className="fixed bottom-0 left-0 right-0 z-50 bg-[#FAFAF7] rounded-t-3xl pb-safe"
+            className="fixed overlay-sheet left-0 right-0 z-50 bg-[#FAFAF7] rounded-t-3xl pb-safe overflow-y-auto overscroll-contain"
           >
             {/* Drag handle */}
             <div className="w-10 h-1 rounded-full bg-muted mx-auto mt-3 mb-4" />
@@ -310,5 +312,6 @@ export function JunkBetSheet({
         </>
       )}
     </AnimatePresence>
+    </OverlayPortal>
   );
 }

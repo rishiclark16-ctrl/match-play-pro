@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { X, MoreVertical, Flag, Share2, RotateCcw, Users, Settings, BarChart3 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -52,6 +53,7 @@ export function ScorecardHeader({
   onNavigateToLeaderboard,
   sideBets,
 }: ScorecardHeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [showScorekeepersSheet, setShowScorekeepersSheet] = useState(false);
   const [showGameSettingsSheet, setShowGameSettingsSheet] = useState(false);
 
@@ -104,7 +106,9 @@ export function ScorecardHeader({
           {/* Side bets (CTP, greenie, sandie…) */}
           {sideBets}
 
-          <DropdownMenu modal={false}>
+          {/* Takes the tap that closes the menu, so it doesn't also press the row underneath */}
+          {menuOpen && createPortal(<div className="fixed inset-0 z-[49]" aria-hidden="true" />, document.body)}
+          <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>
               <motion.button
                 whileTap={{ scale: 0.9 }}
