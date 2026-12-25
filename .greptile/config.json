@@ -1,0 +1,26 @@
+{
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax"],
+  "autoReview": ["open"],
+  "ignorePatterns": "src/integrations/supabase/types.ts\nsupabase/functions/watch-api/engine.bundle.js\n*.lock\n*.lockb\npackage-lock.json\nbrand/\npreviews/\n.design/\n.claude-flow/\nappstore/\ntests/qa/baseline/",
+  "rules": [
+    {
+      "id": "money-consistency",
+      "rule": "A change to how a game is scored or settled must stay consistent everywhere that game's money is computed or shown: calculator, settlement, money tracker, results and the watch bundle. Settlements must sum to zero.",
+      "scope": ["src/**", "supabase/functions/**"],
+      "severity": "high"
+    },
+    {
+      "id": "rls-access",
+      "rule": "Database and edge function changes must not let a user read or change rounds, scores or settlements they do not take part in.",
+      "scope": ["supabase/**"],
+      "severity": "high"
+    },
+    {
+      "id": "offline-sync",
+      "rule": "Score writes must survive going offline, reconnecting and retrying without being lost or applied twice.",
+      "scope": ["src/hooks/**", "src/lib/**", "src/contexts/**"],
+      "severity": "high"
+    }
+  ]
+}

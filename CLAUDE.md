@@ -250,6 +250,13 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
 ---
 
+## AI Code Review
+- **CodeRabbit** — `.coderabbit.yaml`: reviews PRs to `main`, with extra instructions for game money, migrations, edge functions and hooks.
+- **Greptile** — `.greptile/config.json`: reviews once when a PR opens (comment `@greptileai` to re-run); rules for money consistency, RLS access and offline sync.
+- Both need their GitHub App installed on this repo. When a generated file or large asset folder is added, exclude it in both configs.
+
+---
+
 ## Key Architecture Decisions
 | Decision | Why |
 |----------|-----|
