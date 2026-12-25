@@ -272,8 +272,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1748 pass, 0 fail** (1745 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1745 tests)
+**1751 pass, 0 fail** (1748 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1748 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -891,8 +891,8 @@ Phase P3.33 (popups cut off, stuck or coming back; version 3.8) — 2026-12-22/2
 - **Shared fixes:** `ui/overlay-portal.tsx` (`OverlayPortal`); height caps + scroll in `sheet`, `dialog`, `alert-dialog`, `dropdown-menu`; `.overlay-sheet` / `.overlay-center`; `hooks/useKeyboardInset.ts` (`--kb`, `--kb-bottom`, `--vv-top`); `lib/popups.ts`; tours marked seen on open, after the profile's record is known (`onSeenKnown`).
 - **Scorecard:** Game Settings' Save was off screen (couldn't save); Bingo Bango Bongo opened for hole 1 on every visit, now only when the hole on screen gets its last score, scorekeepers only, with an "Add hole N's … points" button if closed; "Round complete" offered once per round (the Finish round button reopens it); playoff winner has "Fix a score"; tapping outside the ⋯ menu no longer presses the row underneath; prop-bet celebration above its sheet.
 - **Other bugs fixed:** group tab "Settle up" from a player who owes **recorded the payment backwards** (them as the creditor, for your balance); `/social?add=CODE` paywall reopened as fast as it was closed; QR scanner stacked cameras; contacts invite list, tournament setup, tournament page and seat picker couldn't scroll or were cut off; group form wiped when the app came back; Report sheet closed itself on a feed/chat reload; "Which course?" opened saying none found; leaving the AI builder lost the round being set up, and buying Pro there threw you out; results "shared" toast on every visit; onboarding couldn't be finished if the save failed.
-- **Reported, not changed:** deleting a live round, a group or a saved format has no "are you sure". Real keyboard, camera and contacts need a check on a phone.
-- **3.8 (9) submitted for App Review 2026-12-24 13:11 UTC** (App Store task `submit-release`, submission `906d2d40`, WAITING_FOR_REVIEW, automatic release). Once it is approved the 3.8 train closes: bump `MARKETING_VERSION` before the next upload.
+- **Reported, not changed:** deleting a live round, a group or a saved format had no "are you sure" (fixed in P3.35). Real keyboard, camera and contacts need a check on a phone.
+- **3.8 (9) submitted for App Review 2026-12-24 13:11 UTC** (App Store task `submit-release`, submission `906d2d40`, automatic release). **Approved and live (READY_FOR_SALE), checked 2026-12-25**, so the 3.8 TestFlight train is closed.
 - **Data note:** group settlements recorded from a player's sheet before 3.8 may be backwards in `group_settlements`; nothing was changed in prod.
 - **Checks on the PR:** CI green, QA 165 passed / 96 skipped (opt-in sweep, phone-only tests on iPad), button sweep 18/18 on SE, typecheck 133. Maestro 19/23: all four are outdated flows that also failed on other branches. The two builder flows look for "Build my game" after the app has moved on (fix in PR #77); `22-settle-up` and `24-watch-party-report-block` tap the live round on Home instead of the finished one, now further down (fixed in PR #77).
 - **Tests:** `tests/qa/overlays.spec.ts` + `overlays.ts` (fakes the iPhone's safe areas and keyboard; fails on anything off screen, covered, under the home bar or not closable).
@@ -902,6 +902,12 @@ Phase P3.34 (Maestro flows, tournament note) — 2026-12-24, PR #77 (merged with
 - **Say it and play, several groups:** the `big_groups` round term ("tournament", "two foursomes", "the whole league") now says to start a tournament, and `notes.ts` adds a **Start a tournament** fix (`DraftFix.open: 'tournament'` → `/tournament/new` in `PlayReview`). Client-side text only (the prompt uses names/aliases, not `handling`), so no plan-round deploy; the deployed `_shared/golfGames.ts` differs from the repo only in that unused string. Tests in `roundPlan/notes.test.ts`.
 - **Maestro 22 settle-up + 24 watch-party report (red since at least 2026-12-22):** the tap opened the live round (`Sonoma GC.*` must start the label; the History card is read as "Final · 18 holes · Sonoma GC…"). They now scroll to History and tap the last `.*Sonoma GC.*`. Score-entry and offline-fallback failures in the first run were one-off ("Couldn't load this round" from the fake backend; passed on re-run).
 - **Not done: tournament push notifications.** Left for PR #73 (Tournaments v2 + v3, another session), whose migration is already in prod; a push would need `push_allowed_recipients` to allow the tournament creator, which isn't a friend/co-player of other groups.
+
+Phase P3.35 (deleting asks first; version 3.9) — 2026-12-25, branch `claude/confirm-deletes`:
+- New `ui/confirm-delete.tsx` (`ConfirmDelete`: what goes with it, "Keep it" / "Delete …"). Used for rounds on Home (live and finished), groups (their tab and unpaid balances cascade away with them), personal formats and group house games. Any new delete of saved data must use it. Single chat messages, comments and junk bets still delete in one tap.
+- `MARKETING_VERSION` 3.9 (App + MatchWatch). PR #73 (tournaments) also sets 3.9.
+- Tests: "deleting asks first" in `tests/qa/overlays.spec.ts` ("Keep it" sends no DELETE; confirming does), both phones.
+- Maestro passed 23/23 on the PR, but the job failed saving its results: flow names become folder names, so they can't contain `: " < > | * ?`. Renamed flow 24.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

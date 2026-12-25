@@ -21,6 +21,7 @@ import { useFriendActivity } from '@/hooks/useFriendActivity';
 import { useOffline } from '@/contexts/OfflineContext';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
+import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { supabase } from '@/integrations/supabase/client';
 import { NapkinMark } from '@/components/home/HomeRoundCard';
 import { HomeLiveHero } from '@/components/home/HomeHero';
@@ -48,6 +49,7 @@ export default function Home() {
   const { isOnline, isSyncing, pendingCount, backgroundSyncSupported, syncNow } = useOffline();
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [joinCode, setJoinCode] = useState('');
+  const [confirmRoundId, setConfirmRoundId] = useState<string | null>(null);
   const [deletingRoundId, setDeletingRoundId] = useState<string | null>(null);
 
   const getInitials = (name: string | null | undefined) => {
@@ -188,7 +190,7 @@ export default function Home() {
                 playerCount={heroStats?.playerCount}
                 currentHole={heroStats?.currentHole}
                 onOpen={() => openLive(heroRound.id)}
-                onDelete={handleDeleteRound}
+                onDelete={setConfirmRoundId}
                 isDeleting={deletingRoundId === heroRound.id}
               />
             ) : loadingRounds ? (
@@ -243,7 +245,7 @@ export default function Home() {
                 <RoundListSection
                   title={heroRound ? 'Also live' : 'Live'} live rounds={otherActiveRounds}
                   indexOffset={spectatorRounds.length}
-                  onOpen={(r) => openLive(r.id)} onDelete={handleDeleteRound}
+                  onOpen={(r) => openLive(r.id)} onDelete={setConfirmRoundId}
                   deletingRoundId={deletingRoundId} statsFor={statsFor}
                 />
                 <RoundListSection
@@ -252,7 +254,7 @@ export default function Home() {
                 />
                 <RoundListSection
                   title="History" rounds={completedRounds} showHole={false}
-                  onOpen={(r) => openDone(r.id)} onDelete={handleDeleteRound}
+                  onOpen={(r) => openDone(r.id)} onDelete={setConfirmRoundId}
                   deletingRoundId={deletingRoundId} statsFor={statsFor}
                 />
                 <RoundListSection
@@ -289,6 +291,14 @@ export default function Home() {
         loading={joinLoading}
         onClose={() => setShowJoinModal(false)}
         onJoin={handleJoinRound}
+      />
+      <ConfirmDelete
+        open={!!confirmRoundId}
+        title="Delete this round?"
+        description="The scores, games and who owes who are deleted for everyone in the round. You can't undo this."
+        confirmLabel="Delete round"
+        onCancel={() => setConfirmRoundId(null)}
+        onConfirm={() => { if (confirmRoundId) handleDeleteRound(confirmRoundId); }}
       />
     </AppLayout>
     </>

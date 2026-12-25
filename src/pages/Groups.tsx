@@ -9,6 +9,7 @@ import { GroupLedgerView } from '@/components/groups/GroupLedgerView';
 import { PaywallModal } from '@/components/subscription';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
+import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { cn } from '@/lib/utils';
 import { useGoBack } from '@/hooks/useGoBack';
@@ -18,6 +19,7 @@ export default function Groups() {
   const { groups, loading, deleteGroup, refetch: refetchGroups } = useGroups();
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [editingGroup, setEditingGroup] = useState<GolfGroup | null>(null);
+  const [confirmGroup, setConfirmGroup] = useState<GolfGroup | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GolfGroup | null>(null);
@@ -194,7 +196,7 @@ export default function Groups() {
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         aria-label={`Delete ${group.name}`}
-                        onClick={(e) => { e.stopPropagation(); handleDelete(group.id); }}
+                        onClick={(e) => { e.stopPropagation(); setConfirmGroup(group); }}
                         disabled={deletingId === group.id}
                         className="h-11 w-11 rounded-[14px] flex items-center justify-center text-muted-foreground active:bg-loss/10 active:text-loss"
                       >
@@ -243,6 +245,15 @@ export default function Groups() {
         open={showCreateSheet}
         onOpenChange={setShowCreateSheet}
         editingGroup={editingGroup}
+      />
+
+      <ConfirmDelete
+        open={!!confirmGroup}
+        title={confirmGroup ? `Delete ${confirmGroup.name}?` : 'Delete group?'}
+        description="The group and its tab, including who still owes who, are deleted for every member. You can't undo this."
+        confirmLabel="Delete group"
+        onCancel={() => setConfirmGroup(null)}
+        onConfirm={() => { if (confirmGroup) handleDelete(confirmGroup.id); }}
       />
 
       {/* Paywall Modal */}
