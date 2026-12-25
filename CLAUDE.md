@@ -913,6 +913,7 @@ Phase P3.36 (positioning: "The golf scorecard that fits any game") — 2026-12-2
 - **Listing:** `appstore/listing.json` (subtitle "Golf scorecard for any game", keywords, promo text) and `appstore/description.txt` rewritten. Promo text can go live any time with `listing-promo`; the rest needs the next version.
 - **Screenshots:** six new iPhone + iPad shots, a no-money house game first and settle-up last. The old set moved to `appstore/screenshots-betting/`; product pages with `"set": "betting"` (Betting games, Settle up) keep it.
 - **Paywall wording:** `paywallCopy.ts` only.
+- **Maestro flow names can't contain a colon:** `upload-artifact` rejects the output folder, so PR #80's job went red with 23/23 flows passing. Flow 24 renamed.
 - **Website:** headline, intro, FAQ, title, description and share image (`matchgolf` PR #9), live 2026-12-25. Game rules and guides unchanged.
 
 ## V2 Feature Status
