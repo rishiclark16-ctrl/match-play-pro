@@ -4,7 +4,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { mockBackend, R_DONE, R_LIVE, type BackendOptions } from './mockBackend';
-import { GROUP_ID, UID } from './fixtures';
+import { FORMAT_ID, GROUP_ID, UID } from './fixtures';
 import { fakeKeyboard, iphoneInsets, overlayProblems } from './overlays';
 
 async function open(page: Page, path: string, opts: BackendOptions = {}) {
@@ -227,4 +227,31 @@ test('group tab: settling from the sheet of a player who owes has them paying', 
   await expect(page.getByRole('dialog').last()).toContainText('$40');
   await page.getByRole('button', { name: /paid in cash/i }).click();
   await expect.poll(() => saved).toMatchObject({ from_profile_id: 'u-jack', to_profile_id: UID, amount: 40 });
+});
+
+test.describe('deleting asks first', () => {
+  const cases: [string, string, BackendOptions, RegExp, string][] = [
+    ['a round', '/', {}, /^Delete round$/, 'Delete round'],
+    ['a group', '/groups', { groups: true }, /^Delete Saturday Skins$/, 'Delete group'],
+    ['a saved format', `/my-formats/${FORMAT_ID}/edit`, { formats: true }, /^Delete format$/, 'Delete format'],
+  ];
+  for (const [name, path, opts, button, confirm] of cases) {
+    test(name, async ({ page }) => {
+      const deletes: string[] = [];
+      page.on('request', r => { if (r.method() === 'DELETE') deletes.push(r.url()); });
+      await open(page, path, opts);
+      await page.getByRole('button', { name: button }).first().click({ timeout: 15_000 });
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await settled(page);
+      expect(await overlayProblems(page)).toEqual([]);
+      await dialog.getByRole('button', { name: 'Keep it' }).click();
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(500);
+      expect(deletes).toEqual([]);
+      await page.getByRole('button', { name: button }).first().click();
+      await dialog.getByRole('button', { name: confirm }).click();
+      await expect.poll(() => deletes.length).toBeGreaterThan(0);
+    });
+  }
 });

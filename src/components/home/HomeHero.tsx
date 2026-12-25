@@ -79,7 +79,7 @@ interface LiveHeroProps {
   playerCount?: number;
   currentHole?: number;
   onOpen: () => void;
-  onDelete?: (id: string) => Promise<void>;
+  onDelete?: (id: string) => void;
   isDeleting?: boolean;
 }
 
