@@ -1,11 +1,11 @@
 {
-  "$comment": "Custom Product Pages for MATCH. Edit this file and run the App Store workflow (task: product-pages). Screenshots are numbers 1-6 from ios/App/fastlane/screenshots/en-US, in the order they should show. Each page needs App Review before it goes live.",
+  "$comment": "Custom Product Pages for MATCH. Edit this file and run the App Store workflow (task: product-pages). Screenshots are numbers 1-6 from ios/App/fastlane/screenshots/en-US, in the order they should show; a page with \"set\": \"betting\" uses appstore/screenshots-betting instead. Each page needs App Review before it goes live.",
   "locale": "auto",
   "pages": [
     {
       "name": "Say it and play",
       "audience": "Ads about the AI round builder",
-      "promotionalText": "Say the course, your group and the bet. MATCH builds the card, scores by voice and settles up when you finish.",
+      "promotionalText": "Say the course, who's playing and your game. MATCH builds the card, scores by voice and shows everyone the round live.",
       "screenshots": [
         1,
         2,
@@ -17,6 +17,7 @@
     },
     {
       "name": "Betting games",
+      "set": "betting",
       "audience": "Golfers who play for money: Nassau, skins, Wolf, Vegas",
       "promotionalText": "Skins, Nassau, Wolf, Vegas, Sixes and your own house games. Every bet tracked live and netted out at the end.",
       "screenshots": [
@@ -31,7 +32,7 @@
     {
       "name": "Voice scoring",
       "audience": "Ads about scoring hands-free",
-      "promotionalText": "Say \"Sam 3, Jack 4\" and keep walking. Net scores, matches and money update as you play.",
+      "promotionalText": "Say \"Sam 3, Jack 4\" and keep walking. Net scores and standings update as you play.",
       "screenshots": [
         3,
         1,
@@ -43,6 +44,7 @@
     },
     {
       "name": "Settle up",
+      "set": "betting",
       "audience": "Golf trips and regular groups who keep a tab",
       "promotionalText": "Who owes who, netted out before you leave the car park. Mark it paid and keep a running tab for your group.",
       "screenshots": [

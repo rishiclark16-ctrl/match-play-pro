@@ -20,13 +20,14 @@ import { Asc } from './asc.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const BUNDLE_ID = 'dev.matchgolf.app';
 const SHOTS_DIR = join(ROOT, 'ios/App/fastlane/screenshots/en-US');
+// Pages with "set": "betting" keep the money-led screenshots, out of the main listing's folder.
+const SETS = { main: SHOTS_DIR, betting: join(ROOT, 'appstore/screenshots-betting') };
 // File-name tag → App Store display type.
 const DEVICES = { iPhone69: 'APP_IPHONE_67', iPadPro13: 'APP_IPAD_PRO_3GEN_129' };
 const EDITABLE = new Set(['PREPARE_FOR_SUBMISSION', 'REJECTED', 'DEVELOPER_REJECTED']);
 
 export function loadConfig(path = join(ROOT, 'appstore/product-pages.json')) {
   const cfg = JSON.parse(readFileSync(path, 'utf8'));
-  const files = readdirSync(SHOTS_DIR).filter((f) => f.endsWith('.png'));
   const problems = [];
   const names = new Set();
   for (const p of cfg.pages) {
@@ -37,12 +38,15 @@ export function loadConfig(path = join(ROOT, 'appstore/product-pages.json')) {
     if (!Array.isArray(p.screenshots) || p.screenshots.length < 1 || p.screenshots.length > 10) {
       problems.push(`"${p.name}": needs 1-10 screenshots`);
     }
+    const dir = SETS[p.set ?? 'main'];
+    if (!dir) { problems.push(`"${p.name}": unknown screenshot set "${p.set}"`); continue; }
+    const files = readdirSync(dir).filter((f) => f.endsWith('.png'));
     p.files = {};
     for (const [tag, type] of Object.entries(DEVICES)) {
       p.files[type] = (p.screenshots || []).map((n) => {
         const f = files.find((x) => x.includes(`_${tag}_`) && x.startsWith(String(n).padStart(2, '0') + '_'));
         if (!f) problems.push(`"${p.name}": no ${tag} screenshot number ${n}`);
-        return f && join(SHOTS_DIR, f);
+        return f && join(dir, f);
       });
     }
   }
