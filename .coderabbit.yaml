@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit covers general review; Greptile (.greptile/) covers cross-file logic.
+reviews:
+  profile: chill
+  path_filters:
+    - "!src/integrations/supabase/types.ts"
+    - "!supabase/functions/watch-api/engine.bundle.js"
+    - "!**/*.lock"
+    - "!**/*.lockb"
+    - "!package-lock.json"
+    - "!brand/**"
+    - "!previews/**"
+    - "!.design/**"
+    - "!.claude-flow/**"
+    - "!appstore/**"
+    - "!tests/qa/baseline/**"
+  path_instructions:
+    - path: "src/lib/games/**"
+      instructions: |
+        This code decides who owes whom money. Calculators must be pure functions.
+        Check that settlements sum to zero, cents are not lost to rounding or float drift,
+        and 9-hole rounds, missing scores, ties, carryovers and plus handicaps are handled.
+        Behaviour changes need a test. The Apple Watch money bundle must be rebuilt too.
+    - path: "supabase/migrations/**"
+      instructions: |
+        Check that new tables enable RLS, that policies cannot expose another user's rounds,
+        scores or settlements, that security definer functions set search_path, and that
+        existing data survives the migration.
+    - path: "supabase/functions/**"
+      instructions: |
+        Check caller authentication, webhook secret verification, input validation, safe use
+        of the service role key, and that secrets or personal data are never logged.
+    - path: "src/hooks/**"
+      instructions: |
+        Check for realtime subscription leaks, stale closures, optimistic updates without
+        rollback, and offline scores being lost or written twice.
+        Hooks return { success, error } rather than throwing.
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^main$"
