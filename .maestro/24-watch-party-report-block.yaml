@@ -28,6 +28,9 @@ tags: [social, safety]
     visible: ".*You owe me twenty, loser.*"
     timeout: 15000
 - takeScreenshot: 24-watch-party
+- extendedWaitUntil:
+    visible: "More options for Jack's message"
+    timeout: 15000
 - tapOn: "More options for Jack's message"
 # Wait for the menu to open before tapping it (a run on 2026-12-24 tapped too early).
 - extendedWaitUntil:
