@@ -268,7 +268,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Project ID:** `puqgbsxabcyxrbwwoznn`
 - **URL:** `https://puqgbsxabcyxrbwwoznn.supabase.co`
 - **Edge functions:** delete-account, subscription-webhook, sync-subscription, send-push, parse-house-game, plan-round (v9: 3.3 prompt, effort medium), plan-round-eval (v11, eval only, token-locked, own key `ANTHROPIC_EVAL_API_KEY`), site-game-builder (v1, website demo), golf-course-lookup, redeem-promo, sentry-webhook, speech-to-text, weekly-recap, watch-api (v2, Apple Watch, deployed 2026-12-10, P3.26), plan-tournament (v2, P3.34/P3.35), plan-tournament-eval (v1, eval only, token-locked, `ANTHROPIC_EVAL_API_KEY`)
-- **Migrations:** 51 files in `supabase/migrations/`
+- **Migrations:** 52 files in `supabase/migrations/`
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
@@ -875,6 +875,7 @@ Phase P3.31 (tournaments) — 2026-12-16/21, on `claude/tender-galileo-4h8wv5` (
 - QA: mock RPCs in `tests/qa/fixtures.ts`, journey "tournament: start one…". Full QA 133/133. Maestro coverage lists both routes as browser-QA only for now.
 - **Version 3.6** (3.5 approved and live 2026-12-16; `main` is already 3.6 after the Watch merge, PR #49).
 - Checks after merging `main` (Watch app): 1744 unit + 3 page, typecheck 133, lint 0 errors, Watch bundle up to date, QA 133/133.
+- **Bug fixed 2026-12-25 (owner report "cannot create"):** creating a tournament had always failed in prod (0 rows ever). The insert returns the row, so it must pass the SELECT policy, and `is_tournament_member()` can't see a row inserted in the same statement → 42501. Migration **`20261225000000_tournament_creator_can_read` (applied to prod)**: SELECT policy is now `created_by = auth.uid() OR is_tournament_member(id)`. Checked as a signed-in user in a rolled-back transaction: it failed with 42501 before and returns the row after. No app update needed. QA and Maestro missed it because both use a fake backend with no RLS.
 - **Not done:** native Maestro flow; entry fees are tracked, not collected; AI builder "tournament" wording + plan-round redeploy; tournament push notifications.
 
 Phase P3.32 (version 3.7 on `main`) — 2026-12-22:
