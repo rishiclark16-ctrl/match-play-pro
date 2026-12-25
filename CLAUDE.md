@@ -903,6 +903,13 @@ Phase P3.34 (Maestro flows, tournament note) — 2026-12-24, PR #77 (merged with
 - **Maestro 22 settle-up + 24 watch-party report (red since at least 2026-12-22):** the tap opened the live round (`Sonoma GC.*` must start the label; the History card is read as "Final · 18 holes · Sonoma GC…"). They now scroll to History and tap the last `.*Sonoma GC.*`. Score-entry and offline-fallback failures in the first run were one-off ("Couldn't load this round" from the fake backend; passed on re-run).
 - **Not done: tournament push notifications.** Left for PR #73 (Tournaments v2 + v3, another session), whose migration is already in prod; a push would need `push_allowed_recipients` to allow the tournament creator, which isn't a friend/co-player of other groups.
 
+Phase P3.35 (positioning: "The golf scorecard that fits any game") — 2026-12-25, for the 3.9 release:
+- **Why (owner):** "We just sell a better golf scoring app with more adaptability and simplicity." Lead with any game and simplicity; betting is one use, shown last. Owner ruled out a free first Pro round: **tiers, gates and paywall behaviour are unchanged**, only wording.
+- **Listing:** `appstore/listing.json` (subtitle "Golf scorecard for any game", keywords, promo text) and `appstore/description.txt` rewritten. Promo text can go live any time with `listing-promo`; the rest needs the next version.
+- **Screenshots:** six new iPhone + iPad shots, a no-money house game first and settle-up last. The old set moved to `appstore/screenshots-betting/`; product pages with `"set": "betting"` (Betting games, Settle up) keep it.
+- **Paywall wording:** `paywallCopy.ts` only.
+- **Website:** headline, intro, FAQ, title, description and share image (`matchgolf` PR #9), live 2026-12-25. Game rules and guides unchanged.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|

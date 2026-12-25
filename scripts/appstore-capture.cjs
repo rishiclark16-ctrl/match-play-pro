@@ -6,6 +6,10 @@
 // and money only for games the marketing money embargo allows (team match play,
 // 18-hole Sixes). The Supabase backend is mocked; filters on eq./in. are honoured
 // so each screen sees the rows it would see in production.
+//
+// SET=betting captures the money-led set (kept in appstore/screenshots-betting for the
+// betting product pages). The default set shows a house game with no money, except the
+// settle-up screen, which keeps the match + Sixes round.
 const { chromium } = require('playwright');
 
 const out = process.argv[2];
@@ -17,6 +21,7 @@ const VIEW = device === 'ipad'
   : { viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' };
 
+const BETTING = process.env.SET === 'betting';
 const uid = 'u-sam';
 const now = new Date().toISOString();
 const R_LIVE = '11111111-1111-1111-1111-111111111111';
@@ -39,17 +44,23 @@ const gross = {
   p3: [4, 4, 4, 3, 4, 5, 4, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 5],
   p4: [6, 6, 5, 3, 5, 6, 4, 6, 5, 5, 5, 4, 6, 5, 6, 4, 5, 6],
 };
-const games = [
+const moneyGames = [
   { id: 'g1', type: 'match', stakes: 20, useNet: true, matchPlayFormat: 'fourball', matchPlayTeams: [
     { id: 'team-a', name: 'Sam & Jack', playerIds: ['p1', 'p2'], color: '#22C55E' },
     { id: 'team-b', name: 'James & Tim', playerIds: ['p3', 'p4'], color: '#6366F1' },
   ] },
   { id: 'g2', type: 'sixes', stakes: 2, useNet: true },
 ];
+// "Low net wins the hole, birdies double, ties carry", as the app stores it.
+const houseGames = [{ id: 'h1', type: 'custom', stakes: 0, useNet: true, spec: {
+  version: 1, name: 'Saturday game', sides: { kind: 'individual' },
+  contests: [{ kind: 'low_wins', metric: 'score', points: 1 }], ties: 'carry',
+  multipliers: [{ when: 'winner_birdie', factor: 2 }], segments: [], scoring: 'points', payout: 'per_point', money: 'per_man', net: true, quota: false,
+} }];
 const round = (id, status) => ({
   id, course_name: 'Sonoma GC (II)', course_id: null, holes: 18, hole_info, stroke_play: true, match_play: true,
   stakes: 20, slope: 136, rating: 72.7, status, created_at: now, updated_at: now, join_code: 'FORE42', created_by: uid,
-  scorekeeper_ids: [uid], games, teams: null, handicap_mode: 'auto', tee_sets: null, mixed_tees: false, stableford: false, modified_stableford: false,
+  scorekeeper_ids: [uid], games: BETTING || id === R_DONE ? moneyGames : houseGames, teams: null, handicap_mode: 'auto', tee_sets: null, mixed_tees: false, stableford: false, modified_stableford: false,
 });
 const playersFor = rid => people.map((p, i) => ({
   id: rid === R_LIVE ? p.pid : `${p.pid}`, name: p.name, handicap: p.hcp, profile_id: p.profile, order_index: i, round_id: rid,
@@ -76,6 +87,11 @@ const tables = {
   scores: [...scoresFor(R_LIVE, 12), ...scoresFor(R_DONE, 18)],
   profiles: [profile, ...friendProfiles],
   friendships: friendProfiles.map(f => ({ id: `fs-${f.id}`, user_id: uid, friend_id: f.id, status: 'accepted', created_at: now, accepted_at: now })),
+  personal_game_formats: [
+    ['Saturday game', 'Low net wins the hole, birdies double, ties carry', ['format_skins', 'handicap_full', 'carryover_skins_halved', 'bonus_birdie_unit']],
+    ['Thursday league', 'Net Stableford, last hole counts double', ['format_stableford', 'handicap_full', 'bonus_last_hole_double']],
+    ['Golf trip Nassau', 'Front, back and overall, halves carry over', ['format_nassau', 'handicap_stroke_index', 'carryover_nassau_halved']],
+  ].map(([name, description, ids], i) => ({ id: `fmt-${i}`, owner_id: uid, name, description, active_primitives: ids.map(id => ({ id, value: null })), is_public: i < 2, version: 1, created_at: now, updated_at: now })),
   presses: [], prop_bets: [], round_spectators: [], golf_groups: [], group_members: [], bet_settlements: [],
 };
 
@@ -83,16 +99,19 @@ const SONOMA = { id: 'cdx8ze6s', club_name: 'Sonoma Gc', course_name: 'Sonoma Gc
 const tees = [['I', 7076, 138, 74.6], ['II', 6652, 136, 72.7], ['III', 6128, 133, 70.1], ['IV', 5229, 115, 65.6]].map(([tee_name, total_yards, slope_rating, course_rating]) => ({
   tee_name, total_yards, slope_rating, course_rating, number_of_holes: 18, par_total: 72, holes: hole_info.map(h => ({ par: h.par, yardage: h.yardage, handicap: h.handicap })),
 }));
-const SENTENCE = 'Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point';
+const SENTENCE = !BETTING ? 'Sonoma Golf Club from the blues with Jack, Jim and Tim. Low net wins the hole, birdies double, ties carry. Just for bragging rights' : 'Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point';
 const plan = {
   course: { query: 'Sonoma Golf Club', tee: 'blues', holes: null, nine: null },
   players: [{ name: 'Jack', handicap: null }, { name: 'Jim', handicap: null }, { name: 'Tim', handicap: null }],
   userPlaying: true, userHandicap: null,
-  games: [
+  games: !BETTING ? [{ type: 'custom', stake: null, carryover: null, autoPress: null, modified: null, teams: null, teamScoring: null, perHole: null, custom: {
+    name: 'Saturday game', sides: { kind: 'individual', teams: null, rotations: null, order: null, loneWeight: null, fieldMetric: null },
+    contests: [{ kind: 'low_wins', metric: 'score', points: 1, table: null, ties: null, parTable: null }], ties: 'carry',
+    multipliers: [{ when: 'winner_birdie', holes: null, factor: 2 }], segments: [], scoring: 'points', payout: 'per_point', money: null, net: null, quota: false } }] : [
     { type: 'match', stake: 20, carryover: null, autoPress: null, modified: null, teams: [['me', 'Jack'], ['Jim', 'Tim']] },
     { type: 'sixes', stake: 2, carryover: null, autoPress: null, modified: null, teams: null },
   ],
-  handicaps: null, unsupported: [],
+  handicaps: null, unsupported: BETTING ? [] : [{ said: 'bragging rights', why: 'not_money' }],
 };
 
 /** Applies PostgREST eq./in. filters on top-level columns; ignores everything else. */
@@ -120,6 +139,14 @@ function filterRows(rows, url) {
 async function setup(browser) {
   const ctx = await browser.newContext(VIEW);
   const page = await ctx.newPage();
+  // Answer realtime joins, or the screens show their "Offline" tag.
+  await page.routeWebSocket(/supabase\.co\/realtime/, ws => ws.onMessage(raw => {
+    const m = JSON.parse(String(raw));
+    const [join, ref, topic, event, payload] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
+    const changes = (payload?.config?.postgres_changes ?? []).map((c, id) => ({ id: id + 1, ...c }));
+    const body = { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} };
+    ws.send(JSON.stringify(Array.isArray(m) ? [join, ref, topic, 'phx_reply', body] : { join_ref: join, ref, topic, event: 'phx_reply', payload: body }));
+  }));
   page.on('pageerror', e => console.log('PAGEERR', e.message.slice(0, 160)));
   await page.addInitScript(s => {
     localStorage.setItem('sb-puqgbsxabcyxrbwwoznn-auth-token', JSON.stringify(s));
@@ -142,6 +169,7 @@ async function setup(browser) {
     if (u.includes('/rest/v1/rpc/')) return r.fulfill({ json: u.includes('subscription') || u.includes('is_pro') ? { is_pro: true, tier: 'pro' } : [] });
     const m = u.match(/\/rest\/v1\/([a-z_]+)/);
     if (m) {
+      if (method === 'POST' && m[1] === 'rounds' && process.env.DEBUG) console.log('ROUND', r.request().postData());
       if (method !== 'GET' && method !== 'HEAD') return r.fulfill({ status: 201, json: [] });
       let rows = filterRows(tables[m[1]] ?? [], u);
       if (m[1] === 'subscriptions') rows = [{ user_id: uid, status: 'active', tier: 'pro', product_id: 'dev.matchgolf.pro_annual', expires_at: '2027-12-31T00:00:00Z' }];
@@ -196,15 +224,20 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${device}-${name}.p
   await wait(4000);
   await shot(page, '4-leaderboard');
 
-  // 5. Settle up
-  await page.goto(`${BASE}/round/${R_DONE}/complete`);
-  await wait(4500);
-  await shot(page, '5-settle');
+  // Saved house games
+  await page.goto(`${BASE}/my-formats`);
+  await wait(3000);
+  await shot(page, '5-formats');
 
-  // 6. Home with a live round
+  // 6. Settle up
+  await page.goto(`${BASE}/round/${R_DONE}/complete`);
+  await wait(9000); // past the "Shared with 3 friends" message
+  await shot(page, '6-settle');
+
+  // Home with a live round
   await page.goto(`${BASE}/`);
   await wait(4500);
-  await shot(page, '6-home');
+  await shot(page, '7-home');
 
   await browser.close();
 })();
