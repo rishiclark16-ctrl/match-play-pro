@@ -89,7 +89,7 @@ interface RoundListSectionProps {
   /** Offset for stagger animation so sections cascade. */
   indexOffset?: number;
   onOpen: (round: Round) => void;
-  onDelete?: (id: string) => Promise<void>;
+  onDelete?: (id: string) => void;
   deletingRoundId?: string | null;
   statsFor: (id: string) => { playerCount?: number; currentHole?: number } | undefined;
   showHole?: boolean;
