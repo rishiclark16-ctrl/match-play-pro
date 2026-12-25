@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Social - watch party chat: report a message, block its author"
+name: "Social - watch party chat, report a message, block its author"
 tags: [social, safety]
 ---
 - runFlow:

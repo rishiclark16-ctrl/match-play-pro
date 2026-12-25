@@ -907,6 +907,7 @@ Phase P3.35 (deleting asks first; version 3.9) — 2026-12-25, branch `claude/co
 - New `ui/confirm-delete.tsx` (`ConfirmDelete`: what goes with it, "Keep it" / "Delete …"). Used for rounds on Home (live and finished), groups (their tab and unpaid balances cascade away with them), personal formats and group house games. Any new delete of saved data must use it. Single chat messages, comments and junk bets still delete in one tap.
 - `MARKETING_VERSION` 3.9 (App + MatchWatch). PR #73 (tournaments) also sets 3.9.
 - Tests: "deleting asks first" in `tests/qa/overlays.spec.ts` ("Keep it" sends no DELETE; confirming does), both phones.
+- Maestro passed 23/23 on the PR, but the job failed saving its results: flow names become folder names, so they can't contain `: " < > | * ?`. Renamed flow 24.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
