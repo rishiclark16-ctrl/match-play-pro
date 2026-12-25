@@ -9,7 +9,8 @@ tags: [setup, reliability]
 - tapOn: "New round"
 - tapOn: "Describe your round"
 - inputText: "Sonoma with Jack and Tim, $20 match"
-- hideKeyboard
+# hideKeyboard fails now and then on this screen; tapping the heading closes the keyboard.
+- tapOn: ".*playing today.*"
 - tapOn: "Set it up"
 - extendedWaitUntil:
     visible: "Set up offline from your words.*"

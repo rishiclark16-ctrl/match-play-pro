@@ -23,7 +23,8 @@ export type ReportTargetType =
   | 'watch_party_message'
   | 'round_message'
   | 'round_comment'
-  | 'feed_round';
+  | 'feed_round'
+  | 'tournament_post';
 
 export type ReportReason = 'harassment' | 'hate' | 'sexual' | 'spam' | 'violence' | 'other';
 

@@ -3,6 +3,7 @@ import { generateJoinCode } from '@/types/golf';
 import { transformPlayers, transformRounds, transformScores } from '@/lib/transformers';
 import type { Player, Round, Score } from '@/types/golf';
 import type { TournamentFormat } from './types';
+import { readConfig, type TournamentConfig, type FinalResult } from './config';
 
 /** The RPCs and table are newer than the generated Supabase types. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,6 +18,8 @@ export interface Tournament {
   payouts: number[];
   joinCode: string;
   status: 'active' | 'complete';
+  createdAt: string;
+  config: TournamentConfig;
 }
 
 export interface TournamentBoard {
@@ -47,10 +50,12 @@ function toTournament(row: any): Tournament {
     payouts: Array.isArray(row.payouts) ? row.payouts.map(Number) : [1],
     joinCode: row.join_code,
     status: row.status,
+    createdAt: row.created_at ?? '',
+    config: readConfig(row.settings),
   };
 }
 
-export async function createTournament(input: { name: string; format: TournamentFormat; entryFee: number; payouts: number[] }): Promise<Result<Tournament>> {
+export async function createTournament(input: { name: string; format: TournamentFormat; entryFee: number; payouts: number[]; config?: TournamentConfig }): Promise<Result<Tournament>> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, error: 'Sign in first.' };
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -59,6 +64,7 @@ export async function createTournament(input: { name: string; format: Tournament
       format: input.format,
       entry_fee: input.entryFee,
       payouts: input.payouts,
+      settings: input.config ?? {},
       join_code: generateJoinCode(),
       created_by: auth.user.id,
     }).select().single();
@@ -103,4 +109,44 @@ export async function fetchTournamentBoard(id: string): Promise<TournamentBoard 
 export async function fetchRoundTournamentId(roundId: string): Promise<string | null> {
   const { data } = await db.from('rounds').select('tournament_id').eq('id', roundId).maybeSingle();
   return data?.tournament_id ?? null;
+}
+
+/** Tournaments the user created or plays in, newest first (RLS limits the rows to members). */
+export async function fetchMyTournaments(limit = 20): Promise<Tournament[]> {
+  const { data, error } = await db.from('tournaments').select('*').order('created_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []).map(toTournament);
+}
+
+/** Organizer saves settings (contest winners, sides, pairings…). */
+export async function saveTournamentConfig(id: string, config: TournamentConfig): Promise<Result<true>> {
+  const { error } = await db.from('tournaments').update({ settings: config, updated_at: new Date().toISOString() }).eq('id', id).select('id').single();
+  return error ? { ok: false, error: "Couldn't save. Only the organizer can change settings." } : { ok: true, value: true };
+}
+
+/** Organizer finishes the tournament; final standings are kept for seasons. */
+export async function finishTournament(id: string, config: TournamentConfig, results: FinalResult[]): Promise<Result<true>> {
+  const { error } = await db.from('tournaments').update({ status: 'complete', settings: { ...config, results }, updated_at: new Date().toISOString() }).eq('id', id).select('id').single();
+  return error ? { ok: false, error: "Couldn't finish the tournament. Try again." } : { ok: true, value: true };
+}
+
+export interface TournamentPost { id: string; authorId: string; authorName: string; body: string; createdAt: string }
+
+export async function fetchPosts(tournamentId: string): Promise<TournamentPost[]> {
+  const { data, error } = await db.from('tournament_posts').select('*').eq('tournament_id', tournamentId).order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data ?? []).map((r: any) => ({ id: r.id, authorId: r.author_id, authorName: r.author_name ?? '', body: r.body, createdAt: r.created_at }));
+}
+
+export async function addPost(tournamentId: string, body: string, authorName: string): Promise<Result<true>> {
+  const text = body.trim().slice(0, 500);
+  if (!text) return { ok: false, error: 'Write something first.' };
+  const { error } = await db.from('tournament_posts').insert({ tournament_id: tournamentId, body: text, author_name: authorName.slice(0, 80) });
+  return error ? { ok: false, error: "Couldn't post. Try again." } : { ok: true, value: true };
+}
+
+export async function deletePost(id: string): Promise<Result<true>> {
+  const { error } = await db.from('tournament_posts').delete().eq('id', id);
+  return error ? { ok: false, error: "Couldn't delete it." } : { ok: true, value: true };
 }

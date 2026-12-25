@@ -25,6 +25,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { NapkinMark } from '@/components/home/HomeRoundCard';
 import { HomeLiveHero } from '@/components/home/HomeHero';
 import { HomeActionRow } from '@/components/home/HomeActionRow';
+import { TournamentStrip } from '@/components/tournament/TournamentStrip';
+import { useMyTournaments } from '@/hooks/useTournament';
 import { HomeComposer } from '@/components/home/HomeComposer';
 import { HomeStatsStrip, FriendsPlayingNow, RoundListSection } from '@/components/home/HomeSections';
 import { JoinRoundModal } from '@/components/home/JoinRoundModal';
@@ -45,6 +47,9 @@ export default function Home() {
   const { deleteRound: deleteSupabaseRound } = useDeleteRound();
   const { spectatorRounds, spectatorStats, leaveSpectating, fetchSpectatorRounds } = useSpectatorRounds();
   const { liveRounds: friendLiveRounds, refetch: refetchFriendActivity } = useFriendActivity();
+  const { tournaments } = useMyTournaments();
+  // Home shows a tournament for 4 days after it starts (a weekend event plus the settle-up).
+  const liveTournament = tournaments.find(t => t.status === 'active' && Date.now() - Date.parse(t.createdAt) < 4 * 86_400_000);
   const { isOnline, isSyncing, pendingCount, backgroundSyncSupported, syncNow } = useOffline();
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -199,6 +204,9 @@ export default function Home() {
             )}
 
             {/* With a round live it stays on top; a new round is one line below it. */}
+            {/* A tournament sits right under the live round: it's what everyone checks between holes. */}
+            {liveTournament && <TournamentStrip tournamentId={liveTournament.id} variant="home" />}
+
             {heroRound && <HomeComposer firstName={firstName} compact />}
 
             {/* Counts only once there's something to count; zeros read as bare */}

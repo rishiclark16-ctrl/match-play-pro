@@ -317,6 +317,18 @@ describe('buildDraft', () => {
     expect(searches).toContain('sonoma');
   });
 
+  it('"Jim gets 5 shots" gives Jim exactly 5 shots on the hardest holes, everyone else scratch', async () => {
+    const t = 'Sonoma with Jack, Jim and Tim, Jim gets 5 shots, skins $5';
+    const d = await buildDraft(localParse(t), t, 'local', deps);
+    expect(canTeeOff(d)).toBe(true);
+    expect(d.useShots).toBe(true);
+    expect(d.players.map(p => [p.name, p.shots])).toEqual([
+      ['Rishi Clark', 0], ['Jack Turner', 0], ['James Reid', 5], ['Tim Shaw', 0],
+    ]);
+    expect(d.assumptions.map(a => a.message).join(' ')).toMatch(/James Reid gets 5 shots, one on each of the 5 hardest holes/);
+    expect(d.notes).toEqual([]);
+  });
+
   it('an unknown name is a guest, flagged', async () => {
     const t = 'Sonoma with Zed, skins $2';
     const d = await buildDraft(localParse(t), t, 'local', deps);

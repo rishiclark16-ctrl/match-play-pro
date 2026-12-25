@@ -12,7 +12,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { PLAN_SCHEMA, SYSTEM, userContent } from "../_shared/planRoundPrompt.ts";
 import { finalizePlan } from "../plan-round/validate.ts";
 
-const TOKEN_SHA256 = "94aa8b2061fd55b1334aec1d8faccf74f9acde53e6722dceffe06537d9d7636f";
+const TOKEN_SHA256 = "2f9d5756cae55532a8d286f20634a9cff7a78c1e07dc257fa589cac2b6a45bdf";
 const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const EFFORTS = ["low", "medium", "high"];
 // Server-side fallback is not offered on Haiku.
@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
     let plan: unknown = null;
     let finalError: string | null = null;
     try {
-      const final = finalizePlan(JSON.parse(out), ["teamScoring", "custom", "reasons"]);
+      const final = finalizePlan(JSON.parse(out), ["teamScoring", "custom", "reasons", "shots"]);
       if (final.ok) plan = final.plan;
       else finalError = final.reason;
     } catch (e) {

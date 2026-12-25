@@ -9,7 +9,8 @@ tags: [setup, smoke]
 - tapOn: "New round"
 - tapOn: "Describe your round"
 - inputText: "Sonoma Golf Club from the blues. Me and Jack vs Jim and Tim, $20 match, and sixes for 2 a point"
-- hideKeyboard
+# hideKeyboard fails now and then on this screen; tapping the heading closes the keyboard.
+- tapOn: ".*playing today.*"
 - tapOn: "Set it up"
 - extendedWaitUntil:
     visible: "Tee off"

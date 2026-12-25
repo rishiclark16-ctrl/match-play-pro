@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { MyTournamentsList } from '@/components/tournament/MyTournamentsList';
 import { MyRoundPicker } from '@/components/tournament/MyRoundPicker';
+import { SayTournament } from '@/components/tournament/SayTournament';
+import { TournamentOptions } from '@/components/tournament/TournamentOptions';
+import { DEFAULT_CONFIG, type TournamentConfig } from '@/lib/tournament/config';
+import type { TournamentDraft } from '@/lib/tournament/parse';
 import { useGoBack } from '@/hooks/useGoBack';
 import { createTournament, defaultPayouts, lookupTournament, setRoundTournament } from '@/lib/tournament/api';
 import type { TournamentFormat } from '@/lib/tournament/types';
@@ -17,7 +22,7 @@ const FORMATS: { id: TournamentFormat; label: string; hint: string }[] = [
 const FIELD_SIZES = [4, 8, 12, 16, 24];
 
 const chip = (on: boolean) => cn(
-  'min-h-[44px] px-4 rounded-full border text-[15px] font-semibold',
+  'min-h-[44px] min-w-[44px] px-4 rounded-full border text-[15px] font-semibold',
   on ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border',
 );
 
@@ -33,6 +38,16 @@ export default function NewTournament() {
   const [code, setCode] = useState('');
   const [roundId, setRoundId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [config, setConfig] = useState<TournamentConfig>(DEFAULT_CONFIG);
+  const [more, setMore] = useState(false);
+  const applyDraft = (d: TournamentDraft) => {
+    if (d.name) setName(d.name);
+    setFormat(d.format);
+    setFee(String(d.entryFee));
+    if (d.fieldSize) setField(FIELD_SIZES.find(n => d.fieldSize! <= n) ?? 24);
+    setConfig(d.config);
+    if (JSON.stringify(d.config) !== JSON.stringify(DEFAULT_CONFIG)) setMore(true);
+  };
 
   const entryFee = Math.max(0, Math.min(10000, Number(fee) || 0));
   const payouts = defaultPayouts(field);
@@ -40,13 +55,13 @@ export default function NewTournament() {
   const start = async () => {
     if (!name.trim()) { toast.error('Give the tournament a name.'); return; }
     setBusy(true);
-    const made = await createTournament({ name, format, entryFee, payouts });
+    const made = await createTournament({ name, format, entryFee, payouts, config });
     if (!made.ok) { setBusy(false); toast.error(made.error); return; }
     if (roundId) {
       const linked = await setRoundTournament(roundId, made.value.joinCode);
       if (!linked.ok) toast.error(linked.error);
     }
-    trackEvent('tournament_created', { format, entry_fee: entryFee, places: payouts.length, with_round: !!roundId });
+    trackEvent('tournament_created', { format, entry_fee: entryFee, places: payouts.length, with_round: !!roundId, teams: config.teams.mode, flights: config.flights, skins: !!config.skins, contests: config.contests.length, ryder: config.ryder.on });
     navigate(`/tournament/${made.value.id}`, { replace: true });
   };
 
@@ -72,6 +87,7 @@ export default function NewTournament() {
 
         {mode === 'start' ? (
           <>
+            <SayTournament onDraft={applyDraft} />
             <label className="block space-y-2">
               <span className="text-[14px] font-semibold text-foreground">Name</span>
               <input
@@ -118,6 +134,13 @@ export default function NewTournament() {
                 </>
               )}
             </section>
+            <section className="space-y-3">
+              <button onClick={() => setMore(m => !m)} aria-expanded={more}
+                className="w-full min-h-[48px] rounded-[14px] border border-border bg-card px-4 text-left text-[15px] font-semibold">
+                {more ? 'Hide options' : 'Teams, flights, skins, contests, Ryder Cup…'}
+              </button>
+              {more && <TournamentOptions config={config} onChange={setConfig} />}
+            </section>
             <section className="space-y-2">
               <p className="text-[14px] font-semibold text-foreground">Your group's round (optional)</p>
               <MyRoundPicker selected={roundId} onSelect={setRoundId} />
@@ -141,6 +164,7 @@ export default function NewTournament() {
             </section>
           </>
         )}
+        <MyTournamentsList />
       </main>
       <footer className="fixed bottom-0 inset-x-0 px-5 pt-3 pb-[max(calc(env(safe-area-inset-bottom)+12px),24px)] bg-background border-t border-border">
         <button
