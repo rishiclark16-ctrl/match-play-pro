@@ -7,7 +7,7 @@ import type { Round } from '@/types/golf';
 interface HomeRoundCardProps {
   round: Round;
   onClick: () => void;
-  onDelete?: (id: string) => Promise<void>;
+  onDelete?: (id: string) => void;
   isDeleting?: boolean;
   playerCount?: number;
   currentHole?: number;

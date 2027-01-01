@@ -272,8 +272,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1748 pass, 0 fail** (1745 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1745 tests)
+**1751 pass, 0 fail** (1748 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1748 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -891,8 +891,8 @@ Phase P3.33 (popups cut off, stuck or coming back; version 3.8) — 2026-12-22/2
 - **Shared fixes:** `ui/overlay-portal.tsx` (`OverlayPortal`); height caps + scroll in `sheet`, `dialog`, `alert-dialog`, `dropdown-menu`; `.overlay-sheet` / `.overlay-center`; `hooks/useKeyboardInset.ts` (`--kb`, `--kb-bottom`, `--vv-top`); `lib/popups.ts`; tours marked seen on open, after the profile's record is known (`onSeenKnown`).
 - **Scorecard:** Game Settings' Save was off screen (couldn't save); Bingo Bango Bongo opened for hole 1 on every visit, now only when the hole on screen gets its last score, scorekeepers only, with an "Add hole N's … points" button if closed; "Round complete" offered once per round (the Finish round button reopens it); playoff winner has "Fix a score"; tapping outside the ⋯ menu no longer presses the row underneath; prop-bet celebration above its sheet.
 - **Other bugs fixed:** group tab "Settle up" from a player who owes **recorded the payment backwards** (them as the creditor, for your balance); `/social?add=CODE` paywall reopened as fast as it was closed; QR scanner stacked cameras; contacts invite list, tournament setup, tournament page and seat picker couldn't scroll or were cut off; group form wiped when the app came back; Report sheet closed itself on a feed/chat reload; "Which course?" opened saying none found; leaving the AI builder lost the round being set up, and buying Pro there threw you out; results "shared" toast on every visit; onboarding couldn't be finished if the save failed.
-- **Reported, not changed:** deleting a live round, a group or a saved format has no "are you sure". Real keyboard, camera and contacts need a check on a phone.
-- **3.8 (9) submitted for App Review 2026-12-24 13:11 UTC** (App Store task `submit-release`, submission `906d2d40`, WAITING_FOR_REVIEW, automatic release). Once it is approved the 3.8 train closes: bump `MARKETING_VERSION` before the next upload.
+- **Reported, not changed:** deleting a live round, a group or a saved format had no "are you sure" (fixed in P3.35). Real keyboard, camera and contacts need a check on a phone.
+- **3.8 (9) submitted for App Review 2026-12-24 13:11 UTC** (App Store task `submit-release`, submission `906d2d40`, automatic release). **Approved and live (READY_FOR_SALE), checked 2026-12-25**, so the 3.8 TestFlight train is closed.
 - **Data note:** group settlements recorded from a player's sheet before 3.8 may be backwards in `group_settlements`; nothing was changed in prod.
 - **Checks on the PR:** CI green, QA 165 passed / 96 skipped (opt-in sweep, phone-only tests on iPad), button sweep 18/18 on SE, typecheck 133. Maestro 19/23: all four are outdated flows that also failed on other branches. The two builder flows look for "Build my game" after the app has moved on (fix in PR #77); `22-settle-up` and `24-watch-party-report-block` tap the live round on Home instead of the finished one, now further down (fixed in PR #77).
 - **Tests:** `tests/qa/overlays.spec.ts` + `overlays.ts` (fakes the iPhone's safe areas and keyboard; fails on anything off screen, covered, under the home bar or not closable).
@@ -903,14 +903,34 @@ Phase P3.34 (Maestro flows, tournament note) — 2026-12-24, PR #77 (merged with
 - **Maestro 22 settle-up + 24 watch-party report (red since at least 2026-12-22):** the tap opened the live round (`Sonoma GC.*` must start the label; the History card is read as "Final · 18 holes · Sonoma GC…"). They now scroll to History and tap the last `.*Sonoma GC.*`. Score-entry and offline-fallback failures in the first run were one-off ("Couldn't load this round" from the fake backend; passed on re-run).
 - **Not done: tournament push notifications.** Left for PR #73 (Tournaments v2 + v3, another session), whose migration is already in prod; a push would need `push_allowed_recipients` to allow the tournament creator, which isn't a friend/co-player of other groups.
 
-Phase P3.35 (urgent fixes from the whole-app review) — 2027-01-01, on `claude/urgent-fixes`, **not merged, migration not applied**:
-- **Order matters: apply the migration first, then ship the app.** The new app reads `profile_contacts`. Installed builds keep working after the migration, except finding friends by email, phone or contacts, and the Profile screen shows those two fields blank until they update.
+Phase P3.35 (deleting asks first; version 3.9) — 2026-12-25, branch `claude/confirm-deletes`:
+- New `ui/confirm-delete.tsx` (`ConfirmDelete`: what goes with it, "Keep it" / "Delete …"). Used for rounds on Home (live and finished), groups (their tab and unpaid balances cascade away with them), personal formats and group house games. Any new delete of saved data must use it. Single chat messages, comments and junk bets still delete in one tap.
+- `MARKETING_VERSION` 3.9 (App + MatchWatch). PR #73 (tournaments) also sets 3.9.
+- Tests: "deleting asks first" in `tests/qa/overlays.spec.ts` ("Keep it" sends no DELETE; confirming does), both phones.
+- Maestro passed 23/23 on the PR, but the job failed saving its results: flow names become folder names, so they can't contain `: " < > | * ?`. Renamed flow 24.
+- Flow 24 also failed now and then (here and on PR #73's branch): it tapped the Watch Party card while the results page's fixed bottom bar covered it, then mistook the card's message preview for the chat. It now centres the card (`centerElement`) and waits for a button only the chat has.
+
+Phase P3.36 (positioning: "The golf scorecard that fits any game") — 2026-12-25, for the 3.9 release:
+- **Why (owner):** "We just sell a better golf scoring app with more adaptability and simplicity." Lead with any game and simplicity; betting is one use, shown last. Owner ruled out a free first Pro round: **tiers, gates and paywall behaviour are unchanged**, only wording.
+- **Listing:** `appstore/listing.json` (subtitle "Golf scorecard for any game", keywords, promo text) and `appstore/description.txt` rewritten. Promo text can go live any time with `listing-promo`; the rest needs the next version.
+- **Screenshots:** six new iPhone + iPad shots, a no-money house game first and settle-up last. The old set moved to `appstore/screenshots-betting/`; product pages with `"set": "betting"` (Betting games, Settle up) keep it.
+- **Paywall wording:** `paywallCopy.ts` only.
+- **Website:** headline, intro, FAQ, title, description and share image (`matchgolf` PR #9), live 2026-12-25. Game rules and guides unchanged.
+- **Finished round on a dropped connection (found by Maestro flow 42, 2027-01-01):** iOS error -1005 on the first request made `useRoundData` (results, dashboard) say "Round not found"; a drop after the round loaded showed it without scores or presses, so the wrong money. It now loads all or nothing, retries 3 times, and shows "Couldn't load this round / Try again". QA: "finished round: ..." in `journeys.spec.ts`.
+- **Flow 24 (corrects the P3.35 note):** the Watch Party card loads late, so scrolling for it went past it and left it under the fixed header. It now waits for the card and taps without scrolling.
+
+Phase P3.37 (urgent fixes from the whole-app review) — 2027-01-01, PR #83, ships in 3.9:
+- **The migration is already live** (applied 2027-01-01, recorded as version `20270101161452`; don't run it again). **Deploy `watch-api` when 3.9 is released**: the watch has its own copy of the money code. The new app reads `profile_contacts`. Installed builds keep working after the migration, except finding friends by email, phone or contacts, and the Profile screen shows those two fields blank until they update.
 - **Migration `20270101000000_private_contacts_friends_group_money`:** `email`, `phone`, `paypal_email`, `push_token` move from `profiles` to `profile_contacts` (owner-only). Triggers move anything older builds or `handle_new_user` still write to `profiles`. Never read those columns from `profiles`. Friend requests are insert-as-`pending` only and accept-by-recipient only. Group ledger and settlement writes need group membership; settlements must be positive and between two people.
 - **Finding people by email/phone:** `lib/findProfilesByContact.ts` → RPC `find_profiles_by_contact` (exact match; a phone may miss its country code on one side; max 500 each per call and 10,000 lookups per person per day; blocked people excluded; more than one match is refused, not guessed). Name search no longer matches part of an email or phone.
 - **Group tab:** `netBalanceOf` in `useGroupLedger.ts` (same code as the native branch). Settling used to double the debt. Production had no settlement rows, so there is nothing to clean up. This replaces the "may be backwards" data note in P3.33.
 - **House skins:** `carryover_skins_halved` means "carry on halved holes", so carried skins are now worth full value.
 - **Native branch:** `features/friends/contacts.ts`, `features/social/friends.ts` and `features/profile/useProfileForm.ts` still read email/phone from `profiles`; switch them to the two paths above before release.
 - **Checks:** 1759 unit + 3 page, typecheck 133, lint 0 errors (10 warnings). The migration was tested on a local Postgres built from `supabase/migrations/`, 42 access checks (not on production or a device).
+
+Phase P3.38 (one session for all MATCH work) — 2027-01-01:
+- The owner asked for every other MATCH session to stop and all work to run from one. 3.9 = PR #81 (any-game listing, delete confirmations, finished-round retry) + PR #83 (urgent fixes), combined on `claude/urgent-fixes`. Tournaments v2/v3 (PR #73) is **not** in 3.9.
+- The review's findings live only in the owner's private tracker artifact. This repo is public: never put open security findings in it.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
