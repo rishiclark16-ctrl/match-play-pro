@@ -1,7 +1,7 @@
 # Scoring rules
 
 Decided 2027-01-01. The owner asked for these to be researched and decided on their behalf.
-This is the spec for 3.10; the app does not follow all of it yet. Where groups differ, the
+Built for 3.10 (new rounds only), except pick-ups (8) and tournament money (17), which are not built yet. Where groups differ, the
 default is the most common convention we could find and the alternative is a switch at setup.
 
 Evidence: **Rule** = R&A or USGA text. **Common** = several independent guides or apps agree.

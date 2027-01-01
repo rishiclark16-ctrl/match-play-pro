@@ -81,7 +81,8 @@ function gameForKey(key: string, games: GameConfig[], keys: Record<string, strin
   const name = game?.spec?.name ?? (key.startsWith('custom:') ? key.slice(7).replace(/^./, c => c.toUpperCase()) : GAME_LABEL[type] ?? key);
   const unit = game?.type === 'custom' && game.spec
     ? (game.spec.payout === 'per_segment' ? 'a bet' : game.spec.scoring === 'holes' ? 'a hole' : 'a point')
-    : STAKE_UNIT[type]?.unit ?? 'a point';
+    : game?.type === 'sixes' && game.sixesPayout === 'per_hole' ? 'a hole up, a man'
+      : STAKE_UNIT[type]?.unit ?? 'a point';
   return { game, name, unit };
 }
 

@@ -127,7 +127,7 @@ function gameIsNet(game) {
 
 // src/lib/games/rules.ts
 var usesCurrentRules = (game) => (game?.rules ?? 1) >= 2;
-var RULES_2_FROM = Date.UTC(2027, 0, 2);
+var RULES_2_FROM = Date.UTC(2027, 0, 15);
 function roundUsesCurrentRules(round) {
   if (!round)
     return false;

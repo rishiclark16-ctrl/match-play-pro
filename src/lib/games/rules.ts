@@ -16,7 +16,7 @@ type RuledGame = Pick<GameConfig, 'rules'>;
 export const usesCurrentRules = (game: RuledGame | null | undefined): boolean => (game?.rules ?? 1) >= 2;
 
 /** A round with no games has nowhere to keep the stamp, so it goes by when it was created. */
-const RULES_2_FROM = Date.UTC(2027, 0, 2);
+const RULES_2_FROM = Date.UTC(2027, 0, 15);
 
 /** True when the round was created under the 3.10 rules. */
 export function roundUsesCurrentRules(round: Pick<Round, 'games' | 'createdAt'> | null | undefined): boolean {

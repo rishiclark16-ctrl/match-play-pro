@@ -272,8 +272,8 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 - **Edge functions:** delete-account, send-push, subscription-webhook, sync-subscription, parse-house-game, golf-course-lookup
 
 ## Test Baseline
-**1751 pass, 0 fail** (1748 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
-- `bun test src/hooks src/lib src/engine src/components` (1748 tests)
+**1802 pass, 0 fail** (1799 unit + 3 page tests), plus 36 Swift tests for the watch core (`cd ios/App/MatchWatch && swift test`). All tests pass. Run with `bun test`. CI splits into two invocations:
+- `bun test src/hooks src/lib src/engine src/components` (1799 tests)
 - `bun test src/pages` (3 tests — page smoke tests)
 
 **Why split:** module mocks (`vi.mock` and bun's `mock.module`) leak into downstream files when bun's CI scheduler reuses workers. Running pages in their own `bun test` invocation gives them a fresh process and keeps hook/lib tests pristine. Page-test factories must include every named export the page tree imports at module load (e.g., `TIER_LIMITS` from `useSubscription` is read by `PlayersStep`).
@@ -492,7 +492,7 @@ Phase P3.2 (money calculation defects, Notion "09.2 Money Calculation Defects") 
 - **M9** New `isPenaltyPropBet()` in `types/betting.ts`; snake debits the recorded player in `settlement.ts` and `moneyTracker.ts`. `PropBetSheet` says "Who 3-putted?" / "X pays $N each".
 - **M10** `format_nines` added to `parse-house-game` VALID_IDS + prompt. `parserParity.test.ts` fails if any catalogue primitive is missing from either list. **Edge function must be redeployed for this to take effect.**
 - **M11** `useOfflineSync` upserts on `player_id,hole_number`; no false "synced" toast; failures → `logger.error` (Sentry).
-- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **137** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153 → 137)). Lower `TS_BASELINE` as errors are fixed; never raise it.
+- **Typecheck ratchet:** `scripts/typecheck-ratchet.sh` runs in CI (baseline **131** `tsc` errors (was 220 → 204 → 197 → 196 → 167 → 161 → 157 → 153 → 137)). Lower `TS_BASELINE` as errors are fixed; never raise it.
 - New regression tests call the calculators the way the app does (`moneyTracker.callsites.test.ts`) plus randomised zero-sum invariants for Wolf and Skins.
 
 Phase P3.3 (design system v5 "Fairway Day") — 2026-11-21/22, **complete**:
@@ -935,6 +935,17 @@ Phase P3.38 (one session for all MATCH work) — 2027-01-01:
 Phase P3.39 (scoring rules decided) — 2027-01-01:
 - The owner asked for the 17 open scoring questions to be researched and decided for them. Rules, evidence and sources: **`docs/scoring-rules.md`** (the spec for 3.10). No code changed yet; the app does not follow all of them.
 - Read it before touching `src/lib/games`. Write the safety-net tests first, and never re-settle rounds that are already finished.
+
+Phase P3.40 (3.10: the decided scoring rules) — 2027-01-01, on `claude/vibrant-hopper-srr8z7`:
+- **3.9 (9) submitted for App Review 2027-01-01 17:35 UTC** (from `main` `43e943e`, submission `c70a2c46`, automatic release), with the five product pages. Deploy `watch-api` **from `main`** when 3.9 is released.
+- **Rules marker:** new games are stamped `GameConfig.rules = 2` (`lib/games/rules.ts` `stampRules`). A game without it keeps the old calculation forever, so finished rounds never change. A round with no games goes by its date, `RULES_2_FROM` (2027-01-15): **set it to 3.10's release date before submitting.**
+- **Calculation:** `games/pairs.ts` (every pair plays its own Nassau or match; presses belong to the pair), `games/gameStrokes.ts` (`strokesForGame`: matches off the low man, side games full handicap), `games/mainGame.ts` (who wins the round). Everything goes through `computeRoundMoney`; results are on `results.nassauPairs` / `matchPairs`. Never recompute a game's strokes in a component.
+- **Setup choices:** `games/ruleOptions.ts` + `golf/RuleOptionsCard.tsx` ("Strokes and scoring"), on the manual games step and the voice review. Only non-default choices are stored. "80% handicaps" by voice sets `handicapPct`, never the index.
+- **Missing handicap:** asked before tee-off when a game is net and someone else has one (`lib/missingHandicaps.ts`, `HandicapSheet`, `MissingHandicapDialog`). A tap on a player's number on the review changes it.
+- **9-hole course, 18 holes:** `lib/holesToPlay.ts` plays the nine twice.
+- **Stats money** was stakes × opponents, which nobody paid. `computeUserStats` now runs `computeRoundMoney` on each finished round, losses included, loading 6 rounds per request (a reply stops at 1,000 rows).
+- **Not built:** pick-ups (rule 8; needs a saved field from phone and watch, 3.11), tournament money (rule 17, with the tournaments work), net birdies for house-game bonuses (the switch covers Vegas only).
+- The watch's money bundle changed: **deploy `watch-api` again with 3.10.** `MARKETING_VERSION` goes to 3.10 once 3.9 is approved.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

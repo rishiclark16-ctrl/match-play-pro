@@ -142,6 +142,7 @@ export default function RoundComplete() {
     hasTie,
     ghostPlayerIds,
   } = useRoundCompletePlayers({
+    presses,
     round,
     rawPlayers,
     rawScores,
