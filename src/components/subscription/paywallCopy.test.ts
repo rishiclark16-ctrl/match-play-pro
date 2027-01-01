@@ -14,10 +14,10 @@ describe('annualSavingsPercent', () => {
 
 describe('paywallHeadline', () => {
   it('tailors copy to the feature that triggered the paywall', () => {
-    expect(paywallHeadline('House Game').title).toBe('Build any game with AI');
+    expect(paywallHeadline('House Game').title).toBe('Keep every game your group plays');
     expect(paywallHeadline('Unlimited Friends').title).toBe('Bring the whole crew');
     expect(paywallHeadline('Wolf').title).toBe('Play Wolf with MATCH Pro');
-    expect(paywallHeadline().title).toBe('Unlock the full experience');
+    expect(paywallHeadline().title).toBe('Play any game, your way');
   });
 });
 

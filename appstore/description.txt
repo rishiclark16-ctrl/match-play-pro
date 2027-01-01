@@ -1,28 +1,25 @@
-MATCH Golf is the scoring app built for how you actually play. Score your round, run every bet at once, and settle up before you leave the parking lot.
+MATCH is the golf scorecard that fits any game. Say how your group plays, and it sets up the card and keeps score.
 
 SAY IT AND PLAY
-Tell MATCH the course, your group and the bet ("Sam, Jack and Tim, $5 Nassau with presses") and it builds the card. If something can't be set up, it tells you why and offers a fix. Describe your own house game in plain English and MATCH sets up the scoring.
+Tell MATCH the course, who's playing and the game. It builds the card, with handicap strokes on the right holes. If something can't be set up, it tells you why and offers a fix.
 
-EVERY GAME YOUR GROUP PLAYS
-• Nassau with auto-presses
-• Skins with carryovers
-• Match play, including 2v2 best ball and low-total team matches
-• Wolf, Stableford, Vegas, Sixes, Nines and more
-• Games like Daytona, Acey Deucey, split sixes and low ball, low total, set up from how you describe them
-• Junk: closest to the pin, greenies, sandies and snake
+ANY FORMAT, OR YOUR OWN
+• Stroke play, match play, Stableford and best ball
+• Skins, Nassau, Wolf, Vegas, Sixes, Nines and more
+• Your own house rules, described in plain English and saved for next time
+• More than one game in the same round
 
-SCORE BY TAP OR VOICE
-Tap a score or just say "Sam 5, Jack 4" or "birdie for Tim". Everyone in the group sees live scores, the leaderboard and the money as it changes, with up to 8 players per round.
+SIMPLE ON THE COURSE
+• Tap a score, or say "Sam 5, Jack 4"
+• Friends join with a code and see live scores
+• Score from your Apple Watch
+• Keeps scoring without signal and syncs when you're back
 
-SETTLE UP IN SECONDS
-When the round ends, MATCH works out every dollar across every game and shows who pays whom. Share the results by text or image.
+MORE THAN ONE GROUP?
+Start a tournament, share the code, and every group adds its round to one live leaderboard: net, gross or Stableford.
 
-ALSO
-• Automatic handicap strokes
-• Keeps scoring when you lose signal, and syncs when you're back
-• Stats round over round
+PLAYING FOR SOMETHING?
+MATCH works out who owes who across every game, so there's no math at the end.
 
-MATCH PRO
-Unlocks every game format, all junk bets, unlimited friends, full stats and unlimited saved games in the AI Game Builder.
-
-Built by golfers, for golfers.
+FREE AND PRO
+Free covers stroke play, match play and skins for up to 4 players, with voice scoring and live scores. MATCH Pro adds every format, unlimited saved house games, up to 8 players and full stats.

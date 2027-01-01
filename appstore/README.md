@@ -29,6 +29,10 @@ they should appear. The same numbers are used for iPhone and iPad.
 
 Local check, no key needed: `node scripts/appstore/product-pages.mjs check`.
 
+`"set": "betting"` makes a page use the money-led screenshots in `appstore/screenshots-betting/` (Betting games and
+Settle up do) instead of the main listing's. Rebuild either set with `scripts/appstore-capture.cjs` (`SET=betting` for the
+money-led one) and `appstore/build.mjs` in the matchplay-marketing repo.
+
 `promotionalText` is optional: leave it out to keep the text already set in App Store Connect (the hand-made MATCH GOLF page does this).
 
 ## App description

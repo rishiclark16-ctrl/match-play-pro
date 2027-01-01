@@ -85,6 +85,20 @@ export interface ProfileUpdate {
   has_onboarded?: boolean | null;
 }
 
+type OwnContact = Pick<Profile, 'email' | 'phone'>;
+
+/** Email and phone live in `profile_contacts`, which only their owner can read. */
+async function fetchOwnContact(userId: string): Promise<OwnContact> {
+  const { data, error } = await supabase
+    .from('profile_contacts')
+    .select('email, phone')
+    .eq('profile_id', userId)
+    .maybeSingle();
+  // Fail the whole load: showing blanks would let the auto-saving Profile form save them.
+  if (error) throw error;
+  return { email: data?.email ?? null, phone: data?.phone ?? null };
+}
+
 export function useProfile() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -131,7 +145,7 @@ export function useProfile() {
               .single();
 
             if (retryData) {
-              setProfile(retryData as Profile);
+              setProfile({ ...(retryData as Profile), ...(await fetchOwnContact(user.id)) });
               return;
             }
             // If still no profile, use stub
@@ -154,13 +168,13 @@ export function useProfile() {
               has_onboarded: null,
             });
           } else if (newProfile) {
-            setProfile(newProfile as Profile);
+            setProfile({ ...(newProfile as Profile), ...(await fetchOwnContact(user.id)) });
           }
         } else {
           throw fetchError;
         }
       } else {
-        setProfile(data as Profile);
+        setProfile({ ...(data as Profile), ...(await fetchOwnContact(user.id)) });
       }
     } catch (err) {
       // Error handled by state
@@ -191,10 +205,27 @@ export function useProfile() {
     }
 
     try {
+      const { email, phone, ...publicUpdates } = updates;
+      let contact: OwnContact = { email: profile?.email ?? null, phone: profile?.phone ?? null };
+
+      // Only send what changed.
+      const contactUpdates: Partial<OwnContact> = {};
+      if (email !== undefined && email !== contact.email) contactUpdates.email = email;
+      if (phone !== undefined && phone !== contact.phone) contactUpdates.phone = phone;
+      if (Object.keys(contactUpdates).length > 0) {
+        const { data: savedContact, error: contactError } = await supabase
+          .from('profile_contacts')
+          .upsert({ profile_id: user.id, ...contactUpdates })
+          .select('email, phone')
+          .single();
+        if (contactError) throw contactError;
+        contact = savedContact;
+      }
+
       const { data, error: updateError } = await supabase
         .from('profiles')
         .update({
-          ...updates,
+          ...publicUpdates,
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id)
@@ -205,8 +236,8 @@ export function useProfile() {
 
       // Sync local state from the row the DB returned, so server-side
       // normalization (phone digits-only, email lowercased, name trimmed by the
-      // normalize_profile_fields trigger) is reflected without a refetch.
-      setProfile(prev => prev ? { ...prev, ...(data ?? updates) } : null);
+      // normalize triggers) is reflected without a refetch.
+      setProfile(prev => prev ? { ...prev, ...(data ?? publicUpdates), ...contact } : null);
       return true;
     } catch (err) {
       console.error('[useProfile] Update failed:', err);

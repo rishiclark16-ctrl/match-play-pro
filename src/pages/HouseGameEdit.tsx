@@ -11,6 +11,7 @@ import { CategorySection } from '@/components/golf/HouseGamePrimitives';
 import { Switch } from '@/components/ui/switch';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
 import { toast } from 'sonner';
+import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { supabase } from '@/integrations/supabase/client';
 import { HeroCard, HeroTile, SetupHeader } from '@/components/golf/setupUi';
 import { NoticeCard } from '@/components/golf/HouseGameConfirmParts';
@@ -157,6 +158,7 @@ export default function HouseGameEdit() {
     }
   };
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const handleDelete = async () => {
     setDeleting(true);
     try {
@@ -218,7 +220,7 @@ export default function HouseGameEdit() {
         right={
           <motion.button
             whileTap={{ scale: 0.9 }}
-            onClick={handleDelete}
+            onClick={() => setConfirmDelete(true)}
             disabled={deleting}
             aria-label={isPersonal ? 'Delete format' : 'Delete house game'}
             className="w-11 h-11 rounded-[14px] bg-[#FEF3F2] flex items-center justify-center disabled:opacity-40 flex-shrink-0"
@@ -347,6 +349,16 @@ export default function HouseGameEdit() {
           )}
         </motion.button>
       </main>
+      <ConfirmDelete
+        open={confirmDelete}
+        title={isPersonal ? 'Delete this format?' : 'Delete this house game?'}
+        description={isPersonal
+          ? "Its rules are deleted. Rounds you've already played keep theirs. You can't undo this."
+          : "The group loses its house game. Rounds already played keep their rules. You can't undo this."}
+        confirmLabel={isPersonal ? 'Delete format' : 'Delete house game'}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

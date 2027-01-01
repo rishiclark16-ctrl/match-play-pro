@@ -457,3 +457,31 @@ test('tournament: start one with my group and see the combined leaderboard', asy
   await expect(board.getByText(/Thru \d+/).first()).toBeVisible();
   await expect(page.getByText('Saturday Cup')).toBeVisible();
 });
+
+// iOS drops idle connections (error -1005). One failed request used to show "Round not
+// found" on a finished round, or the round without its scores and so the wrong money.
+for (const table of ['rounds', 'scores', 'presses']) {
+  test(`finished round: a dropped ${table} request is retried`, async ({ page }) => {
+    await mockBackend(page);
+    let dropped = 0;
+    await page.route(new RegExp(`/rest/v1/${table}\\?.*${R_DONE}`), r => (dropped++ === 0 ? r.abort('connectionreset') : r.fallback()));
+    await page.goto(`/round/${R_DONE}/complete`);
+    await expect(page.getByText('+$22').first()).toBeVisible({ timeout: 15_000 });
+    expect(dropped).toBeGreaterThan(1);
+  });
+}
+
+test('finished round: no signal says so and offers Try again', async ({ page }) => {
+  await mockBackend(page);
+  let down = true;
+  await page.route(new RegExp(`/rest/v1/scores\\?.*${R_DONE}`), r => (down ? r.abort('connectionreset') : r.fallback()));
+  for (const path of ['complete', 'dashboard']) {
+    down = true;
+    await page.goto(`/round/${R_DONE}/${path}`);
+    await expect(page.getByText("Couldn't load this round")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Round not found')).toHaveCount(0);
+    down = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Sonoma GC (II)').first()).toBeVisible({ timeout: 15_000 });
+  }
+});

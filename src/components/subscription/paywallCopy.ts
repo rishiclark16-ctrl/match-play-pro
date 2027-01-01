@@ -12,15 +12,15 @@ export const PRO_FEATURES = [
 /** Headline tailored to whatever the user just tried to use. */
 export function paywallHeadline(feature?: string): { title: string; subtitle: string } {
   if (!feature || feature === 'Pro') {
-    return { title: 'Unlock the full experience', subtitle: 'Every game your group plays, every player, every dollar tracked.' };
+    return { title: 'Play any game, your way', subtitle: 'Every format, your own house rules and up to 8 players.' };
   }
   if (/house game|format/i.test(feature)) {
-    return { title: 'Build any game with AI', subtitle: "Describe your group's game in plain English. MATCH turns it into rules and keeps score." };
+    return { title: 'Keep every game your group plays', subtitle: 'Describe it once, save it, and use it every week.' };
   }
   if (/friend|group|player/i.test(feature)) {
     return { title: 'Bring the whole crew', subtitle: 'Up to 8 players a round, unlimited friends and groups.' };
   }
-  return { title: 'Play ' + feature + ' with MATCH Pro', subtitle: 'Unlock every betting game and let MATCH handle the math.' };
+  return { title: 'Play ' + feature + ' with MATCH Pro', subtitle: 'Unlock every format and let MATCH keep score.' };
 }
 
 /** Percent saved by paying yearly vs 12 months of monthly. Rounded down so it never overstates. */
