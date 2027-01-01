@@ -21,7 +21,7 @@ describe('planRoundWithAI', () => {
     const invoke = vi.fn(async () => ({ data: { plan: PLAN }, error: null })) as unknown as InvokePlanRound;
     const out = await planRoundWithAI(SENTENCE, FRIENDS, { invoke });
     expect(out).toEqual({ plan: PLAN });
-    expect(invoke).toHaveBeenCalledWith({ text: SENTENCE, friends: FRIENDS, capabilities: ['teamScoring', 'custom', 'reasons'] });
+    expect(invoke).toHaveBeenCalledWith({ text: SENTENCE, friends: FRIENDS, capabilities: ['teamScoring', 'custom', 'reasons', 'shots'] });
   });
 
   it('classifies plain phrases from an older server, and keeps reasons from a newer one', async () => {

@@ -57,6 +57,8 @@ export const CustomZ = z.object({
 const Handicap = z.number().nullable();
 const HANDICAP_MIN = -10;
 const HANDICAP_MAX = 54;
+// Shots given for the round ("David gets 5 shots"). Older models' output has none: 0.
+const Shots = z.number().int().min(0).max(36).catch(0).default(0);
 const Unsupported = z.object({ said: z.string().max(120), why: z.enum(UNSUPPORTED_WHY) });
 
 const PlanZ = z.object({
@@ -67,10 +69,11 @@ const PlanZ = z.object({
     nine: z.enum(["front", "back"]).nullable(),
   }),
   // Empty names are dropped; more than 8 players is the app's call (it says so), not a failure.
-  players: z.array(z.object({ name: z.string().max(60), handicap: Handicap })).max(30)
+  players: z.array(z.object({ name: z.string().max(60), handicap: Handicap, shots: Shots })).max(30)
     .transform(ps => ps.filter(p => p.name.trim().length > 0)),
   userPlaying: z.boolean(),
   userHandicap: Handicap,
+  userShots: Shots,
   games: z.array(z.object({
     type: z.enum(GAME_TYPES).refine(t => t !== "custom", "custom games go in customGames"),
     // Absurd amounts reach the app, which asks the golfer to check them.
@@ -148,6 +151,14 @@ export function finalizePlan(parsed: unknown, capabilities: unknown[]): { ok: tr
     result.games = result.games.filter(g => g.type !== "custom");
   }
   // Apps before 3.3 read plain phrases. They have nothing to say about a house rule.
+  // Apps from before shots (3.7 and older) would drop them without a word: name them instead.
+  if (!capabilities.includes("shots")) {
+    const r = result as unknown as { players: { name: string; shots?: number }[]; userShots?: number };
+    for (const p of r.players) if (p.shots) items.push({ said: `${p.name.trim()} gets ${p.shots} shots`, why: "limit" });
+    if (r.userShots) items.push({ said: `you get ${r.userShots} shots`, why: "limit" });
+    r.players = r.players.map(({ shots: _s, ...rest }) => rest);
+    delete r.userShots;
+  }
   if (!capabilities.includes("reasons")) {
     result.unsupported = items.filter(u => u.why !== "house_rule").map(u => u.said);
   }

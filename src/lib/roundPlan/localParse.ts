@@ -146,7 +146,7 @@ function extractHoles(text: string): { holes: 9 | 18 | null; nine: 'front' | 'ba
 
 const SELF = /^(?:me|myself|i)$/i;
 
-const NOT_A_NAME = /^(?:um+|uh+|er+|hmm+|like|so|okay|ok|gonna|guess|think|let'?s|do|i|maybe|yeah|alright|i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup|to|too|giving|gives|gets|him|her|he|she|they|them|shots?|strokes?|pops?|loser|buys|lunch|beers?|drinks|dinner|pride|fun|time|only|wait|not|everyone|each)$/i;
+const NOT_A_NAME = /^(?:um+|uh+|er+|hmm+|like|so|okay|ok|gonna|guess|think|let'?s|do|i|maybe|yeah|alright|i'?m|im|we|we're|were|us|guys|the|a|an|my|our|it's|its|just|also|then|play|playing|plus|vs|versus|against|v|no|money|today|dollars?|bucks?|quarter|cents|points?|holes?|format|cup|to|too|giving|gives|get|gets|getting|him|her|he|she|they|them|shots?|strokes?|pops?|loser|buys|lunch|beers?|drinks|dinner|pride|fun|time|only|wait|not|everyone|each)$/i;
 /** "two dollar skins": a number word is never a player. */
 const NUMBER_WORD_ONLY = new RegExp(String.raw`^(?:${NUMBER_WORD_RE})$`, 'i');
 
@@ -379,12 +379,45 @@ function notGolfHasNoGames(r: { unsupported: PlanUnsupported[]; games: PlanGame[
   return r.unsupported.some(u => u.why === 'not_golf') ? { ...r, games: [] } : r;
 }
 
+/**
+ * "David gets 5 shots", "I'm giving him 4", "Jim gets two pops a side", "I get 3 from Jack".
+ * A side = per nine, so over 18 holes it doubles. Names are matched to the players said.
+ */
+export function extractShots(text: string, players: string[], holes: 9 | 18 | null): { byName: Record<string, number>; user: number } {
+  const byName: Record<string, number> = {};
+  let user = 0;
+  const N = String.raw`(\d{1,2}|(?:${NUMBER_WORD_RE}))`;
+  const UNIT = String.raw`(?:\s+(?:shots?|strokes?|pops?))`;
+  const SIDE = String.raw`(\s+a\s+side|\s+(?:on\s+)?each\s+nine)?`;
+  const num = (w: string, side: string | undefined) => {
+    const v = /^\d/.test(w) ? Number(w) : wordsToNumber(w);
+    if (v == null || v <= 0 || v > 36) return 0;
+    return side && holes !== 9 ? v * 2 : v;
+  };
+  const who = (w: string) => {
+    if (/^(?:him|her|them)$/i.test(w)) return players.length === 1 ? players[0] : null;
+    return players.find(p => p.toLowerCase() === w.toLowerCase() || p.toLowerCase().split(' ')[0] === w.toLowerCase()) ?? null;
+  };
+  for (const m of text.matchAll(new RegExp(String.raw`\b([A-Za-z][\w']*)\s+(?:gets?|getting|receives?)\s+${N}(?:${UNIT}|(?=\s+from\b))${SIDE}`, 'gi'))) {
+    const n = num(m[2], m[3]);
+    if (!n) continue;
+    if (/^(?:i|me)$/i.test(m[1])) user = n;
+    else { const p = who(m[1]); if (p) byName[p] = n; }
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`\bgiv(?:e|es|ing)\s+([A-Za-z][\w']*)\s+${N}${UNIT}?${SIDE}`, 'gi'))) {
+    const p = who(m[1]); const n = num(m[2], m[3]);
+    if (p && n) byName[p] = n;
+  }
+  return { byName, user };
+}
+
 export function localParse(text: string): RoundPlan {
   const clean = text.replace(/\s+/g, ' ').trim();
   const amounts = amountsSaid(clean);
   const { holes, nine } = extractHoles(clean);
   let players = extractPlayers(clean);
   if (!players.length) players = extractPlayersLoose(clean);
+  const shots = extractShots(clean, players, holes);
   if (!players.length) {
     // "me and Jack vs Jim and Tim": the teams name everyone.
     const teams = extractTeams(clean);
@@ -392,7 +425,8 @@ export function localParse(text: string): RoundPlan {
   }
   return {
     course: { query: extractCourse(clean), tee: extractTee(clean), holes, nine },
-    players: players.map(name => ({ name, handicap: null })),
+    players: players.map(name => ({ name, handicap: null, shots: shots.byName[name] ?? 0 })),
+    userShots: shots.user,
     userPlaying: !/\b(?:i'm not playing|im not playing|i am not playing|just keeping score|keeping score for)\b/i.test(clean),
     userHandicap: (() => {
       const h = /\b(?:i'?m|i am)\s+an?\s+(\d{1,2}(?:\.\d)?)\b(?!\s*(?:dollars?|bucks?))/i.exec(clean);

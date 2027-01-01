@@ -92,6 +92,11 @@ export function scoreCase(c: EvalCase, plan: RoundPlan): CaseScore {
   const e = c.expect;
   friendPool = (c.friends ?? FRIENDS).map((name, i) => ({ profileId: `f${i}`, name, handicap: null }));
 
+  if (e.shots) for (const [name, n] of Object.entries(e.shots)) {
+    const got = plan.players.find(p => person(p.name) === person(name))?.shots ?? 0;
+    if (got !== n) f.push(`${name} got ${got} shots, expected ${n}`);
+  }
+  if (e.userShots !== undefined && (plan.userShots ?? 0) !== e.userShots) f.push(`you got ${plan.userShots ?? 0} shots, expected ${e.userShots}`);
   if (e.players) {
     const got = plan.players.map(p => person(p.name)).sort();
     const want = e.players.map(person).sort();

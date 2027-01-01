@@ -158,12 +158,14 @@ export function useRoundBuilder() {
       stakes: match?.stakes,
       slope: draft.slope ?? undefined,
       rating: draft.rating ?? undefined,
-      handicapMode: 'auto',
+      // "David gets 5 shots": manual mode gives exactly those shots on the hardest holes.
+      handicapMode: draft.useShots ? 'manual' : 'auto',
       games: draft.games,
       players: draft.players.map(p => ({
         localId: p.key,
         name: p.name,
         handicap: p.handicap ?? undefined,
+        manualStrokes: draft.useShots ? p.shots ?? 0 : undefined,
         profileId: p.profileId ?? undefined,
         teamId: bestball?.teams?.find(t => t.playerIds.includes(p.key))?.id,
       })),

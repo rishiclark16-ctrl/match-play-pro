@@ -17,6 +17,11 @@ beforeAll(() => {
     useAuth: () => ({ user: { id: 'test-user', email: 't@t.com' } }),
   }));
   bunMock.module('@/hooks/useKeepAwake', () => ({ useKeepAwake: () => undefined }));
+  bunMock.module('@/hooks/useTournament', () => ({
+    useRoundTournamentId: () => null,
+    useTournament: () => ({ board: null, cards: [], standings: [], moves: new Map(), live: 'connecting', isLoading: false, error: null, refetch: vi.fn() }),
+    useMyTournaments: () => ({ tournaments: [], isLoading: false }),
+  }));
   bunMock.module('@/hooks/useSettings', () => ({
     useSettings: () => ({
       settings: { tutorialDismissed: true, tutorialViewCount: 99, voiceEnabled: false, handsFreeEnabled: false, speakResults: false },

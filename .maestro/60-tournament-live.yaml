@@ -1,0 +1,50 @@
+appId: dev.matchgolf.app
+name: "Tournament - live leaderboard across groups"
+tags: [tournament]
+---
+- runFlow:
+    file: subflows/start.yaml
+    env: { SCENARIO: '{"signedIn":false,"tournament":true}' }
+- runFlow: subflows/home.yaml
+# Home: the tournament card sits under the live round.
+- scrollUntilVisible:
+    element: ".*Open Saturday Cup leaderboard.*"
+- takeScreenshot: 60-home-card
+- tapOn: ".*Open Saturday Cup leaderboard.*"
+- extendedWaitUntil:
+    visible: ".*Live.*"
+    timeout: 20000
+- assertVisible: ".*CUP427.*"
+- takeScreenshot: 60-board
+- scrollUntilVisible:
+    element: ".*Eli Park.*Thru 11.*"
+# Another group's scorekeeper enters Eli's birdie on 12. The push must land well
+# before the 20 s fallback refresh.
+- runScript:
+    file: scripts/score.js
+    env: { PLAYER: q4, HOLE: "12", STROKES: "2" }
+- extendedWaitUntil:
+    visible: ".*Eli Park.*Thru 12.*"
+    timeout: 8000
+- takeScreenshot: 60-board-updated
+# His card, hole by hole.
+- tapOn: ".*Eli Park.*Thru 12.*"
+- extendedWaitUntil:
+    visible: ".*Back nine.*"
+    timeout: 10000
+- takeScreenshot: 60-player-card
+- tapOn: "Close"
+# The scorecard leads back to the board.
+- tapOn: "Back"
+- tapOn: "Open live round at.*"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*Saturday Cup leaderboard.*"
+    timeout: 20000
+- takeScreenshot: 60-scorecard-strip
+- tapOn: ".*Saturday Cup leaderboard.*"
+- extendedWaitUntil:
+    visible: ".*CUP427.*"
+    timeout: 15000

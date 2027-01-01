@@ -22,6 +22,8 @@ export interface PlanPlayer {
   name: string;
   /** Handicap stated in the sentence, if any ("Jim's an 8"). */
   handicap: number | null;
+  /** Shots given for the round ("David gets 5 shots"); 0 or missing when none were said. */
+  shots?: number;
 }
 
 export interface PlanGame {
@@ -98,6 +100,8 @@ export interface RoundPlan {
   players: PlanPlayer[];
   /** False only when the speaker says they are not playing (keeping score for others). */
   userPlaying: boolean;
+  /** Shots the speaker gets ("I get 3 from Jack"); 0 or missing when none. */
+  userShots?: number;
   /** The speaker's own handicap if they said it. */
   userHandicap: number | null;
   games: PlanGame[];
@@ -165,6 +169,8 @@ export interface DraftPlayer {
   spoken: string;
   /** Other friends this name could have meant; the user can switch. */
   alternatives: { profileId: string; name: string; handicap: number | null }[];
+  /** Shots given for the round, as said; the round then uses these instead of handicaps. */
+  shots?: number;
 }
 
 /** Something the resolver decided on the user's behalf. Shown as a tappable chip. */

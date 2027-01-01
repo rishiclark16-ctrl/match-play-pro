@@ -11,6 +11,10 @@ export interface TournamentSettings {
   entryFee: number;
   /** Share of the pot paid to each finishing place, e.g. [0.5, 0.3, 0.2]. Sums to 1. */
   payouts: number[];
+  /** How ties for a paid place are settled once the tournament is final. Default share. */
+  tiebreak?: 'countback' | 'share';
+  /** Apply the tiebreak (only when every card is finished). */
+  final?: boolean;
 }
 
 /** One player's card in one round of the tournament. */
@@ -25,6 +29,14 @@ export interface TournamentCard {
   gross: (number | null)[];
   /** Handicap strokes received per hole (negative for plus handicaps). */
   strokes: number[];
+  /** Stroke index per hole (1 = hardest), for team handicaps. */
+  si?: number[];
+  /** Handicap index the player played off (for flights and pairings). */
+  handicap?: number;
+  /** Seat in the group (0-based), for pairs within a group. */
+  seat?: number;
+  /** Day the round was played (YYYY-MM-DD), for skins by day. */
+  day?: string;
 }
 
 export interface Standing {
@@ -42,4 +54,6 @@ export interface Standing {
   /** What the leaderboard ranks on (lower is better, Stableford negated). */
   rankValue: number;
   payout: number;
+  /** Countback (back 9, last 6, last 3, last hole), lower is better; set when the tiebreak applied. */
+  countback?: number[];
 }

@@ -1,6 +1,10 @@
 import type { Player, Round, Score } from '@/types/golf';
 import { calculatePlayingHandicap, getStrokesPerHole } from '@/lib/handicapUtils';
 import type { TournamentCard } from './types';
+import { adjustHandicap } from './handicap';
+
+export interface HandicapRule { pct: number; cap: number | null }
+const FULL: HandicapRule = { pct: 1, cap: null };
 
 /**
  * Same entrant across days and groups: the profile when they have the app,
@@ -15,7 +19,7 @@ export function entrantKey(p: Pick<Player, 'profileId' | 'name'>): string {
  * handicap off the round's (or their own tee's) slope and rating. Unlike a
  * two-player match, nobody plays off anyone else, so there are no differentials.
  */
-export function tournamentStrokes(round: Round, player: Player): number[] {
+export function playingHandicapFor(round: Round, player: Player, rule: HandicapRule = FULL): number {
   const holes = round.holeInfo;
   const totalPar = holes.reduce((s, h) => s + h.par, 0);
   const tee = round.mixedTees ? round.teeSets?.find(t => t.id === player.teeSetId) : undefined;
@@ -24,12 +28,16 @@ export function tournamentStrokes(round: Round, player: Player): number[] {
     : player.handicap === undefined
       ? 0
       : calculatePlayingHandicap(player.handicap, tee?.slope ?? round.slope ?? 113, round.holes, tee?.courseRating ?? round.rating, tee?.par ?? totalPar);
-  const map = getStrokesPerHole(playing, holes);
-  return holes.map(h => map.get(h.number) ?? 0);
+  return round.handicapMode === 'manual' ? playing : adjustHandicap(playing, rule.pct, rule.cap);
+}
+
+export function tournamentStrokes(round: Round, player: Player, rule: HandicapRule = FULL): number[] {
+  const map = getStrokesPerHole(playingHandicapFor(round, player, rule), round.holeInfo);
+  return round.holeInfo.map(h => map.get(h.number) ?? 0);
 }
 
 /** One card per (non-ghost) player per round. */
-export function cardsFromRounds(rounds: Round[], players: Player[], scores: Score[]): TournamentCard[] {
+export function cardsFromRounds(rounds: Round[], players: Player[], scores: Score[], rule: HandicapRule = FULL): TournamentCard[] {
   const byPlayer = new Map<string, Map<number, number>>();
   for (const s of scores) {
     const m = byPlayer.get(s.playerId) ?? new Map<number, number>();
@@ -48,8 +56,17 @@ export function cardsFromRounds(rounds: Round[], players: Player[], scores: Scor
       roundId: round.id,
       pars: round.holeInfo.map(h => h.par),
       gross: round.holeInfo.map(h => m?.get(h.number) ?? null),
-      strokes: tournamentStrokes(round, p),
+      strokes: tournamentStrokes(round, p, rule),
+      si: round.holeInfo.map(h => h.handicap ?? h.number),
+      handicap: p.handicap,
+      seat: p.orderIndex,
+      day: dayOf(round.createdAt),
     });
   }
   return cards;
+}
+
+function dayOf(d: Date | string | undefined): string {
+  const t = d instanceof Date ? d : d ? new Date(d) : null;
+  return t && !isNaN(t.getTime()) ? t.toISOString().slice(0, 10) : '';
 }

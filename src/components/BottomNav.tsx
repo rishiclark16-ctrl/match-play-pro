@@ -23,6 +23,7 @@ export function BottomNav() {
   const shouldHide = HIDDEN_ROUTES.some(route => location.pathname === route) ||
     location.pathname.startsWith('/round/') ||
     location.pathname.startsWith('/watch/') ||
+    (location.pathname.startsWith('/tournament/') && location.pathname.endsWith('/tv')) ||
     location.pathname.endsWith('/house-game/confirm') ||
     // Task screens with their own primary buttons (AI builder, edit rules)
     location.pathname === '/my-formats/new' ||
