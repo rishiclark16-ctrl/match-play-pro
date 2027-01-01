@@ -932,6 +932,10 @@ Phase P3.38 (one session for all MATCH work) — 2027-01-01:
 - The owner asked for every other MATCH session to stop and all work to run from one. 3.9 = PR #81 (any-game listing, delete confirmations, finished-round retry) + PR #83 (urgent fixes), combined on `claude/urgent-fixes`. Tournaments v2/v3 (PR #73) is **not** in 3.9.
 - The review's findings live only in the owner's private tracker artifact. This repo is public: never put open security findings in it.
 
+Phase P3.39 (scoring rules decided) — 2027-01-01:
+- The owner asked for the 17 open scoring questions to be researched and decided for them. Rules, evidence and sources: **`docs/scoring-rules.md`** (the spec for 3.10). No code changed yet; the app does not follow all of them.
+- Read it before touching `src/lib/games`. Write the safety-net tests first, and never re-settle rounds that are already finished.
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
