@@ -1980,7 +1980,7 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
   let skinsResult;
   if (config.skins) {
     const useBack9Only = config.skinsBackNineOnly && totalHoles === 18;
-    skinsResult = calculateSkins(scores, players, lastHoleNumber, config.unitValue, true, strokesMap, config.carryoverCap, config.carryoverJackpot18, config.carryoverSkinsHalved, useBack9Only ? 10 : 1);
+    skinsResult = calculateSkins(scores, players, lastHoleNumber, config.unitValue, true, strokesMap, config.carryoverCap, config.carryoverJackpot18, false, useBack9Only ? 10 : 1);
     for (const r of skinsResult.results) {
       const extra = (holeMultiplier(r.holeNumber) - 1) * r.value * config.unitValue;
       if (!r.winnerId || extra <= 0)
