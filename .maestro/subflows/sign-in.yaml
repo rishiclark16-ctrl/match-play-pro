@@ -16,20 +16,23 @@ appId: dev.matchgolf.app
       - extendedWaitUntil:
           visible: "Continue with Apple"
           timeout: 60000
-- tapOn:
-    text: "Sign in"
-    index: 0
-# The first tap occasionally lands before the landing settles: retry once.
-- runFlow:
-    when:
+# The landing animates in, so a tap can miss the button (runs on 2026-12-25 missed
+# twice in a row). Tap until the form opens, giving each tap time to work.
+- repeat:
+    times: 6
+    while:
       notVisible: "Welcome back"
     commands:
       - tapOn:
           text: "Sign in"
           index: 0
-- extendedWaitUntil:
-    visible: "Welcome back"
-    timeout: 10000
+          optional: true
+          retryTapIfNoChange: false
+      - extendedWaitUntil:
+          visible: "Welcome back"
+          timeout: 4000
+          optional: true
+- assertVisible: "Welcome back"
 - tapOn: "you@example.com"
 - inputText: "sam@example.com"
 - tapOn: "••••••••"

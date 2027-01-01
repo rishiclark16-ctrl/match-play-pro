@@ -1,5 +1,5 @@
 appId: dev.matchgolf.app
-name: "Social - watch party chat: report a message, block its author"
+name: "Social - watch party chat, report a message, block its author"
 tags: [social, safety]
 ---
 - runFlow:
@@ -21,21 +21,20 @@ tags: [social, safety]
     visible: ".*\\+\\$22.*"
     timeout: 20000
 # Results show the Watch Party card when the round had chat.
-- scrollUntilVisible:
-    element: ".*Watch Party.*"
-- tapOn: ".*Watch Party.*"
+# The card's stats load separately, so it arrives after the results. Don't scroll for
+# it: scrolling starts before it exists, goes past it and leaves it under the fixed
+# header, where the tap misses. At the top of the page it is clear of both bars. It
+# previews the first message, so wait for a button only the chat has.
 - extendedWaitUntil:
-    visible: ".*You owe me twenty, loser.*"
+    visible: ".*Read the full chat.*"
     timeout: 15000
-- takeScreenshot: 24-watch-party
+- waitForAnimationToEnd
+- tapOn: ".*Read the full chat.*"
 - extendedWaitUntil:
     visible: "More options for Jack's message"
     timeout: 15000
+- takeScreenshot: 24-watch-party
 - tapOn: "More options for Jack's message"
-# Wait for the menu to open before tapping it (a run on 2026-12-24 tapped too early).
-- extendedWaitUntil:
-    visible: "Report message"
-    timeout: 10000
 - tapOn: "Report message"
 - extendedWaitUntil:
     visible: ".*Why are you reporting.*"
