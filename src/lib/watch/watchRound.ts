@@ -11,6 +11,7 @@
  * The payload is versioned (`version`). Add fields freely; never rename or remove
  * one without bumping the version, because watches on old builds keep reading it.
  */
+import { withHoleStrokes } from '@/lib/games/gameStrokes';
 import type { PropBet } from '@/types/betting';
 import type { Player, Round, Score } from '@/types/golf';
 import { computeRoundMoney, MONEY_GAMES, lastHoleOf, type MoneyGame, type RoundMoney } from '@/lib/games/roundMoney';
@@ -183,7 +184,7 @@ function holesOf(round: Round): WatchHole[] {
 }
 
 /** Same mapping as usePropBets. */
-function toPropBet(row: DbPropBet): PropBet {
+export function toPropBet(row: DbPropBet): PropBet {
   return {
     id: row.id,
     roundId: row.round_id,
@@ -256,8 +257,8 @@ export function buildWatchRound(rows: WatchRoundRows, viewerId: string): WatchRo
     round, players, scores, propBets,
     throughHole: round.status === 'complete' ? undefined : throughHole,
   });
-  // Strokes per hole come from the same player build the money used.
-  const strokesById = new Map(roundMoney.players.map(p => [p.id, p.strokesPerHole]));
+  // Strokes per hole as the phone shows them: the match's, when everyone is in one.
+  const strokesById = new Map(withHoleStrokes(round, roundMoney.players).map(p => [p.id, p.strokesPerHole]));
   const shorts = shortNames(players.map(p => p.name));
 
   return {

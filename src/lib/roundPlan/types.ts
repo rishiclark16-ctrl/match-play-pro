@@ -196,6 +196,10 @@ export interface DraftOverrides {
   userPlaying?: boolean;
   /** "Use full handicaps" when the percentage said doesn't work. */
   handicaps?: 'full';
+  /** Handicap typed on the review screen, by spoken name (lower-case, "" = you). Null = none. */
+  handicapFor?: Record<string, number | null>;
+  /** "Strokes and scoring" choices. */
+  rules?: import('@/lib/games/ruleOptions').RuleOptions;
 }
 
 /**
@@ -206,15 +210,15 @@ export interface DraftOverrides {
 export interface DraftFix {
   label: string;
   apply?: DraftOverrides;
-  open?: 'edit' | 'course' | 'stake' | 'teams' | 'builder' | 'paywall' | 'tournament';
-  /** For open 'stake' / 'teams': the game key. For 'builder': the text to start from. */
+  open?: 'edit' | 'course' | 'stake' | 'handicap' | 'teams' | 'builder' | 'paywall' | 'tournament';
+  /** For open 'stake' / 'teams': the game key. For 'handicap': the spoken name. For 'builder': the text to start from. */
   target?: string;
 }
 
 export type IssueCode =
   | 'course' | 'player_ambiguous' | 'not_playing' | 'no_players' | 'player_limit' | 'handicap_percent'
   | 'player_count' | 'teams' | 'stake_missing' | 'stake_high' | 'stake_unsaid' | 'custom_invalid'
-  | 'needs_update' | 'conflict' | 'unclear';
+  | 'handicap_missing' | 'needs_update' | 'conflict' | 'unclear';
 
 /** Something that must be fixed before the round can start. */
 export interface DraftIssue {

@@ -3,6 +3,9 @@ import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Round, Player, Score, PlayerWithScores } from '@/types/golf';
 import { NassauResult } from '@/lib/games/nassau';
+import type { NassauPair } from '@/lib/games/pairs';
+import type { StrokesPerHoleMap } from '@/lib/games/skins';
+import { nassauLines } from '@/lib/games/nassauLines';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge, HoleDot, SPRING } from './shared';
 
@@ -12,8 +15,9 @@ export function NassauSectionWithScores({
   players,
   round,
   scores,
-  currentHole,
-  pressablePlayer,
+  strokes,
+  pair,
+  press,
   onPressClick,
 }: {
   nassauGame: NonNullable<Round['games']>[number];
@@ -21,8 +25,12 @@ export function NassauSectionWithScores({
   players: PlayerWithScores[];
   round: Round;
   scores: Score[];
-  currentHole: number;
-  pressablePlayer: { player: Player; standing: number } | null;
+  /** Strokes the Nassau is played with; undefined = gross. */
+  strokes?: StrokesPerHoleMap;
+  /** The pair's bets, with its presses (rounds from 3.10 on). */
+  pair?: NassauPair;
+  /** Who can press now, and the hole it would start on. */
+  press: { playerId: string; down: number; startHole: number } | null;
   onPressClick: (player: Player) => void;
 }) {
   const [p1, p2] = players;
@@ -33,12 +41,17 @@ export function NassauSectionWithScores({
     const s1 = scores.find(s => s.playerId === p1?.id && s.holeNumber === h);
     const s2 = scores.find(s => s.playerId === p2?.id && s.holeNumber === h);
     if (!s1 || !s2) return null;
-    if (s1.strokes < s2.strokes) return 'W';
-    if (s1.strokes > s2.strokes) return 'L';
+    const n1 = s1.strokes - (strokes?.get(p1.id)?.get(h) ?? 0);
+    const n2 = s2.strokes - (strokes?.get(p2.id)?.get(h) ?? 0);
+    if (n1 < n2) return 'W';
+    if (n1 > n2) return 'L';
     return 'H';
   });
 
   const hasAnyDots = holeDots.some(d => d !== null);
+
+  const pressLines = pair ? nassauLines({ ...pair, bets: pair.bets.filter(b => b.pressedBy) }, players) : [];
+  const presser = press && players.find(p => p.id === press.playerId);
 
   const segments = [
     { label: 'Front 9', segment: nassauResult.front9, show: true },
@@ -114,7 +127,16 @@ export function NassauSectionWithScores({
       )}
 
       {/* Presses */}
-      {(round.presses?.length || 0) > 0 && (
+      {pressLines.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {pressLines.map(line => (
+            <span key={line.label} className="text-[12px] font-semibold px-2 py-0.5 bg-[#ECFCCB] text-[#14532D] rounded-full border border-[#BEF264]">
+              {line.label} · {line.text}
+            </span>
+          ))}
+        </div>
+      )}
+      {!pair && (round.presses?.length || 0) > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {round.presses?.map((press, i) => (
             <span
@@ -128,7 +150,7 @@ export function NassauSectionWithScores({
       )}
 
       {/* Press CTA */}
-      {pressablePlayer && (
+      {press && presser && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -138,15 +160,14 @@ export function NassauSectionWithScores({
           <div className="flex items-center gap-2">
             <AlertCircle className="w-3.5 h-3.5 text-[#14532D] shrink-0" />
             <span className="text-xs text-[#14532D] font-medium">
-              {pressablePlayer.player.name.split(' ')[0]} is {Math.abs(pressablePlayer.standing)} down
+              {presser.name.split(' ')[0]} is {press.down} down
             </span>
           </div>
           <Button
-            size="sm"
-            className="h-7 text-xs font-bold bg-[#ECFCCB]0 hover:bg-amber-600 text-white border-0 rounded-[10px] px-3"
-            onClick={() => onPressClick(pressablePlayer.player)}
+            className="min-h-11 text-[13px] font-bold px-4"
+            onClick={() => onPressClick(presser)}
           >
-            Press ${nassauGame.stakes}
+            Press from hole {press.startHole}
           </Button>
         </motion.div>
       )}

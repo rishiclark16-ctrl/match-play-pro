@@ -6,6 +6,9 @@
  * `assumption` (shown as a tappable line), and anything that would make the round
  * wrong is an `issue` that blocks "Tee off" until fixed.
  */
+import { applyRuleOptions, DEFAULT_RULE_OPTIONS, type RuleOptions } from '@/lib/games/ruleOptions';
+import { holesToPlay } from '@/lib/holesToPlay';
+import { missingHandicaps, namesHave } from '@/lib/missingHandicaps';
 import type { GameConfig, HoleInfo } from '@/types/golf';
 import type {
   DraftAssumption, DraftIssue, DraftNote, DraftOverrides, DraftPlayer, PlanGameType, PlanSource, RoundPlan,
@@ -60,6 +63,8 @@ export interface RoundDraft {
   rating: number | null;
   players: DraftPlayer[];
   games: GameConfig[];
+  /** How strokes and scoring work (already applied to `games`). */
+  ruleOptions: RuleOptions;
   needsPro: PlanGameType[];
   /** Game id -> game key, so the review screen can change a game's amount or teams. */
   gameKeys: Record<string, string>;
@@ -253,21 +258,23 @@ export async function buildDraft(
   if (teeChoice?.note) assumptions.push({ field: 'tee', message: teeChoice.note });
 
   const cardHoles = tee?.number_of_holes ?? tee?.holes?.length ?? 18;
-  let holes: 9 | 18 = plan.course.holes ?? (cardHoles === 9 ? 9 : 18);
-  if (holes === 18 && cardHoles === 9) {
-    holes = 9;
-    assumptions.push({ field: 'holes', message: 'This is a 9-hole course' });
-  }
+  const holes: 9 | 18 = plan.course.holes ?? (cardHoles === 9 ? 9 : 18);
+  const twice = holes === 18 && cardHoles === 9;
+  if (twice) assumptions.push({ field: 'holes', message: 'This is a 9-hole course, so you play it twice' });
   if (holes === 9 && plan.course.nine === 'back') {
     assumptions.push({ field: 'holes', message: 'Back nine: holes 10–18, shown as 1–9 on the card' });
   }
-  const holeInfo = holeInfoFor(tee, holes, plan.course.nine);
+  const holeInfo = twice ? holesToPlay(holeInfoFor(tee, 9, null), 18) : holeInfoFor(tee, holes, plan.course.nine);
 
   // ── Players ──
   const p = resolvePlayers(plan, deps, overrides.friendFor);
   issues.push(...p.issues);
   assumptions.push(...p.assumptions);
-  let players = p.players;
+  const typed = overrides.handicapFor ?? {};
+  let players = p.players.map(pl => {
+    const said = pl.spoken.toLowerCase();
+    return said in typed ? { ...pl, handicap: typed[said] } : pl;
+  });
 
   // ── Handicaps ──
   const handicapMode = plan.handicaps?.mode ?? 'full';
@@ -280,11 +287,7 @@ export async function buildDraft(
         fixes: [{ label: 'Use full handicaps', apply: { handicaps: 'full' } }, { label: 'Say it again', open: 'edit' }],
       });
     } else {
-      // A percentage allowance scales the index, and so the playing handicap, by the same factor.
-      players = players.map(pl => ({
-        ...pl,
-        handicap: pl.handicap == null ? null : Math.round(pl.handicap * handicapPercent) / 100,
-      }));
+      // The games take the percentage off the course handicap, never off the index (rule 6).
       assumptions.push({ field: 'handicaps', message: `${handicapPercent}% of handicaps` });
     }
   } else if (handicapMode === 'none') {
@@ -302,6 +305,19 @@ export async function buildDraft(
     noMoney: playsForNoMoney(plan),
   });
   issues.push(...g.issues);
+  const ruleOptions = { ...DEFAULT_RULE_OPTIONS, handicapPct: handicapPercent ?? 100, ...overrides.rules };
+  const games = applyRuleOptions(g.games, ruleOptions);
+  const noHandicap = acknowledged.includes('no_handicap') ? [] : missingHandicaps(players, games).filter(pl => !(pl.spoken.toLowerCase() in typed));
+  if (noHandicap.length) {
+    issues.push({
+      field: 'players', code: 'handicap_missing', key: 'no_handicap',
+      message: `${namesHave(noHandicap.map(pl => (pl.kind === 'you' ? 'You' : pl.name.split(' ')[0]))).replace(/^You has/, 'You have')} no handicap`,
+      fixes: [
+        ...noHandicap.map(pl => ({ label: pl.kind === 'you' ? 'Add yours' : `Add ${pl.name.split(' ')[0]}'s`, open: 'handicap' as const, target: pl.spoken.toLowerCase() })),
+        { label: 'Play with no strokes', apply: { acknowledged: ['no_handicap'] } },
+      ],
+    });
+  }
   assumptions.push(...g.assumptions);
   if (g.playerOrder) {
     const order = g.playerOrder;
@@ -343,7 +359,8 @@ export async function buildDraft(
     slope: tee?.slope_rating ?? null,
     rating: tee?.course_rating ?? null,
     players,
-    games: g.games,
+    games,
+    ruleOptions,
     needsPro: g.needsPro,
     gameKeys: g.keys,
     handicapMode,

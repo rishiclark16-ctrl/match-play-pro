@@ -18,6 +18,7 @@ import { PlayerWithScores, Round } from '@/types/golf';
 import { NetSettlement } from '@/lib/games/settlement';
 import { generateRoundSummary, generateShortSummary } from '@/lib/roundSummary';
 import { SkinsResult } from '@/lib/games/skins';
+import type { NassauPair } from '@/lib/games/pairs';
 import { NassauResult } from '@/lib/games/nassau';
 import { MatchPlayResult } from '@/lib/games/matchPlay';
 import { hapticLight, hapticSuccess, hapticError } from '@/lib/haptics';
@@ -37,6 +38,7 @@ interface ShareRoundResultsSheetProps {
   matchPlayResult?: MatchPlayResult | null;
   skinsResult?: SkinsResult;
   nassauResult?: NassauResult;
+  nassauPairs?: NassauPair[];
 }
 
 export function ShareRoundResultsSheet({
@@ -51,6 +53,7 @@ export function ShareRoundResultsSheet({
   matchPlayResult,
   skinsResult,
   nassauResult,
+  nassauPairs,
 }: ShareRoundResultsSheetProps) {
   const { friends, loading: friendsLoading } = useFriends();
   const [selectedFriendIds, setSelectedFriendIds] = useState<Set<string>>(new Set());
@@ -69,8 +72,9 @@ export function ShareRoundResultsSheet({
       matchPlayResult,
       skinsResult,
       nassauResult,
+      nassauPairs,
     });
-  }, [round, players, settlements, winner, hasTie, useNetScoring, matchPlayResult, skinsResult, nassauResult]);
+  }, [round, players, settlements, winner, hasTie, useNetScoring, matchPlayResult, skinsResult, nassauResult, nassauPairs]);
 
   // Generate short summary for SMS
   const shortSummary = useMemo(() => {

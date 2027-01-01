@@ -1,3 +1,4 @@
+import { DEFAULT_RULE_OPTIONS } from '@/lib/games/ruleOptions';
 import { describe, it, expect } from 'vitest';
 import { matchFriend, sameFirstName, levenshtein, type FriendLike } from './names';
 import { courseQueryVariants, pickCourse, coreTokens, courseDisplayName, type CourseCandidate } from './courseMatch';
@@ -147,7 +148,12 @@ describe('games', () => {
   it('skins $5 a hole for four players', () => {
     const r = resolveGames({ games: [game({ type: 'skins', stake: 5 })], players: four, isPro: true, useNet: true, generateId: gid });
     expect(r.issues).toEqual([]);
-    expect(r.games[0]).toMatchObject({ type: 'skins', stakes: 5, carryover: false, useNet: true });
+    expect(r.games[0]).toMatchObject({ type: 'skins', stakes: 5, carryover: true, useNet: true });
+    // Said so, or on the free plan (carrying is Pro): ties don't carry.
+    for (const [carryover, isPro] of [[false, true], [null, false]] as const) {
+      const off = resolveGames({ games: [game({ type: 'skins', stake: 5, carryover })], players: four, isPro, useNet: true, generateId: gid });
+      expect(off.games[0].carryover).toBe(false);
+    }
   });
   it('Stableford for money settles the points instead of dropping the stake', () => {
     const r = resolveGames({ games: [game({ type: 'stableford', stake: 1 })], players: four, isPro: true, useNet: true, generateId: gid });
@@ -172,16 +178,13 @@ describe('games', () => {
     expect(r.assumptions[0].message).toMatch(/\$5 a side/);
   });
   // calculateNassau only settles two players; a foursome's Nassau used to pay $0.
-  it('a Nassau with 3+ players is everyone against everyone, and says presses are off', () => {
+  it('a Nassau with 3+ players stays a Nassau between every pair, presses included', () => {
     const r = resolveGames({ games: [game({ type: 'nassau', stake: 5, autoPress: true })], players: four, isPro: true, useNet: true, generateId: gid });
     expect(r.issues).toEqual([]);
-    expect(r.games[0]).toMatchObject({ type: 'custom', stakes: 5, useNet: true });
-    expect(r.games[0].spec?.segments.map(x => x.label)).toEqual(['Front', 'Back', 'Total']);
-    expect(r.assumptions.map(a => a.message).join(' ')).toMatch(/everyone plays everyone.*no(ne)? ?presses|Presses only work with two players/);
-    const nine = resolveGames({ games: [game({ type: 'nassau' })], players: four.slice(0, 3), isPro: true, useNet: true, generateId: gid, holes: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
-    expect(nine.games[0].stakes).toBe(5);
-    expect(nine.games[0].spec?.segments).toEqual([{ from: 1, to: 9, label: 'Nine' }]);
-    expect(nine.assumptions.some(a => /\$5 a bet/.test(a.message))).toBe(true);
+    expect(r.games[0]).toMatchObject({ type: 'nassau', stakes: 5, useNet: true, autoPress: true });
+    expect(r.assumptions.map(a => a.message).join(' ')).toMatch(/everyone plays everyone, and each pair has its own bets/);
+    const unsaid = resolveGames({ games: [game({ type: 'nassau' })], players: four.slice(0, 3), isPro: true, useNet: true, generateId: gid });
+    expect(unsaid.games[0].stakes).toBe(5);
   });
   it('blocks absurd amounts', () => {
     const r = resolveGames({ games: [game({ type: 'skins', stake: 5000 })], players: four, isPro: true, useNet: true, generateId: gid });
@@ -338,10 +341,36 @@ describe('buildDraft', () => {
     expect(d.issues.some(i => i.field === 'course')).toBe(true);
   });
 
-  it('percentage handicaps scale each index', async () => {
+  it('a handicap percentage goes on the games, not the index', async () => {
     const t = 'Sonoma with Jack, 80% handicaps, skins $2';
     const d = await buildDraft(localParse(t), t, 'local', deps);
-    expect(d.players.find(p => p.kind === 'you')?.handicap).toBeCloseTo(6.72);
+    expect(d.players.find(p => p.kind === 'you')?.handicap).toBe(8.4);
+    expect(d.games[0].handicapPct).toBe(80);
+  });
+
+  it('asks about a missing handicap before tee-off, and takes either answer', async () => {
+    const t = 'Sonoma with Jack and Pete, skins $2';
+    const ask = await buildDraft(localParse(t), t, 'local', deps);
+    expect(ask.issues).toMatchObject([{ code: 'handicap_missing', message: 'Pete has no handicap' }]);
+    expect(ask.issues[0].fixes?.map(f => f.label)).toEqual(["Add Pete's", 'Play with no strokes']);
+    expect(canTeeOff(ask)).toBe(false);
+
+    const typed = await buildDraft(localParse(t), t, 'local', deps, { handicapFor: { pete: 15 } });
+    expect(typed.players.find(p => p.name === 'Pete')?.handicap).toBe(15);
+    expect(canTeeOff(typed)).toBe(true);
+    expect(canTeeOff(await buildDraft(localParse(t), t, 'local', deps, { handicapFor: { pete: null } }))).toBe(true);
+    expect(canTeeOff(await buildDraft(localParse(t), t, 'local', deps, { acknowledged: ['no_handicap'] }))).toBe(true);
+  });
+
+  it("doesn't ask when the games are gross", async () => {
+    const t = 'Sonoma with Jack and Pete, no handicaps, skins $2';
+    expect((await buildDraft(localParse(t), t, 'local', deps)).issues).toEqual([]);
+  });
+
+  it('scoring choices from the review screen reach the games', async () => {
+    const t = 'Sonoma with Jack, skins $2';
+    const d = await buildDraft(localParse(t), t, 'local', deps, { rules: { ...DEFAULT_RULE_OPTIONS, strokesFrom: 'low', handicapPct: 90 } });
+    expect(d.games[0]).toMatchObject({ strokesFrom: 'low', handicapPct: 90 });
   });
 
   it('overrides apply the user\'s picks', async () => {

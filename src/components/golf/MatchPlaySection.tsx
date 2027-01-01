@@ -4,6 +4,7 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { MatchPayout, TeamScoring } from '@/types/golf';
+import { matchTeams } from '@/lib/buildGamesFromToggles';
 import { DEFAULT_TEAM_MATCH, type TeamMatchOptions } from './teamMatchOptions';
 import {
   gameCardBase,
@@ -93,7 +94,9 @@ export function MatchPlaySection({
   const isTeam = matchPlayFormat === 'fourball' && playerCount >= 3;
   const stakeUnit = isTeam && teamOptions.matchPayout === 'per_hole'
     ? (teamOptions.teamScoring === 'best_and_aggregate' ? 'a point, a man' : 'a hole, a man')
-    : isTeam ? 'a man' : 'per match';
+    : isTeam ? 'a man' : playerCount > 2 ? 'each match' : 'per match';
+  const [teamA, teamB] = matchTeams(validPlayers, matchPlayTeamA, matchPlayTeamB);
+  const nameOf = (id: string) => validPlayers.find(p => p.id === id)?.name ?? '';
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -141,7 +144,7 @@ export function MatchPlaySection({
                   )}
                 >
                   <p className="text-[14px] font-bold">Singles</p>
-                  <p className="text-[12px] text-inherit opacity-75 mt-0.5">1v1 head-to-head</p>
+                  <p className="text-[12px] text-inherit opacity-75 mt-0.5">Everyone plays everyone</p>
                 </button>
                 <button
                   type="button"
@@ -163,61 +166,35 @@ export function MatchPlaySection({
           {/* Team assignment — fourball with 3-4 players */}
           {matchPlayFormat === 'fourball' && playerCount >= 3 && (
             <div className="space-y-2">
-              <p className="text-[13px] font-semibold text-muted-foreground">Teams · tap to switch</p>
+              <p className="text-[13px] font-semibold text-muted-foreground">Teams · tap a name to switch sides</p>
               <div className="grid grid-cols-2 gap-2">
                 <div className={cn(teamBoxA, 'space-y-1')}>
                   <p className={teamLabelA}>Team A</p>
-                  {validPlayers.map(p => {
-                    const isOnA = matchPlayTeamA.includes(p.id);
-                    const isOnB = matchPlayTeamB.includes(p.id);
-                    if (isOnB) return null;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          if (isOnA) {
-                            onMatchPlayTeamsChange(matchPlayTeamA.filter(id => id !== p.id), matchPlayTeamB);
-                          } else {
-                            onMatchPlayTeamsChange(matchPlayTeamA.filter(id => id !== p.id), [...matchPlayTeamB, p.id]);
-                          }
-                        }}
-                        className={cn(
-                          'w-full text-left text-[14px] font-semibold px-2.5 min-h-[40px] rounded-[10px] transition-colors',
-                          isOnA ? 'bg-primary text-white' : 'text-muted-foreground'
-                        )}
-                      >
-                        {p.name.split(' ')[0]}
-                      </button>
-                    );
-                  })}
+                  {teamA.map(id => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={`${nameOf(id)}, team A. Move to team B`}
+                      onClick={() => onMatchPlayTeamsChange(teamA.filter(x => x !== id), [...teamB, id])}
+                      className="w-full text-left text-[14px] font-semibold px-2.5 min-h-[44px] rounded-[10px] bg-primary text-white"
+                    >
+                      {nameOf(id).split(' ')[0]}
+                    </button>
+                  ))}
                 </div>
                 <div className={cn(teamBoxB, 'space-y-1')}>
                   <p className={teamLabelB}>Team B</p>
-                  {validPlayers.map(p => {
-                    const isOnA = matchPlayTeamA.includes(p.id);
-                    const isOnB = matchPlayTeamB.includes(p.id);
-                    if (isOnA) return null;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          if (isOnB) {
-                            onMatchPlayTeamsChange(matchPlayTeamA, matchPlayTeamB.filter(id => id !== p.id));
-                          } else {
-                            onMatchPlayTeamsChange([...matchPlayTeamA, p.id], matchPlayTeamB.filter(id => id !== p.id));
-                          }
-                        }}
-                        className={cn(
-                          'w-full text-left text-[14px] font-semibold px-2.5 min-h-[40px] rounded-[10px] transition-colors',
-                          isOnB ? 'bg-card text-foreground border border-border' : 'text-muted-foreground'
-                        )}
-                      >
-                        {p.name.split(' ')[0]}
-                      </button>
-                    );
-                  })}
+                  {teamB.map(id => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={`${nameOf(id)}, team B. Move to team A`}
+                      onClick={() => onMatchPlayTeamsChange([...teamA, id], teamB.filter(x => x !== id))}
+                      className="w-full text-left text-[14px] font-semibold px-2.5 min-h-[44px] rounded-[10px] bg-card text-foreground border border-border"
+                    >
+                      {nameOf(id).split(' ')[0]}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>

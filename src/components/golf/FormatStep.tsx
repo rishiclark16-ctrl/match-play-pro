@@ -10,6 +10,8 @@ import { SavedFormatsPicker } from './SavedFormatsPicker';
 import { HeroCard, HeroTile } from './setupUi';
 import { buildConfig, summarizeScoringConfig } from '@/engine/HouseGameEngine';
 import { MatchPlaySection } from './MatchPlaySection';
+import { RuleOptionsCard } from './RuleOptionsCard';
+import type { RuleOptions } from '@/lib/games/ruleOptions';
 import type { TeamMatchOptions } from './teamMatchOptions';
 import {
   SkinsSection,
@@ -48,6 +50,8 @@ interface FormatStepProps {
   matchPlayTeamB: string[];
   teamMatchOptions?: TeamMatchOptions;
   onTeamMatchOptionsChange?: (options: TeamMatchOptions) => void;
+  ruleOptions?: RuleOptions;
+  onRuleOptionsChange?: (options: RuleOptions) => void;
   stakes: string;
   onStrokePlayChange: (enabled: boolean) => void;
   onMatchPlayChange: (enabled: boolean) => void;
@@ -127,6 +131,8 @@ export function FormatStep({
   matchPlayTeamB,
   teamMatchOptions,
   onTeamMatchOptionsChange,
+  ruleOptions,
+  onRuleOptionsChange,
   stakes,
   onStrokePlayChange,
   onMatchPlayChange,
@@ -213,6 +219,13 @@ export function FormatStep({
     defenderEnabled && (playerCount === 3 || playerCount === 4),
     sixesEnabled && playerCount === 4,
   ].filter(Boolean).length;
+
+  const netTypes = ([
+    ['match', matchPlay], ['skins', skinsEnabled], ['nassau', nassauEnabled], ['stableford', stablefordEnabled],
+    ['bestball', bestBallEnabled], ['wolf', wolfEnabled && (playerCount === 3 || playerCount === 4)],
+    ['vegas', vegasEnabled && playerCount === 4], ['nines', ninesEnabled && playerCount === 3],
+    ['defender', defenderEnabled && (playerCount === 3 || playerCount === 4)], ['sixes', sixesEnabled && playerCount === 4],
+  ] as const).filter(([, on]) => on).map(([type]) => type);
 
   const activeFormat = formatActive
     ? personalFormats?.find(f => f.id === selectedPersonalFormatId) ?? groupAssignedFormat ?? null
@@ -412,6 +425,9 @@ export function FormatStep({
         onProFeatureBlock={(label) => handleProFeature(label, () => {})}
       />
 
+      {ruleOptions && onRuleOptionsChange && (
+        <RuleOptionsCard types={netTypes} value={ruleOptions} onChange={onRuleOptionsChange} />
+      )}
       </>
       )}
 

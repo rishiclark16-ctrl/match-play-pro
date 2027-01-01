@@ -24,7 +24,7 @@ export interface NassauSectionProps {
   nassauEnabled: boolean;
   nassauStakes: string;
   nassauAutoPress: boolean;
-  /** Players in the round. With 3+ everyone plays everyone and presses are off. */
+  /** Players in the round. With 3+ every pair plays its own Nassau. */
   playerCount?: number;
   canUseGame: (game: string) => boolean;
   onNassauEnabledChange: (enabled: boolean) => void;
@@ -62,7 +62,7 @@ export function NassauSection({
             <p className="font-semibold text-[16px] text-foreground flex items-center gap-2">
               Nassau{!allowed && <ProLabel />}
             </p>
-            <p className="text-[13px] text-muted-foreground mt-0.5 leading-snug">Front 9 + Back 9 + Overall</p>
+            <p className="text-[13px] text-muted-foreground mt-0.5 leading-snug">Holes won: front 9, back 9 and overall</p>
           </div>
         </div>
         <Switch
@@ -92,20 +92,19 @@ export function NassauSection({
             <span className={stakeSuffix}>per bet</span>
           </div>
 
-          {playerCount > 2 ? (
+          {playerCount > 2 && (
             <p className="text-[13px] text-muted-foreground leading-snug pt-1">
-              Everyone plays everyone on each bet. Presses need two players.
+              Everyone plays everyone: each pair has its own front, back and overall bet.
             </p>
-          ) : (
-            <div className={optionRow}>
-              <Checkbox
-                id="autopress" checked={nassauAutoPress}
-                className={optionCheckbox}
-                onCheckedChange={checked => onNassauAutoPressChange(checked === true)}
-              />
-              <label htmlFor="autopress">Auto-press when 2 down</label>
-            </div>
           )}
+          <div className={optionRow}>
+            <Checkbox
+              id="autopress" checked={nassauAutoPress}
+              className={optionCheckbox}
+              onCheckedChange={checked => onNassauAutoPressChange(checked === true)}
+            />
+            <label htmlFor="autopress">Press automatically when 2 down</label>
+          </div>
         </motion.div>
       )}
     </motion.div>

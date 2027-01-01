@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Trophy, Circle } from 'lucide-react';
 import { Round, PlayerWithScores } from '@/types/golf';
-import { MatchPlayResult, MatchPlayHoleResult, getMatchPlayStatusColor } from '@/lib/games/matchPlay';
+import { MatchPlayResult, MatchPlayHoleResult, StrokesPerHoleMap, getMatchPlayStatusColor } from '@/lib/games/matchPlay';
 import { cn } from '@/lib/utils';
 import { LiveDot, HoleDot, SPRING } from './shared';
 
@@ -9,10 +9,13 @@ export function MatchPlaySection({
   matchGame,
   matchPlayResult,
   players,
+  strokes,
 }: {
   matchGame?: NonNullable<Round['games']>[number];
   matchPlayResult: MatchPlayResult;
   players: PlayerWithScores[];
+  /** Strokes given in this match; undefined = gross. */
+  strokes?: StrokesPerHoleMap;
 }) {
   const isFourball = matchPlayResult.format === 'fourball' && matchPlayResult.teams?.length === 2;
   const [p1, p2] = players;
@@ -164,9 +167,7 @@ export function MatchPlaySection({
           players.map(player => {
             const isLeader = matchPlayResult.leaderId === player.id;
             const isWinner = matchPlayResult.winnerId === player.id;
-            const strokesReceived = player.strokesPerHole
-              ? Array.from(player.strokesPerHole.values()).reduce((s, v) => s + v, 0)
-              : 0;
+            const strokesReceived = Array.from(strokes?.get(player.id)?.values() ?? []).reduce((s, v) => s + v, 0);
 
             return (
               <div

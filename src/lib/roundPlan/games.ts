@@ -29,7 +29,7 @@ export const STAKE_UNIT: Record<PlanGameType, { default: number; unit: string } 
   vegas: { default: 1, unit: 'a point' },
   nines: { default: 1, unit: 'a point' },
   defender: { default: 1, unit: 'a point' },
-  sixes: { default: 1, unit: 'a point' },
+  sixes: { default: 5, unit: 'a six, a man' },
   custom: { default: 1, unit: 'a point' },
   stableford: null,
   bestball: null,
@@ -75,6 +75,7 @@ export function stakeLabel(g: GameConfig): string {
       ? `${dollars(g.stakes)} a bet${perMan}`
       : `${dollars(g.stakes)} a ${g.spec.scoring === 'holes' ? 'hole' : 'point'}${perMan}`;
   }
+  if (g.type === 'sixes' && g.sixesPayout === 'per_hole') return `${dollars(g.stakes)} a hole up, a man`;
   return formatStake(g.type as PlanGameType, g.stakes);
 }
 
@@ -260,13 +261,11 @@ function normalizeGame(g: PlanGame, n: number, assumptions: DraftAssumption[], h
   if (g.type === 'nassau' && n > 2) {
     assumptions.push({
       field: 'games',
-      message: g.autoPress
-        ? 'Nassau with more than two players: everyone plays everyone on each bet. Presses only work with two players, so there are none'
-        : 'Nassau with more than two players: everyone plays everyone on each bet',
+      message: 'Nassau with more than two players: everyone plays everyone, and each pair has its own bets',
     });
     const stake = g.stake ?? STAKE_UNIT.nassau!.default;
     if (g.stake == null) assumptions.push({ field: 'games', message: `No amount said for Nassau, so it's ${dollars(stake)} a bet` });
-    return { ...g, type: 'custom', custom: planFromSpec(multiNassauSpec(holeCount)), stake, autoPress: null, carryover: null };
+    return { ...g, stake };
   }
   if (g.type === 'bestball' && n === 4 && g.stake != null && g.stake > 0) {
     assumptions.push({ field: 'games', message: 'Best ball for money is played as a best-ball match' });
@@ -428,7 +427,8 @@ export function resolveGames({
           assumptions.push({ field: 'games', message: 'Skins carryover is a Pro feature, so ties are dropped' });
           config.carryover = false;
         } else {
-          config.carryover = g.carryover ?? false;
+          // Ties carry unless they said not to (docs/scoring-rules.md, rule 11). Carrying is Pro.
+          config.carryover = g.carryover ?? isPro;
         }
         break;
       // Wolf pays from the pick the scorekeeper records on each hole (WolfPickBar).

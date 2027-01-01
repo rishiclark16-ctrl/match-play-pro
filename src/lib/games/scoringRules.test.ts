@@ -25,7 +25,7 @@ const house = (stakes: number, ...rules: [string, (string | number | boolean | n
 });
 const press = (startHole: number): Press => ({ id: `p${startHole}`, startHole, initiatedBy: 'b', stakes: 5, status: 'active' });
 
-function money(games: GameConfig[], players: Player[], scores: Score[], extra: Partial<RoundMoneyInput> & { round?: object } = {}) {
+function money(games: GameConfig[], players: Player[], scores: Score[], extra: Omit<Partial<RoundMoneyInput>, 'round'> & { round?: object } = {}) {
   const holes = extra.round && 'holeInfo' in extra.round ? extra.round.holeInfo as HoleInfo[] : par4s(18);
   const { round, ...input } = extra;
   const m = computeRoundMoney({ round: mkRound(games, holes, round), players, scores, ...input });

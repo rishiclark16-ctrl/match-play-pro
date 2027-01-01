@@ -146,13 +146,48 @@ describe('computeUserStats', () => {
     expect(stats.matchesWon).toBe(2);
     expect(stats.longestWinStreak).toBe(2);
 
-    // Stakes: $5 × 1 opp + $10 × 1 opp = $15
-    expect(stats.totalMoneyWon).toBe(15);
+    // No game was set up on either round, so no money changed hands.
+    expect(stats.totalMoneyWon).toBe(0);
 
     // 5 holes summed: birdie (-1), par (0), bogey (+1), par (0), par (0) = 0 → avg 0
     expect(stats.avgScore).toBe(0);
 
     // Two distinct round ids in playersData → roundsPlayed=2
     expect(stats.roundsPlayed).toBe(2);
+  });
+
+  /** One finished round: the user against `opp`, $5 skins played gross, a stroke better on `wins` holes. */
+  const skinsRound = (id: string, wins: number, losses: number) => {
+    const card = (player: string, strokes: (hole: number) => number) => Array.from({ length: 18 }, (_, i) => (
+      { id: `${id}-${player}-${i}`, round_id: id, player_id: `${id}-${player}`, hole_number: i + 1, strokes: strokes(i + 1) }));
+    return {
+      round: {
+        id, course_name: 'Pebble Beach', status: 'complete', holes: 18, stakes: 99, created_at: '2026-09-01T12:00:00Z',
+        games: [{ id: 'g', type: 'skins', stakes: 5, carryover: false, useNet: false }],
+        hole_info: Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, handicap: i + 1 })),
+      },
+      players: ['me', 'opp'].map((p, order_index) => ({ id: `${id}-${p}`, round_id: id, name: p, order_index, handicap: null })),
+      scores: [...card('me', h => (h <= wins ? 3 : 4)), ...card('opp', h => (h > wins && h <= wins + losses ? 3 : 4))],
+    };
+  };
+
+  it('money won is what settle-up said, losses included, and every round is counted', async () => {
+    // 20 rounds is 720 scores and more than one request; each winning round is +3 skins, each losing one -1.
+    const rounds = Array.from({ length: 20 }, (_, i) => (i % 2 ? skinsRound(`r${i}`, 1, 2) : skinsRound(`r${i}`, 4, 1)));
+    const tables: Record<string, Record<string, unknown>[]> = {
+      rounds: rounds.map(r => r.round), players: rounds.flatMap(r => r.players), scores: rounds.flatMap(r => r.scores),
+    };
+    const supabase = {
+      from: (table: string) => ({
+        select: () => ({
+          eq: async () => ({ data: tables.players.filter(p => p.name === 'me'), error: null }),
+          in: async (column: string, ids: string[]) => ({ data: (tables[table] ?? []).filter(x => ids.includes(x[column] as string)), error: null }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    const stats = await computeUserStats('user-1', supabase);
+    // Ten rounds at 3 × $5 up, ten at 1 × $5 down.
+    expect(stats.totalMoneyWon).toBe(100);
+    expect(stats.bestPayout).toEqual({ amount: 15, courseName: 'Pebble Beach' });
   });
 });

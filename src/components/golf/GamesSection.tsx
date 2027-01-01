@@ -2,24 +2,21 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { Player } from '@/types/golf';
-import { calculateSkins, StrokesPerHoleMap } from '@/lib/games/skins';
-import { calculateNassau, canPress, createPress } from '@/lib/games/nassau';
+import { canPress, createPress } from '@/lib/games/nassau';
 import { calculateStableford } from '@/lib/games/stableford';
 import { calculateBestBall } from '@/lib/games/bestball';
 import { calculateWolf, wolfPickNeededHoles } from '@/lib/games/wolf';
 import { isWolfWithPicks } from '@/lib/games/wolfRound';
-import { calculateMatchPlay, calculateFourballMatchPlay, fourballOptions } from '@/lib/games/matchPlay';
-import { calculateVegas } from '@/lib/games/vegas';
-import { calculateNines } from '@/lib/games/nines';
-import { calculateDefender } from '@/lib/games/defender';
-import { calculateSixes } from '@/lib/games/sixes';
-import { calculateHouseGame } from '@/lib/games/houseGame';
-import { buildScoringConfig } from '@/lib/houseGame/engine';
+import { calculateMatchPlay } from '@/lib/games/matchPlay';
 import { buildConfig } from '@/engine/HouseGameEngine';
 import { isCustomPrimitive } from '@/types/houseGame';
 import { isPenaltyPropBet } from '@/types/betting';
 import { gameIsNet } from '@/lib/games/net';
-import { lastHoleOf } from '@/lib/games/roundMoney';
+import { computeRoundMoney, lastHoleOf } from '@/lib/games/roundMoney';
+import { strokesForGame } from '@/lib/games/gameStrokes';
+import { nextUnplayedHole, pressOffer } from '@/lib/games/pairs';
+import { payingPropBets } from '@/lib/games/moneyLedger';
+import { roundUsesCurrentRules, usesCurrentRules } from '@/lib/games/rules';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +30,8 @@ import {
 
 import { GamesSectionProps, GameCard, LiveDot, Divider } from './games/shared';
 import { NassauSectionWithScores } from './games/NassauSectionWithScores';
+import { PairBetsSection } from './games/PairBetsSection';
+import { nassauLines } from '@/lib/games/nassauLines';
 import { SkinsSection } from './games/SkinsSection';
 import { MatchPlaySection } from './games/MatchPlaySection';
 import { StablefordSection } from './games/StablefordSection';
@@ -51,16 +50,12 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
   const [isExpanded, setIsExpanded] = useState(true);
   const [pressConfirmPlayer, setPressConfirmPlayer] = useState<Player | null>(null);
 
-  // Build the strokesPerHole map for net scoring
-  const buildStrokesMap = useMemo((): StrokesPerHoleMap | undefined => {
-    const map = new Map<string, Map<number, number>>();
-    for (const player of players) {
-      if (player.strokesPerHole) {
-        map.set(player.id, player.strokesPerHole);
-      }
-    }
-    return map.size > 0 ? map : undefined;
-  }, [players]);
+  // The one money calculation, live: a card can't disagree with the money it pays.
+  const live = useMemo(
+    () => computeRoundMoney({ round, players, scores, propBets, throughHole: lastHoleOf(round), live: true }),
+    [round, players, scores, propBets],
+  );
+  const results = live.results;
 
   const skinsGame = round.games?.find(g => g.type === 'skins');
   const nassauGame = round.games?.find(g => g.type === 'nassau');
@@ -89,31 +84,20 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
     return maxHole;
   }, [scores, players.length, round.holes]);
 
-  const skinsResult = useMemo(() => {
-    if (!skinsGame || players.length < 2) return null;
-    const useStrokesMap = skinsGame.useNet ? buildStrokesMap : undefined;
-    // Every hole all players have scored, the same as the money tracker and settle-up
-    // (computeRoundMoney), not only the holes before the first gap.
-    return calculateSkins(scores, players, lastHoleOf(round), skinsGame.stakes, skinsGame.carryover ?? true, useStrokesMap);
-  }, [skinsGame, scores, players, round, buildStrokesMap]);
-
-  const nassauResult = useMemo(() => {
-    if (!nassauGame || players.length !== 2) return null;
-    const useStrokesMap = nassauGame.useNet ? buildStrokesMap : undefined;
-    return calculateNassau(scores, players, nassauGame.stakes, round.presses || [], round.holes, useStrokesMap);
-  }, [nassauGame, scores, players, round.presses, round.holes, buildStrokesMap]);
+  const skinsResult = players.length >= 2 ? results.skinsResult : undefined;
+  const nassauResult = players.length === 2 ? results.nassauResult : undefined;
 
   const stablefordResult = useMemo(() => {
     if (!stablefordGame || players.length < 2) return null;
-    const useStrokesMap = stablefordGame.useNet ? buildStrokesMap : undefined;
+    const useStrokesMap = strokesForGame(stablefordGame, live.players, round.holeInfo);
     return calculateStableford(scores, players, round.holeInfo, stablefordGame.modifiedStableford ?? false, useStrokesMap);
-  }, [stablefordGame, scores, players, round.holeInfo, buildStrokesMap]);
+  }, [stablefordGame, scores, players, live.players, round.holeInfo]);
 
   const bestBallResult = useMemo(() => {
     if (!bestBallGame?.teams || bestBallGame.teams.length < 2) return null;
-    const useStrokesMap = bestBallGame.useNet ? buildStrokesMap : undefined;
+    const useStrokesMap = strokesForGame(bestBallGame, live.players, round.holeInfo);
     return calculateBestBall(scores, players, bestBallGame.teams, round.holeInfo, holesPlayed, useStrokesMap);
-  }, [bestBallGame, scores, players, round.holeInfo, holesPlayed, buildStrokesMap]);
+  }, [bestBallGame, scores, players, live.players, round.holeInfo, holesPlayed]);
 
   const wolfResult = useMemo(() => {
     if (!wolfGame || (players.length !== 3 && players.length !== 4)) return null;
@@ -125,65 +109,35 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
     return wolfPickNeededHoles(wolfGame, players, scores, round.holeInfo);
   }, [wolfGame, scores, players, round.holeInfo]);
 
-  const vegasResult = useMemo(() => {
-    if (!vegasGame || players.length !== 4) return null;
-    return calculateVegas(scores, players, round.holeInfo, vegasGame.stakes, round.holeInfo.length, vegasGame.useNet ? buildStrokesMap : undefined, vegasGame.carryover ?? false);
-  }, [vegasGame, scores, players, round.holeInfo, buildStrokesMap]);
-
-  const ninesResult = useMemo(() => {
-    if (!ninesGame || players.length !== 3) return null;
-    const useStrokesMap = ninesGame.useNet ? buildStrokesMap : undefined;
-    return calculateNines(scores, players, round.holeInfo.length, ninesGame.stakes, useStrokesMap);
-  }, [ninesGame, scores, players, round.holeInfo, buildStrokesMap]);
-
-  const defenderResult = useMemo(() => {
-    if (!defenderGame || (players.length !== 3 && players.length !== 4)) return null;
-    const useStrokesMap = defenderGame.useNet ? buildStrokesMap : undefined;
-    return calculateDefender(scores, players, round.holeInfo.length, defenderGame.stakes, useStrokesMap);
-  }, [defenderGame, scores, players, round.holeInfo, buildStrokesMap]);
-
-  const sixesResult = useMemo(() => {
-    if (!sixesGame || players.length !== 4) return null;
-    const useStrokesMap = sixesGame.useNet ? buildStrokesMap : undefined;
-    return calculateSixes(scores, players, round.holeInfo.length, sixesGame.stakes, useStrokesMap);
-  }, [sixesGame, scores, players, round.holeInfo, buildStrokesMap]);
+  const { vegasResult, ninesResult, defenderResult, sixesResult } = results;
 
   const matchPlayResult = useMemo(() => {
     if (!hasMatchPlay) return null;
-    const isFourball = matchGame?.matchPlayFormat === 'fourball' && matchGame?.matchPlayTeams?.length === 2;
-    // Net only when the match game says so (gameIsNet), as the money is computed. This
-    // card used net strokes for every match, so a gross match showed a different result
-    // from the one it paid on.
-    const strokes = matchGame && gameIsNet(matchGame) ? buildStrokesMap : undefined;
-    if (isFourball) {
-      return calculateFourballMatchPlay(scores, players, round.holeInfo, strokes, round.holes, matchGame.matchPlayTeams!, fourballOptions(matchGame));
-    }
-    if (players.length !== 2) return null;
-    return calculateMatchPlay(scores, players, round.holeInfo, strokes, round.holes);
-  }, [hasMatchPlay, matchGame, scores, players, round.holeInfo, buildStrokesMap, round.holes]);
+    if (results.matchResult) return results.matchResult;
+    // Very old rounds: match play switched on with no game and no money.
+    return players.length === 2 && !matchGame ? calculateMatchPlay(scores, players, round.holeInfo, undefined, round.holes) : null;
+  }, [hasMatchPlay, matchGame, results.matchResult, scores, players, round.holeInfo, round.holes]);
+  const matchStrokes = useMemo(() => strokesForGame(matchGame, live.players, round.holeInfo), [matchGame, live.players, round.holeInfo]);
 
-  const pressablePlayer = useMemo(() => {
-    if (!nassauResult || players.length !== 2) return null;
-    const [p1, p2] = players;
-    const p1Standing = nassauResult.overall.margin * (nassauResult.overall.winnerId === p1.id ? 1 : -1);
-    const p2Standing = nassauResult.overall.margin * (nassauResult.overall.winnerId === p2.id ? 1 : -1);
-    if (canPress(currentHole, p1Standing, round.presses || [], round.holes)) return { player: p1, standing: p1Standing };
-    if (canPress(currentHole, p2Standing, round.presses || [], round.holes)) return { player: p2, standing: p2Standing };
-    return null;
-  }, [nassauResult, players, currentHole, round.presses, round.holes]);
-
-  const houseGameResult = useMemo(() => {
-    if (!houseGameEntry?.activePrimitives?.length || players.length < 2) return null;
-    try {
-      const config = buildScoringConfig(houseGameEntry.activePrimitives);
-      return calculateHouseGame(scores, players, round.holeInfo, config, round.slope ?? 113, round.holes as 9 | 18, houseGameEntry.bbbResults);
-    } catch {
-      return null;
+  // A press starts on the next hole nobody has played.
+  const press = useMemo(() => {
+    if (!nassauGame || players.length !== 2) return null;
+    if (usesCurrentRules(nassauGame)) {
+      return pressOffer({ game: nassauGame, players: live.players, scores, holeInfo: round.holeInfo, presses: round.presses ?? [], currentHole });
     }
-  }, [houseGameEntry, scores, players, round.holeInfo, round.slope, round.holes]);
+    if (!nassauResult) return null;
+    const startHole = nextUnplayedHole(scores, currentHole);
+    const down = players.find(p => p.id !== nassauResult.overall.winnerId);
+    return nassauResult.overall.winnerId && down && startHole < round.holes
+      && canPress(startHole, -nassauResult.overall.margin, round.presses || [], round.holes)
+      ? { playerId: down.id, down: nassauResult.overall.margin, startHole } : null;
+  }, [nassauGame, nassauResult, players, live.players, scores, currentHole, round.holeInfo, round.presses, round.holes]);
+
+  const houseGameResult = players.length >= 2 ? results.houseGameResult : undefined;
 
   const autoPressThreshold: number | null = useMemo(() => {
-    if (!houseGameEntry?.activePrimitives?.length) return null;
+    // Under the 3.10 rules the presses come from the card itself.
+    if (!houseGameEntry?.activePrimitives?.length || usesCurrentRules(houseGameEntry)) return null;
     const config = buildConfig(houseGameEntry.activePrimitives);
     if (config.pressRules.trigger === 'x_down' && config.pressRules.threshold) return config.pressRules.threshold;
     return null;
@@ -191,7 +145,7 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
 
   const propBetsSummary = useMemo(() => {
     if (!propBets || propBets.length === 0) return null;
-    const wonBets = propBets.filter(pb => pb.winnerId);
+    const wonBets = payingPropBets(propBets, roundUsesCurrentRules(round)).filter(pb => pb.winnerId);
     if (wonBets.length === 0) return null;
     const playerStats = new Map<string, { count: number; earnings: number; types: string[] }>();
     wonBets.forEach(bet => {
@@ -203,7 +157,7 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
       playerStats.set(bet.winnerId!, stats);
     });
     return { totalBets: wonBets.length, playerStats };
-  }, [propBets, players.length]);
+  }, [propBets, players.length, round]);
 
   const hasPropBets = propBets.length > 0;
   const hasStrokePlay = round.strokePlay;
@@ -213,9 +167,8 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
     return null;
 
   const handleConfirmPress = () => {
-    if (pressConfirmPlayer && nassauGame) {
-      const press = createPress(pressConfirmPlayer.id, currentHole, nassauGame.stakes);
-      onAddPress(press);
+    if (pressConfirmPlayer && nassauGame && press) {
+      onAddPress(createPress(pressConfirmPlayer.id, press.startHole, nassauGame.stakes));
       setPressConfirmPlayer(null);
     }
   };
@@ -225,17 +178,25 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
 
   if (houseGameEntry && houseGameResult) {
     sections.push(
-      <HouseGameSection key="house" result={houseGameResult} players={players} holeInfo={round.holeInfo} currentHole={currentHole} pressThreshold={autoPressThreshold} existingPresses={round.presses || []} totalHoles={round.holes} onAutoPress={onAddPress} />
+      <HouseGameSection key="house" result={houseGameResult} players={players} holeInfo={round.holeInfo} currentHole={currentHole} pressThreshold={autoPressThreshold} existingPresses={round.presses || []} totalHoles={round.holes} onAutoPress={onAddPress} stake={houseGameEntry.stakes || 1} />
     );
   }
 
   if (hasMatchPlay && matchPlayResult) {
-    sections.push(<MatchPlaySection key="match" matchGame={matchGame} matchPlayResult={matchPlayResult} players={players} />);
+    sections.push(<MatchPlaySection key="match" matchGame={matchGame} matchPlayResult={matchPlayResult} players={players} strokes={matchStrokes} />);
+  }
+  if (matchGame && results.matchPairs) {
+    sections.push(<PairBetsSection key="match-pairs" title={`Match $${matchGame.stakes}`} net={gameIsNet(matchGame)} players={players}
+      pairs={results.matchPairs.map(p => ({ players: p.players, lines: [{ label: 'Match', text: p.result.holesPlayed ? p.result.statusText : 'Not started' }] }))} />);
+  }
+  if (nassauGame && results.nassauPairs && players.length > 2) {
+    sections.push(<PairBetsSection key="nassau-pairs" title={`Nassau $${nassauGame.stakes}`} net={gameIsNet(nassauGame)} players={players}
+      pairs={results.nassauPairs.map(p => ({ players: p.players, lines: nassauLines(p, players) }))} />);
   }
 
   if (nassauGame && nassauResult) {
     sections.push(
-      <NassauSectionWithScores key="nassau" nassauGame={nassauGame} nassauResult={nassauResult} players={players} round={round} scores={scores} currentHole={currentHole} pressablePlayer={pressablePlayer} onPressClick={setPressConfirmPlayer} />
+      <NassauSectionWithScores key="nassau" nassauGame={nassauGame} nassauResult={nassauResult} players={players} round={round} scores={scores} strokes={strokesForGame(nassauGame, live.players, round.holeInfo)} pair={results.nassauPairs?.[0]} press={press} onPressClick={setPressConfirmPlayer} />
     );
   }
 
@@ -358,7 +319,7 @@ export function GamesSection({ round, players, scores, currentHole, onAddPress, 
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm press</AlertDialogTitle>
             <AlertDialogDescription>
-              {pressConfirmPlayer?.name} wants to press for ${nassauGame?.stakes} starting from hole {currentHole}?
+              {pressConfirmPlayer?.name} wants to press for ${nassauGame?.stakes} starting from hole {press?.startHole}?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

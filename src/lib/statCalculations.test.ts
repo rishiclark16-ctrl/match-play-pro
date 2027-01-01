@@ -26,7 +26,7 @@ function makeRound(
     id: overrides.id ?? 'round-1',
     course_name: overrides.course_name ?? 'Test Course',
     games: overrides.games ?? [],
-    stakes: overrides.stakes ?? null,
+    payout: overrides.payout,
     user_player_id: overrides.user_player_id ?? USER_PLAYER_ID,
     scores: overrides.scores ?? [],
   };
@@ -117,72 +117,19 @@ describe('computeAllTimeStats — bestRound', () => {
 // ── bestPayout ────────────────────────────────────────────────────────────────
 
 describe('computeAllTimeStats — bestPayout', () => {
-  it('returns null when no rounds have stakes', () => {
-    const round = makeFullRound('r-1', 'Course', 4, 5); // user wins, no stakes
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout).toBeNull();
+  it('is null when nothing was won', () => {
+    expect(computeAllTimeStats([makeFullRound('r-1', 'Course', 4, 5)], USER_ID).bestPayout).toBeNull();
+    // Low score, but down on the bets.
+    expect(computeAllTimeStats([makeFullRound('r-1', 'Course', 4, 5, { payout: -10 })], USER_ID).bestPayout).toBeNull();
   });
 
-  it('returns null when user does not win', () => {
-    const round = makeFullRound('r-1', 'Course', 5, 4, { stakes: 10, games: [{ type: 'nassau' }] }); // user loses
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout).toBeNull();
-  });
-
-  it('calculates payout as stakes × number of other players', () => {
-    // 2 players total → 1 other player → payout = stakes × 1
-    const round = makeFullRound('r-1', 'Windy Course', 4, 5, { stakes: 20, games: [{ type: 'nassau' }] });
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout).not.toBeNull();
-    expect(result.bestPayout!.amount).toBe(20); // 20 × 1
-    expect(result.bestPayout!.courseName).toBe('Windy Course');
-  });
-
-  it('calculates payout correctly with three players', () => {
-    // 3 players → 2 other players → payout = stakes × 2
-    const scores: RoundDataForStats['scores'] = [];
-    for (let hole = 1; hole <= 18; hole++) {
-      scores.push(makeScore(USER_PLAYER_ID, hole, 4, 4));
-      scores.push(makeScore(OTHER_PLAYER_ID, hole, 5, 4));
-      scores.push(makeScore(THIRD_PLAYER_ID, hole, 5, 4));
-    }
-    const round = makeRound({ id: 'r-1', course_name: 'Big Game', scores, stakes: 15, games: [{ type: 'nassau' }] });
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout!.amount).toBe(30); // 15 × 2
-  });
-
-  it('picks the highest single-round payout across multiple rounds', () => {
-    const games = [{ type: 'nassau' }];
-    const roundSmall = makeFullRound('r-1', 'Small Stakes', 4, 5, { stakes: 10,  games });
-    const roundBig   = makeFullRound('r-2', 'Big Stakes',   4, 5, { stakes: 50,  games });
-    const roundLoss  = makeFullRound('r-3', 'Loss Round',   5, 4, { stakes: 100, games });
-
-    const result = computeAllTimeStats([roundSmall, roundBig, roundLoss], USER_ID);
-    expect(result.bestPayout!.amount).toBe(50);
-    expect(result.bestPayout!.courseName).toBe('Big Stakes');
-  });
-
-  it('does not count tied winning rounds as a payout', () => {
-    // Two players tied → no outright winner
-    const scores: RoundDataForStats['scores'] = [];
-    for (let hole = 1; hole <= 18; hole++) {
-      scores.push(makeScore(USER_PLAYER_ID, hole, 4, 4));
-      scores.push(makeScore(OTHER_PLAYER_ID, hole, 4, 4));
-    }
-    const round = makeRound({ scores, stakes: 20, games: [{ type: 'nassau' }] });
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout).toBeNull();
-  });
-
-  it('excludes solo rounds (no games) from bestPayout even if stakes set', () => {
-    // Solo round: only the user has scores, games array is empty.
-    const scores: RoundDataForStats['scores'] = [];
-    for (let hole = 1; hole <= 18; hole++) {
-      scores.push(makeScore(USER_PLAYER_ID, hole, 4, 4));
-    }
-    const round = makeRound({ scores, stakes: 20, games: [] });
-    const result = computeAllTimeStats([round], USER_ID);
-    expect(result.bestPayout).toBeNull();
+  it('is the most won in one round, whoever had the low score', () => {
+    const rounds = [
+      makeFullRound('r-1', 'Small', 4, 5, { payout: 12.5 }),
+      makeFullRound('r-2', 'Big', 5, 4, { payout: 40 }),
+      makeFullRound('r-3', 'Loss', 4, 5, { payout: -100 }),
+    ];
+    expect(computeAllTimeStats(rounds, USER_ID).bestPayout).toEqual({ amount: 40, courseName: 'Big' });
   });
 });
 

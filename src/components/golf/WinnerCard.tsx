@@ -8,6 +8,8 @@ import { firstName } from '@/components/golf/results/resultsFormat';
 import { formatMoney } from '@/lib/formatMoney';
 
 interface WinnerCardProps {
+  /** Winners of the main game; empty = it ended level. Undefined: the lowest score won. */
+  winners?: PlayerWithScores[];
   winner: PlayerWithScores;
   hasTie: boolean;
   sortedPlayers: PlayerWithScores[];
@@ -40,6 +42,7 @@ interface Tile {
  */
 export function WinnerCard({
   winner,
+  winners,
   hasTie,
   sortedPlayers,
   round,
@@ -52,7 +55,10 @@ export function WinnerCard({
   const tiedPlayers = hasTie
     ? sortedPlayers.filter(p => displayScore(p, useNetScoring) === winnerScore)
     : [winner];
-  const title = hasTie
+  // With a main game, its winners are the winners; level means nobody won it.
+  const title = winners
+    ? (winners.length ? (winners.length > 1 ? winners.map(p => firstName(p.name)).join(' & ') : winners[0].name) : 'All square')
+    : hasTie
     ? tiedPlayers.map(p => firstName(p.name)).join(' & ')
     : winner.name;
   const scoreSuffix = useNetScoring && winner.playingHandicap ? ' net' : '';
@@ -77,7 +83,7 @@ export function WinnerCard({
   }
 
   const lowTile: Tile = {
-    label: hasTie ? 'Low score' : 'Winning score',
+    label: winners ? (winners.length ? `${firstName(winner.name)}'s score` : 'Low score') : hasTie ? 'Low score' : 'Winning score',
     value: String(winnerScore),
     sub: `${formatRelativeToPar(displayToPar(winner, useNetScoring))}${scoreSuffix}`,
   };
@@ -113,7 +119,7 @@ export function WinnerCard({
   } else if (isMatch) {
     heroLabel = 'Match result';
     heroValue = matchLine!;
-    heroCaption = `${firstName(winner.name)} wins`;
+    heroCaption = hasTie ? 'Match halved' : `${winners?.length ? winners.map(p => firstName(p.name)).join(' & ') : firstName(winner.name)} ${(winners?.length ?? 1) > 1 ? 'win' : 'wins'}`;
   } else {
     heroLabel = hasTie ? 'Tied at' : 'Winning score';
     heroValue = String(winnerScore);

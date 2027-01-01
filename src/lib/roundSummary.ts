@@ -2,6 +2,8 @@
 import { PlayerWithScores, Round, formatRelativeToPar } from '@/types/golf';
 import { NetSettlement } from '@/lib/games/settlement';
 import { SkinsResult } from '@/lib/games/skins';
+import { nassauLines } from '@/lib/games/nassauLines';
+import type { NassauPair } from '@/lib/games/pairs';
 import { NassauResult } from '@/lib/games/nassau';
 import { MatchPlayResult } from '@/lib/games/matchPlay';
 import { format } from 'date-fns';
@@ -16,6 +18,8 @@ interface RoundSummaryOptions {
   matchPlayResult?: MatchPlayResult | null;
   skinsResult?: SkinsResult;
   nassauResult?: NassauResult;
+  /** Each pair's Nassau (rounds from 3.10 on); used instead of `nassauResult`. */
+  nassauPairs?: NassauPair[];
 }
 
 /**
@@ -31,6 +35,7 @@ export function generateRoundSummary({
   matchPlayResult,
   skinsResult,
   nassauResult,
+  nassauPairs,
 }: RoundSummaryOptions): string {
   const lines: string[] = [];
 
@@ -86,7 +91,7 @@ export function generateRoundSummary({
   lines.push('');
 
   // Game results
-  const hasGames = skinsResult || nassauResult || (round.matchPlay && matchPlayResult);
+  const hasGames = skinsResult || nassauResult || nassauPairs || (round.matchPlay && matchPlayResult);
   if (hasGames) {
     lines.push('🎯 Game Results:');
 
@@ -105,7 +110,12 @@ export function generateRoundSummary({
       }
     }
 
-    if (nassauResult) {
+    if (nassauPairs) {
+      const first = (id: string) => (players.find(p => p.id === id)?.name ?? '').split(' ')[0];
+      for (const pair of nassauPairs) {
+        lines.push(`• Nassau${nassauPairs.length > 1 ? `, ${pair.players.map(first).join(' v ')}` : ''}: ${nassauLines(pair, players).map(l => `${l.label} ${l.text}`).join(', ')}`);
+      }
+    } else if (nassauResult) {
       const front9Winner = players.find(p => p.id === nassauResult.front9.winnerId);
       const back9Winner = players.find(p => p.id === nassauResult.back9.winnerId);
       const overallWinner = players.find(p => p.id === nassauResult.overall.winnerId);
@@ -148,7 +158,7 @@ export function generateShortSummary({
   winner,
   hasTie,
   useNetScoring,
-}: Omit<RoundSummaryOptions, 'matchPlayResult' | 'skinsResult' | 'nassauResult'>): string {
+}: Omit<RoundSummaryOptions, 'matchPlayResult' | 'skinsResult' | 'nassauResult' | 'nassauPairs'>): string {
   const lines: string[] = [];
 
   lines.push(`⛳ ${round.courseName}`);

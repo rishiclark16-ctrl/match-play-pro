@@ -23,7 +23,7 @@ test('say it and play: sentence to a live round', async ({ page }) => {
   await expect(page.getByText('James Reid')).toBeVisible();
   await expect(page.getByText(/you said “Jim”/)).toBeVisible();
   await expect(page.getByText('$20 a man on the match')).toBeVisible();
-  await expect(page.getByText('$2 a point')).toBeVisible();
+  await expect(page.getByText('$2 a six, a man')).toBeVisible();
   await expect(page.getByText(/No "blues" tee on this card/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Tee off' }).click();
@@ -128,6 +128,58 @@ test('wolf: the scorekeeper records the pick on the scorecard', async ({ page })
   await expect(bar.getByRole('button', { name: 'Hole 1 needs a pick' })).toBeVisible();
   await bar.getByRole('button', { name: /^Lone wolf/ }).click();
   await expect(bar.getByTestId('wolf-pick')).toContainText('lone wolf');
+});
+
+const NASSAU = { id: 'gn', type: 'nassau', stakes: 5, useNet: true, rules: 2 };
+
+test('nassau with four: a bet for each pair, live and on the results', async ({ page }, info) => {
+  await mockBackend(page, { games: [NASSAU] });
+  await page.goto(`/round/${R_LIVE}`);
+  const card = page.getByTestId('pair-bets');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.scrollIntoViewIfNeeded();
+  await info.attach('pairs-live', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.goto(`/round/${R_DONE}/complete`);
+  await expect(page.getByText('Sam v Jack')).toBeAttached({ timeout: 15_000 });
+  await info.attach('pairs-results', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+});
+
+test('strokes and scoring: a choice on the review is saved with the round', async ({ page }, info) => {
+  const backend = await mockBackend(page);
+  await page.goto('/play');
+  await page.getByLabel('Describe your round').fill(SENTENCE);
+  await page.getByRole('button', { name: 'Set it up' }).click();
+  const card = page.getByTestId('rule-options');
+  await card.getByRole('button', { name: /Strokes and scoring/ }).click({ timeout: 15_000 });
+  await card.getByRole('button', { name: '90%' }).click();
+  await card.getByRole('button', { name: 'Per hole up' }).click();
+  await expect(page.getByText('$2 a hole up, a man')).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await info.attach('rules', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Tee off' }).click();
+  await expect(page).toHaveURL(/\/round\/[0-9a-f-]{36}$/);
+  const round = backend.writes.find(w => w.table === 'rounds')?.body as { games: unknown[] };
+  expect(round.games).toMatchObject([
+    { type: 'match', handicapPct: 90, rules: 2 }, { type: 'sixes', handicapPct: 90, sixesPayout: 'per_hole', rules: 2 },
+  ]);
+});
+
+test('a missing handicap is asked for before tee-off', async ({ page }, info) => {
+  const backend = await mockBackend(page, { ai: false });
+  await page.goto('/play');
+  await page.getByLabel('Describe your round').fill('Sonoma with Jack and Pete, skins $2');
+  await page.getByRole('button', { name: 'Set it up' }).click();
+  await expect(page.getByText('Pete has no handicap')).toBeVisible({ timeout: 15_000 });
+  await info.attach('ask', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.getByRole('button', { name: "Add Pete's" }).click();
+  await page.getByLabel('Handicap index').fill('15.2');
+  await info.attach('sheet', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Use it' }).click();
+  await expect(page.getByText('Pete has no handicap')).toBeHidden();
+  await page.getByRole('button', { name: 'Tee off' }).click();
+  await expect(page).toHaveURL(/\/round\/[0-9a-f-]{36}$/);
+  const players = backend.writes.find(w => w.table === 'players')?.body as { name: string; handicap: number | null }[];
+  expect(players.find(p => p.name === 'Pete')?.handicap).toBe(15.2);
 });
 
 test('no AI: the offline parser still sets the round up, and says so', async ({ page }) => {

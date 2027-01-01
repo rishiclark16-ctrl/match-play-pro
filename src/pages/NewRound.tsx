@@ -31,6 +31,8 @@ import { createSoloRound } from '@/lib/createSoloRound';
 import { useApiCourseSelection } from '@/hooks/useApiCourseSelection';
 import { useMixedTees } from '@/hooks/useMixedTees';
 import { usePlayerRoster } from '@/hooks/usePlayerRoster';
+import { DEFAULT_RULE_OPTIONS, type RuleOptions } from '@/lib/games/ruleOptions';
+import { MissingHandicapDialog } from '@/components/golf/MissingHandicapDialog';
 import { useStartRound } from '@/hooks/useStartRound';
 
 type Step = 'mode' | 'course' | 'players' | 'format';
@@ -96,6 +98,8 @@ export default function NewRound() {
   const [matchPlayTeamA, setMatchPlayTeamA] = useState<string[]>([]);
   const [matchPlayTeamB, setMatchPlayTeamB] = useState<string[]>([]);
   const [teamMatchOptions, setTeamMatchOptions] = useState<TeamMatchOptions>(DEFAULT_TEAM_MATCH);
+  const [ruleOptions, setRuleOptions] = useState<RuleOptions>(DEFAULT_RULE_OPTIONS);
+  const [noHandicap, setNoHandicap] = useState<string[]>([]);
   const [stakes, setStakes] = useState('');
   const [skinsEnabled, setSkinsEnabled] = useState(false);
   const [skinsStakes, setSkinsStakes] = useState('2');
@@ -109,7 +113,7 @@ export default function NewRound() {
   const [bestBallTeams, setBestBallTeams] = useState<Team[]>([]);
   const [wolfEnabled, setWolfEnabled] = useState(false);
   const [wolfStakes, setWolfStakes] = useState('2');
-  const [wolfCarryover, setWolfCarryover] = useState(true);
+  const [wolfCarryover, setWolfCarryover] = useState(false);
   const [vegasEnabled, setVegasEnabled] = useState(false);
   const [vegasStakes, setVegasStakes] = useState('1');
   const [vegasCarryover, setVegasCarryover] = useState(false);
@@ -118,8 +122,7 @@ export default function NewRound() {
   const [defenderEnabled, setDefenderEnabled] = useState(false);
   const [defenderStakes, setDefenderStakes] = useState('1');
   const [sixesEnabled, setSixesEnabled] = useState(false);
-  const [sixesStakes, setSixesStakes] = useState('1');
-
+  const [sixesStakes, setSixesStakes] = useState('5');
 
   // Group + house game
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -282,7 +285,8 @@ export default function NewRound() {
 
   // Start (multi) round handler — `useStartRound` owns its own isCreating flag.
   const { isCreating: isCreatingMulti, startRound } = useStartRound({ createRound });
-  const handleStartRound = () => startRound({
+  const handleStartRound = (askHandicaps = true) => startRound({
+    ruleOptions, onMissingHandicap: askHandicaps ? setNoHandicap : undefined,
     selectedCourse, holeCount, players, handicapMode,
     strokePlay, matchPlay, matchPlayFormat, matchPlayTeamA, matchPlayTeamB, teamMatchOptions, stakes,
     skinsEnabled, skinsStakes, skinsCarryover,
@@ -426,6 +430,7 @@ export default function NewRound() {
               matchPlayFormat={matchPlayFormat}
               matchPlayTeamA={matchPlayTeamA} matchPlayTeamB={matchPlayTeamB}
               teamMatchOptions={teamMatchOptions} onTeamMatchOptionsChange={setTeamMatchOptions}
+              ruleOptions={ruleOptions} onRuleOptionsChange={setRuleOptions}
               stakes={stakes} onStakesChange={setStakes}
               onMatchPlayFormatChange={(fmt) => {
                 setMatchPlayFormat(fmt);
@@ -488,7 +493,7 @@ export default function NewRound() {
         isFinalStep={isFinalStep}
         handlers={{
           onStartSoloRound: handleStartSoloRound,
-          onStartRound: handleStartRound,
+          onStartRound: () => handleStartRound(),
           onNext: () => setStep(steps[currentStepIndex + 1]),
         }}
         disabled={{
@@ -496,6 +501,12 @@ export default function NewRound() {
           startSolo: !canProceedCourse || isCreating,
           startRound: (!formatActive && !strokePlay && !matchPlay) || isCreating,
         }}
+      />
+
+      <MissingHandicapDialog
+        names={noHandicap}
+        onAdd={() => { setNoHandicap([]); setStep('players'); }}
+        onPlayWithout={() => { setNoHandicap([]); handleStartRound(false); }}
       />
 
       {/* Tee Selector Modal */}

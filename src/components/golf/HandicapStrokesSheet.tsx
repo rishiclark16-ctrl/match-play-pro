@@ -99,7 +99,8 @@ export function HandicapStrokesSheet({
                 {activePlayers.map((player, i) => {
                   const strokeHoles = getPlayerStrokeHoles(player);
                   const colors = avatarColors[i % avatarColors.length];
-                  const playingHcp = player.playingHandicap ?? 0;
+                  // What's shown below: in a match, the strokes given in it.
+                  const playingHcp = Array.from(player.strokesPerHole?.values() ?? []).reduce((sum, n) => sum + n, 0);
 
                   return (
                     <motion.div
@@ -261,7 +262,7 @@ export function HandicapStrokesSheet({
                       Strokes are assigned to holes from the hardest (SI 1) to easiest (SI 18) — not subtracted from the total at the end. A 10-handicap gets one stroke on each of the 10 hardest holes.
                     </p>
                     <p className="text-[12px] text-muted-foreground leading-relaxed">
-                      In match play, only the <span className="font-bold text-foreground">difference</span> in handicaps is allocated — the lower-handicap player gives strokes to the higher.
+                      In match play, only the <span className="font-bold text-foreground">difference</span> is given: everyone plays off the lowest handicap.
                     </p>
                   </div>
                 </div>

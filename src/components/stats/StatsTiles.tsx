@@ -23,11 +23,11 @@ export function StatsTiles({ moneyWon, roundWinRate, roundsWon, roundsPlayed, ho
       transition={{ ...spring, delay: 0.15 }}
       className="grid grid-cols-2 gap-2"
     >
-      <StatCard icon={DollarSign} label="Money won">
+      <StatCard icon={DollarSign} label="Bets, overall">
         <CountUp
-          value={moneyWon}
-          prefix="$"
-          className={cn('text-[28px] font-extrabold leading-none tracking-[-0.02em]', moneyWon > 0 ? 'text-[#14532D]' : 'text-foreground')}
+          value={Math.abs(moneyWon)}
+          prefix={moneyWon < 0 ? '−$' : '$'}
+          className={cn('text-[28px] font-extrabold leading-none tracking-[-0.02em]', moneyWon > 0 ? 'text-primary' : moneyWon < 0 ? 'text-loss' : 'text-foreground')}
         />
       </StatCard>
       <StatCard

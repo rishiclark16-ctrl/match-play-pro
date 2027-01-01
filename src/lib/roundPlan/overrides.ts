@@ -12,6 +12,7 @@ export function mergeOverrides(prev: DraftOverrides, o: DraftOverrides): DraftOv
     acknowledged: union(prev.acknowledged, o.acknowledged),
     swapGames: { ...prev.swapGames, ...o.swapGames },
     stakeFor: { ...prev.stakeFor, ...o.stakeFor },
+    handicapFor: { ...prev.handicapFor, ...o.handicapFor },
     teamsFor: { ...prev.teamsFor, ...o.teamsFor },
     ...(o.course ? { teeName: o.teeName } : {}),
   };

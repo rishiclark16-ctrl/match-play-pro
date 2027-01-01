@@ -1,3 +1,4 @@
+import { strokesForGame } from '@/lib/games/gameStrokes';
 import { calculateMatchPlay, calculateFourballMatchPlay, fourballOptions, generateMatchPlayHeadline } from './games/matchPlay';
 import { sendPushToProfiles as defaultSendPushToProfiles } from './pushUtils';
 import { supabase as defaultSupabase } from '@/integrations/supabase/client';
@@ -44,16 +45,7 @@ export async function sendRoundCompletionNotifications({
   if (matchPlayGame) {
     const isFourball = matchPlayGame.matchPlayFormat === 'fourball' && matchPlayGame.matchPlayTeams?.length === 2;
 
-    let strokesPerHole: Map<string, Map<number, number>> | undefined;
-    if (matchPlayGame.useNet) {
-      strokesPerHole = new Map();
-      for (const player of playersWithScores) {
-        if (player.strokesPerHole) {
-          strokesPerHole.set(player.id, player.strokesPerHole);
-        }
-      }
-      if (strokesPerHole.size === 0) strokesPerHole = undefined;
-    }
+    const strokesPerHole = strokesForGame(matchPlayGame, playersWithScores, round.holeInfo);
 
     const mpResult = isFourball
       ? calculateFourballMatchPlay(roundScores, playersWithScores, round.holeInfo, strokesPerHole, round.holes as 9 | 18, matchPlayGame.matchPlayTeams!, fourballOptions(matchPlayGame))

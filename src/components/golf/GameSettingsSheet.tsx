@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Round, GameConfig, Team, generateId } from '@/types/golf';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { CURRENT_RULES, roundUsesCurrentRules, usesCurrentRules } from '@/lib/games/rules';
 import { hapticSuccess } from '@/lib/haptics';
 
 interface GameSettingsSheetProps {
@@ -79,6 +80,7 @@ export function GameSettingsSheet({
           id: generateId(),
           type,
           stakes: 0,
+          ...(roundUsesCurrentRules(round) && { rules: CURRENT_RULES }),
           ...updates,
         };
         setGames([...games, newGame]);
@@ -207,8 +209,8 @@ export function GameSettingsSheet({
             )}
           </div>
 
-          {/* Nassau - only for 2 players */}
-          {playerCount === 2 && (
+          {/* Nassau: every pair plays its own (rounds from before 3.10 settle two players only) */}
+          {(playerCount === 2 || (playerCount > 2 && roundUsesCurrentRules(round))) && (
             <div className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.06)] mx-6 overflow-hidden">
               <div className="px-4 py-3 flex items-center gap-3 border-b border-border/50">
                 <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-base">
@@ -414,7 +416,7 @@ export function GameSettingsSheet({
                   checked={!!wolfGame}
                   onCheckedChange={(checked) => {
                     if (checked) {
-                      updateGame('wolf', { stakes: 2, carryover: true, useNet: false, blindWolfMultiplier: 2 });
+                      updateGame('wolf', { stakes: 2, carryover: !roundUsesCurrentRules(round), useNet: false, blindWolfMultiplier: 2, wolfPicks: [] });
                     } else {
                       updateGame('wolf', null);
                     }
@@ -447,12 +449,12 @@ export function GameSettingsSheet({
 
                   <div className="px-4 py-3 flex items-center justify-between">
                     <Label htmlFor="wolf-carryover" className="text-[14px] font-medium text-foreground">
-                      Carryovers
-                      <span className="block text-[12px] text-muted-foreground font-normal">Pushes roll over</span>
+                      {usesCurrentRules(wolfGame) ? 'Tied holes double the next' : 'Carryovers'}
+                      <span className="block text-[12px] text-muted-foreground font-normal">{usesCurrentRules(wolfGame) ? 'Off: a tied hole pays nothing' : 'Pushes roll over'}</span>
                     </Label>
                     <Checkbox
                       id="wolf-carryover"
-                      checked={wolfGame.carryover ?? true}
+                      checked={wolfGame.carryover ?? false}
                       onCheckedChange={(checked) => updateGame('wolf', { carryover: checked === true })}
                     />
                   </div>

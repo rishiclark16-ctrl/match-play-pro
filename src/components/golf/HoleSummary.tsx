@@ -1,13 +1,15 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { Round, Player, Score, PlayerWithScores, HoleInfo, WolfHoleResult } from '@/types/golf';
-import { getSkinsHoleContext, StrokesPerHoleMap } from '@/lib/games/skins';
+import { Round, Player, Score, PlayerWithScores, HoleInfo, GameConfig } from '@/types/golf';
+import { getSkinsHoleContext } from '@/lib/games/skins';
 import { getNassauHoleContext } from '@/lib/games/nassau';
 import { getBestBallHoleContext } from '@/lib/games/bestball';
 import { getWolfHoleContext } from '@/lib/games/wolf';
 import { calculateHouseGame } from '@/lib/games/houseGame';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
-import { getStrokesPerHole } from '@/lib/handicapUtils';
+import { strokesForGame, withHoleStrokes } from '@/lib/games/gameStrokes';
+import { settleNassau, type NassauPair } from '@/lib/games/pairs';
+import { usesCurrentRules } from '@/lib/games/rules';
 import { cn } from '@/lib/utils';
 
 interface HoleSummaryProps {
@@ -35,7 +37,7 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
 
   // Get stroke allocations for this hole
   const strokeAllocations = useMemo(() => {
-    return players.map(player => {
+    return withHoleStrokes(round, players).map(player => {
       const strokes = player.strokesPerHole?.get(currentHole) || 0;
       return {
         playerId: player.id,
@@ -43,24 +45,15 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
         strokes
       };
     }).filter(p => p.strokes > 0);
-  }, [players, currentHole]);
+  }, [round, players, currentHole]);
 
-  // Build the strokesPerHole map for net scoring
-  // Always build if players have strokes data - individual games decide whether to use it
-  const buildStrokesMap = useMemo((): StrokesPerHoleMap | undefined => {
-    const map = new Map<string, Map<number, number>>();
-    for (const player of players) {
-      if (player.strokesPerHole) {
-        map.set(player.id, player.strokesPerHole);
-      }
-    }
-    return map.size > 0 ? map : undefined;
-  }, [players]);
+  /** The strokes a game is played with; undefined = gross. */
+  const strokesFor = useCallback((game: GameConfig | undefined) => strokesForGame(game, players, round.holeInfo), [players, round.holeInfo]);
 
   // Calculate carryover for skins
   const skinsContext = useMemo(() => {
     if (!skinsGame) return null;
-    const useStrokesMap = skinsGame.useNet ? buildStrokesMap : undefined;
+    const useStrokesMap = strokesFor(skinsGame);
     return getSkinsHoleContext(
       scores,
       players,
@@ -70,12 +63,16 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
       round.holes,
       useStrokesMap
     );
-  }, [skinsGame, scores, players, currentHole, round.holes, buildStrokesMap]);
+  }, [skinsGame, scores, players, currentHole, round.holes, strokesFor]);
 
   // Get Nassau context
   const nassauContext = useMemo(() => {
     if (!nassauGame || players.length !== 2) return null;
-    const useStrokesMap = nassauGame.useNet ? buildStrokesMap : undefined;
+    const useStrokesMap = strokesFor(nassauGame);
+    if (usesCurrentRules(nassauGame)) {
+      const [pair] = settleNassau({ game: nassauGame, players, scores, holeInfo: round.holeInfo, final: false, presses: round.presses }).pairs;
+      return nassauTile(pair, players, currentHole);
+    }
     return getNassauHoleContext(
       scores,
       players,
@@ -85,12 +82,12 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
       round.holes,
       useStrokesMap
     );
-  }, [nassauGame, scores, players, currentHole, round.presses, round.holes, buildStrokesMap]);
+  }, [nassauGame, scores, players, currentHole, round.presses, round.holes, round.holeInfo, strokesFor]);
 
   // Get Best Ball context
   const bestBallContext = useMemo(() => {
     if (!bestBallGame?.teams || bestBallGame.teams.length < 2) return null;
-    const useStrokesMap = bestBallGame.useNet ? buildStrokesMap : undefined;
+    const useStrokesMap = strokesFor(bestBallGame);
     return getBestBallHoleContext(
       scores,
       players,
@@ -99,7 +96,7 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
       currentHole,
       useStrokesMap
     );
-  }, [bestBallGame, scores, players, round.holeInfo, currentHole, buildStrokesMap]);
+  }, [bestBallGame, scores, players, round.holeInfo, currentHole, strokesFor]);
 
   // Get Wolf context
   const wolfContext = useMemo(() => {
@@ -124,6 +121,7 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
       const totalHoles = (round.holes <= 9 ? 9 : 18) as 9 | 18;
       const houseResult = calculateHouseGame(
         scores, players, round.holeInfo, config, round.slope ?? 113, totalHoles, houseGameEntry.bbbResults,
+        usesCurrentRules(houseGameEntry) ? { final: false } : undefined,
       );
       const holeResult = houseResult.holeResults.find(r => r.holeNumber === currentHole);
       const bonuses = holeResult?.activeBonuses ?? [];
@@ -143,6 +141,7 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
   // Calculate what each player needs this hole (after opponent has scored)
   const playerNeeds = useMemo(() => {
     if (players.length !== 2) return [];
+    const strokes = strokesFor(matchPlayGame ?? nassauGame ?? skinsGame);
 
     const currentHoleScores = scores.filter(s => s.holeNumber === currentHole);
     if (currentHoleScores.length === 0) return [];
@@ -153,9 +152,9 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
 
       if (!opponentScore) return null;
 
-      const myStrokes = player.strokesPerHole?.get(currentHole) || 0;
+      const myStrokes = strokes?.get(player.id)?.get(currentHole) ?? 0;
       const opponent = players.find(p => p.id !== player.id);
-      const oppStrokes = opponent?.strokesPerHole?.get(currentHole) || 0;
+      const oppStrokes = (opponent && strokes?.get(opponent.id)?.get(currentHole)) ?? 0;
 
       const oppNetScore = opponentScore.strokes - oppStrokes;
 
@@ -178,11 +177,12 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
           urgency = 'critical';
         }
       } else {
-        if (needToWin <= currentHoleInfo.par - 1) {
-          message = `Par or better wins`;
+        const par = currentHoleInfo.par;
+        if (needToWin >= par) {
+          message = needToWin === par ? 'Par or better wins' : `${needToWin} or better wins`;
           urgency = 'opportunity';
-        } else if (needToWin === currentHoleInfo.par) {
-          message = `Need birdie to win`;
+        } else if (needToWin === par - 1) {
+          message = 'Need birdie to win';
           urgency = 'critical';
         } else {
           message = `${needToTie} to halve`;
@@ -196,7 +196,7 @@ export function HoleSummary({ round, players, scores, currentHole, currentHoleIn
         urgency
       };
     }).filter(Boolean);
-  }, [players, scores, currentHole, currentHoleInfo.par]);
+  }, [players, scores, currentHole, currentHoleInfo.par, strokesFor, matchPlayGame, nassauGame, skinsGame]);
 
   const hasHandicaps = players.some(p => p.strokesPerHole && Array.from(p.strokesPerHole.values()).some(v => v > 0));
 
@@ -318,6 +318,18 @@ interface BetTile {
   sub?: string;
   hot?: boolean;
   onPress?: () => void;
+}
+
+/** The Nassau bet on the nine being played. */
+function nassauTile(pair: NassauPair, players: PlayerWithScores[], hole: number) {
+  const nine = pair.bets.find(b => !b.pressedBy && b.label !== 'Overall' && hole >= b.from && hole <= b.to) ?? pair.bets[0];
+  const leader = players.find(p => p.id === nine.leaderId)?.name.split(' ')[0];
+  const left = nine.to - nine.from + 1 - nine.holesPlayed;
+  return {
+    segment: nine.label,
+    status: leader ? `${leader} ${nine.margin} up` : 'All square',
+    message: nine.decided ? (leader ? `${leader} wins it` : 'Halved') : `${left} to play`,
+  };
 }
 
 /** "Mike 2 UP" -> "Mike 2 up" (sentence case for display only). */

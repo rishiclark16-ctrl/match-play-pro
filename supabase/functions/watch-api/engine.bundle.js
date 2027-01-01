@@ -6,9 +6,19 @@ function calculateCourseHandicap(handicapIndex, slopeRating = 113, courseRating,
   const ratingAdjustment = courseRating !== undefined && par !== undefined ? courseRating - par : 0;
   return Math.round(base + ratingAdjustment);
 }
+var isNineHolePar = (par) => par <= 45;
+function exactCourseHandicap(handicapIndex, slopeRating = 113, holes = 18, courseRating, par) {
+  const base = handicapIndex * slopeRating / 113;
+  let adjustment = 0;
+  if (courseRating && par) {
+    const rating = courseRating > par * 1.4 ? courseRating / 2 : courseRating < par * 0.7 ? courseRating * 2 : courseRating;
+    const parHoles = isNineHolePar(par) ? 9 : 18;
+    adjustment = (rating - par) * (holes / parHoles);
+  }
+  return (holes === 9 ? base / 2 : base) + adjustment;
+}
 function calculatePlayingHandicap(handicapIndex, slopeRating = 113, holes = 18, courseRating, par) {
-  const courseHandicap = calculateCourseHandicap(handicapIndex, slopeRating, courseRating, par);
-  return holes === 9 ? Math.round(courseHandicap / 2) : courseHandicap;
+  return Math.round(exactCourseHandicap(handicapIndex, slopeRating, holes, courseRating, par)) || 0;
 }
 function getStrokesPerHole(playingHandicap, holeInfo) {
   const strokesMap = new Map;
@@ -110,12 +120,79 @@ function buildMatchPlayStrokesMap(matchInfo, holeInfo) {
   return map;
 }
 
+// src/lib/games/net.ts
+function gameIsNet(game) {
+  return game?.useNet === true;
+}
+
+// src/lib/games/rules.ts
+var usesCurrentRules = (game) => (game?.rules ?? 1) >= 2;
+var RULES_2_FROM = Date.UTC(2027, 0, 2);
+function roundUsesCurrentRules(round) {
+  if (!round)
+    return false;
+  if (round.games?.length)
+    return round.games.some(usesCurrentRules);
+  return !!round.createdAt && new Date(round.createdAt).getTime() >= RULES_2_FROM;
+}
+function strokesFrom(game) {
+  if (game.strokesFrom)
+    return game.strokesFrom;
+  if (game.type === "match" || game.type === "sixes" || game.type === "nassau")
+    return "low";
+  const spec = game.type === "custom" ? game.spec : undefined;
+  const teams = spec?.sides.kind === "teams" || spec?.sides.kind === "rotating_teams";
+  const holes = !!spec?.contests.every((c) => c.kind === "low_wins" && c.metric !== "vegas" && c.metric !== "daytona");
+  return teams && holes ? "low" : "full";
+}
+
+// src/lib/games/gameStrokes.ts
+function fullStrokes(players, holeInfo, pct = 100, cap = null) {
+  return new Map(players.map((p) => {
+    const exact = p.exactHandicap ?? p.playingHandicap ?? 0;
+    const capped = cap === null ? exact : Math.min(exact, cap);
+    return [p.id, getStrokesPerHole(Math.round(capped * pct / 100) || 0, holeInfo)];
+  }));
+}
+function lowManStrokes(players, holeInfo, pct = 100, cap = null) {
+  const hcp = (p) => {
+    const h = p.playingHandicap ?? 0;
+    return cap === null ? h : Math.min(h, cap);
+  };
+  const low = Math.min(...players.map(hcp));
+  return new Map(players.map((p) => [p.id, getStrokesPerHole(Math.round((hcp(p) - low) * pct / 100) || 0, holeInfo)]));
+}
+function strokesForGame(game, players, holeInfo) {
+  if (!game || !gameIsNet(game) || !players.length)
+    return;
+  if (!usesCurrentRules(game)) {
+    const map = new Map;
+    for (const p of players)
+      if (p.strokesPerHole)
+        map.set(p.id, p.strokesPerHole);
+    return map.size ? map : undefined;
+  }
+  return strokesFrom(game) === "low" ? lowManStrokes(players, holeInfo, game.handicapPct) : fullStrokes(players, holeInfo, game.handicapPct);
+}
+function withHoleStrokes(round, players) {
+  const g = matchOnEveryHole(round, players.length);
+  const strokes = g && usesCurrentRules(g) ? strokesForGame(g, players, round.holeInfo) : undefined;
+  return strokes ? players.map((p) => ({ ...p, strokesPerHole: strokes.get(p.id) })) : players;
+}
+function matchOnEveryHole(round, playerCount) {
+  const find = (type) => round.games?.find((g) => g.type === type);
+  const match = find("match");
+  if (match && (playerCount === 2 || match.matchPlayFormat === "fourball"))
+    return match;
+  return playerCount === 2 ? find("nassau") : find("sixes");
+}
+
 // src/lib/buildPlayersWithScores.ts
 function buildPlayersWithScores(round, players, scores) {
   if (!round)
     return [];
   const isMatchPlay = round.matchPlay || round.games?.some((g) => g.type === "match" || g.type === "nassau");
-  const isTwoPlayerMatch = isMatchPlay && players.length === 2;
+  const isTwoPlayerMatch = isMatchPlay && players.length === 2 && !roundUsesCurrentRules(round);
   const isManualMode = round.handicapMode === "manual";
   let matchPlayStrokesMap;
   const totalPar = round.holeInfo.reduce((sum, h) => sum + h.par, 0);
@@ -155,6 +232,7 @@ function buildPlayersWithScores(round, players, scores) {
       return sum + (s.strokes - (hole?.par || 4));
     }, 0);
     let playingHandicap;
+    let exactHandicap;
     let strokesPerHole;
     let totalNetStrokes;
     let netRelativeToPar;
@@ -182,6 +260,7 @@ function buildPlayersWithScores(round, players, scores) {
       const rating = playerTee?.courseRating ?? round.rating;
       const par = playerTee?.par ?? totalPar;
       playingHandicap = calculatePlayingHandicap(player.handicap, slope, round.holes, rating, par);
+      exactHandicap = exactCourseHandicap(player.handicap, slope, round.holes, rating, par);
       strokesPerHole = getStrokesPerHole(playingHandicap, round.holeInfo);
       totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
       const playedPar3 = playerScores.reduce((sum, s) => {
@@ -197,6 +276,7 @@ function buildPlayersWithScores(round, players, scores) {
       totalRelativeToPar,
       holesPlayed: playerScores.length,
       playingHandicap,
+      exactHandicap,
       strokesPerHole,
       totalNetStrokes,
       netRelativeToPar,
@@ -525,263 +605,6 @@ function buildScoringConfig(activePrimitives) {
 var log = (level) => (message, ...rest) => console[level](message, ...rest);
 var logger = { debug: log("log"), info: log("log"), warn: log("warn"), error: log("error") };
 
-// src/lib/games/net.ts
-function gameIsNet(game) {
-  return game?.useNet === true;
-}
-
-// src/lib/games/skins.ts
-function getNetScore(score, strokesPerHole) {
-  if (!strokesPerHole)
-    return score.strokes;
-  const playerStrokes = strokesPerHole.get(score.playerId);
-  const holeStrokes = playerStrokes?.get(score.holeNumber) || 0;
-  return score.strokes - holeStrokes;
-}
-function calculateSkins(scores, players, holesPlayed, stakesPerSkin, carryover = true, strokesPerHole, carryoverCap, jackpot18, carryoverHalved, firstHole = 1) {
-  const results = [];
-  let currentCarryover = 0;
-  const playerSkins = {};
-  players.forEach((p) => playerSkins[p.id] = 0);
-  const carryIncrement = carryoverHalved ? 0.5 : 1;
-  for (let hole = firstHole;hole <= holesPlayed; hole++) {
-    const holeScores = scores.filter((s) => s.holeNumber === hole);
-    if (holeScores.length < players.length) {
-      continue;
-    }
-    const sorted = [...holeScores].sort((a, b) => getNetScore(a, strokesPerHole) - getNetScore(b, strokesPerHole));
-    const lowestNet = getNetScore(sorted[0], strokesPerHole);
-    const winners = sorted.filter((s) => getNetScore(s, strokesPerHole) === lowestNet);
-    if (winners.length === 1) {
-      const winnerId = winners[0].playerId;
-      const value = 1 + currentCarryover;
-      results.push({ holeNumber: hole, winnerId, value });
-      playerSkins[winnerId] += value;
-      currentCarryover = 0;
-    } else {
-      results.push({ holeNumber: hole, winnerId: null, value: 0 });
-      if (carryover) {
-        currentCarryover += carryIncrement;
-        if (carryoverCap != null && carryoverCap > 0 && currentCarryover > carryoverCap) {
-          currentCarryover = carryoverCap;
-        }
-      }
-    }
-  }
-  if (jackpot18 && currentCarryover > 0 && holesPlayed >= 18) {
-    const hole18Scores = scores.filter((s) => s.holeNumber === 18);
-    if (hole18Scores.length >= players.length) {
-      const sorted18 = [...hole18Scores].sort((a, b) => getNetScore(a, strokesPerHole) - getNetScore(b, strokesPerHole));
-      const lowestNet = getNetScore(sorted18[0], strokesPerHole);
-      const winners18 = sorted18.filter((s) => getNetScore(s, strokesPerHole) === lowestNet);
-      if (winners18.length === 1) {
-        const winnerId = winners18[0].playerId;
-        playerSkins[winnerId] += currentCarryover;
-        const lastResult = results.find((r) => r.holeNumber === 18);
-        if (lastResult && lastResult.winnerId === winnerId) {
-          lastResult.value += currentCarryover;
-        } else {
-          results.push({ holeNumber: 18, winnerId, value: currentCarryover });
-        }
-        currentCarryover = 0;
-      }
-    }
-  }
-  const potPerSkin = stakesPerSkin * players.length;
-  const fullyPlayedHoles = Array.from({ length: Math.max(0, holesPlayed - firstHole + 1) }, (_, i) => firstHole + i).filter((hole) => scores.filter((s) => s.holeNumber === hole).length >= players.length).length;
-  const totalPot = fullyPlayedHoles * potPerSkin;
-  const skinsAwarded = Object.values(playerSkins).reduce((sum, n) => sum + n, 0);
-  const standings = players.map((p) => {
-    const playerContribution = skinsAwarded * stakesPerSkin;
-    return {
-      playerId: p.id,
-      playerName: p.name,
-      skins: playerSkins[p.id],
-      earnings: Math.round((playerSkins[p.id] * potPerSkin - playerContribution) * 100) / 100
-    };
-  }).sort((a, b) => b.skins - a.skins);
-  return {
-    results,
-    standings,
-    carryover: currentCarryover,
-    potPerSkin,
-    totalPot
-  };
-}
-
-// src/lib/games/nassau.ts
-function getNetScore2(score, strokesPerHole) {
-  if (!strokesPerHole)
-    return score.strokes;
-  const playerStrokes = strokesPerHole.get(score.playerId);
-  const holeStrokes = playerStrokes?.get(score.holeNumber) || 0;
-  return score.strokes - holeStrokes;
-}
-function calculateNassau(scores, players, stakes, presses = [], holesInRound = 18, strokesPerHole) {
-  const front9 = {};
-  const back9 = {};
-  const overall = {};
-  let front9HolesPlayed = 0;
-  let back9HolesPlayed = 0;
-  players.forEach((p) => {
-    front9[p.id] = 0;
-    back9[p.id] = 0;
-    overall[p.id] = 0;
-  });
-  for (let hole = 1;hole <= (holesInRound === 18 ? 18 : 9); hole++) {
-    const holeScores = scores.filter((s) => s.holeNumber === hole);
-    if (holeScores.length === players.length) {
-      holeScores.forEach((s) => {
-        const netScore = getNetScore2(s, strokesPerHole);
-        overall[s.playerId] += netScore;
-        if (hole <= 9) {
-          front9[s.playerId] += netScore;
-        } else {
-          back9[s.playerId] += netScore;
-        }
-      });
-      if (hole <= 9)
-        front9HolesPlayed++;
-      else
-        back9HolesPlayed++;
-    }
-  }
-  const findWinnerAndMargin = (scoreMap) => {
-    const entries = Object.entries(scoreMap);
-    if (entries.length < 2)
-      return { winnerId: null, margin: 0 };
-    if (entries.every(([_2, s]) => s === 0))
-      return { winnerId: null, margin: 0 };
-    const sorted = entries.sort((a, b) => a[1] - b[1]);
-    const [leaderId, leaderScore] = sorted[0];
-    const [_, secondScore] = sorted[1];
-    if (leaderScore === secondScore) {
-      return { winnerId: null, margin: 0 };
-    }
-    return {
-      winnerId: leaderId,
-      margin: secondScore - leaderScore
-    };
-  };
-  const front9Result = findWinnerAndMargin(front9);
-  const back9Result = findWinnerAndMargin(back9);
-  const overallResult = findWinnerAndMargin(overall);
-  const settlements = [];
-  if (players.length === 2) {
-    const [p1, p2] = players;
-    if (front9HolesPlayed === 9 && front9Result.winnerId) {
-      const loser = front9Result.winnerId === p1.id ? p2 : p1;
-      const winner = players.find((p) => p.id === front9Result.winnerId);
-      if (!winner) {
-        console.warn(`Nassau: could not find front9 winner with id ${front9Result.winnerId}`);
-      } else {
-        settlements.push({
-          fromPlayerId: loser.id,
-          fromPlayerName: loser.name,
-          toPlayerId: winner.id,
-          toPlayerName: winner.name,
-          amount: stakes,
-          description: "Front 9"
-        });
-      }
-    }
-    if (back9HolesPlayed === 9 && back9Result.winnerId) {
-      const loser = back9Result.winnerId === p1.id ? p2 : p1;
-      const winner = players.find((p) => p.id === back9Result.winnerId);
-      if (!winner) {
-        console.warn(`Nassau: could not find back9 winner with id ${back9Result.winnerId}`);
-      } else {
-        settlements.push({
-          fromPlayerId: loser.id,
-          fromPlayerName: loser.name,
-          toPlayerId: winner.id,
-          toPlayerName: winner.name,
-          amount: stakes,
-          description: "Back 9"
-        });
-      }
-    }
-    if (holesInRound === 18 && front9HolesPlayed + back9HolesPlayed === holesInRound && overallResult.winnerId) {
-      const loser = overallResult.winnerId === p1.id ? p2 : p1;
-      const winner = players.find((p) => p.id === overallResult.winnerId);
-      if (!winner) {
-        console.warn(`Nassau: could not find overall winner with id ${overallResult.winnerId}`);
-      } else {
-        settlements.push({
-          fromPlayerId: loser.id,
-          fromPlayerName: loser.name,
-          toPlayerId: winner.id,
-          toPlayerName: winner.name,
-          amount: stakes,
-          description: "Overall"
-        });
-      }
-    }
-    presses.forEach((press) => {
-      const pressScores = { [p1.id]: 0, [p2.id]: 0 };
-      let pressHolesPlayed = 0;
-      for (let hole = press.startHole;hole <= holesInRound; hole++) {
-        const holeScores = scores.filter((s) => s.holeNumber === hole);
-        if (holeScores.length === 2) {
-          holeScores.forEach((s) => {
-            pressScores[s.playerId] += getNetScore2(s, strokesPerHole);
-          });
-          pressHolesPlayed++;
-        }
-      }
-      if (pressHolesPlayed > 0 && press.status === "active") {
-        const pressResult = findWinnerAndMargin(pressScores);
-        if (pressResult.winnerId && pressHolesPlayed === holesInRound - press.startHole + 1) {
-          const loser = pressResult.winnerId === p1.id ? p2 : p1;
-          const winner = players.find((p) => p.id === pressResult.winnerId);
-          if (!winner) {
-            console.warn(`Nassau: could not find press winner with id ${pressResult.winnerId}`);
-          } else {
-            settlements.push({
-              fromPlayerId: loser.id,
-              fromPlayerName: loser.name,
-              toPlayerId: winner.id,
-              toPlayerName: winner.name,
-              amount: press.stakes,
-              description: `Press (hole ${press.startHole})`
-            });
-          }
-        }
-      }
-    });
-  }
-  return {
-    front9: {
-      winnerId: front9Result.winnerId,
-      scores: front9,
-      holesPlayed: front9HolesPlayed,
-      margin: front9Result.margin
-    },
-    back9: {
-      winnerId: back9Result.winnerId,
-      scores: back9,
-      holesPlayed: back9HolesPlayed,
-      margin: back9Result.margin
-    },
-    overall: {
-      winnerId: overallResult.winnerId,
-      scores: overall,
-      holesPlayed: front9HolesPlayed + back9HolesPlayed,
-      margin: overallResult.margin
-    },
-    presses,
-    settlements,
-    currentHoleStatus: {
-      front9Leader: front9Result.winnerId,
-      front9Margin: front9Result.margin,
-      back9Leader: back9Result.winnerId,
-      back9Margin: back9Result.margin,
-      overallLeader: overallResult.winnerId,
-      overallMargin: overallResult.margin
-    }
-  };
-}
-
 // src/lib/games/matchPlay.ts
 function calculateMatchPlay(scores, players, holeInfo, strokesPerHole, totalHoles) {
   if (players.length !== 2) {
@@ -1038,6 +861,25 @@ function fourballTransfers(teams, winnerTeamId, stakes) {
   return losers.flatMap((from) => winners.map((to) => ({ from, to, amount: share })));
 }
 
+// src/types/betting.ts
+var PROP_BET_TEMPLATES = [
+  { type: "ctp", label: "Closest to Pin", icon: "\uD83C\uDFAF", description: "Closest to the pin on par 3s", category: "standard" },
+  { type: "longest_drive", label: "Longest Drive", icon: "\uD83D\uDCAA", description: "Longest drive on this hole", category: "standard" },
+  { type: "greenie", label: "Greenie", icon: "\uD83D\uDFE2", description: "Hit green on par 3, closest, and 1-putt", category: "standard" },
+  { type: "sandie", label: "Sandie", icon: "\uD83C\uDFD6️", description: "Up and down from a bunker", category: "junk" },
+  { type: "barkie", label: "Barkie", icon: "\uD83C\uDF32", description: "Hit a tree, still make par or better", category: "junk" },
+  { type: "oozle", label: "Oozle", icon: "\uD83D\uDCA7", description: "Miss the green on a par 3, still make par", category: "junk" },
+  { type: "chippy", label: "Chippy", icon: "\uD83C\uDFCC️", description: "Chip in from off the green for par or better", category: "junk" },
+  { type: "polie", label: "Polie", icon: "\uD83C\uDFC1", description: "Hole a putt longer than the flagstick", category: "junk" },
+  { type: "arnie", label: "Arnie", icon: "⛳", description: "Par on a par 4 or 5 without hitting the fairway", category: "junk" },
+  { type: "ferret", label: "Ferret", icon: "\uD83E\uDDA1", description: "Hole out from off the green", category: "junk" },
+  { type: "snake", label: "Snake", icon: "\uD83D\uDC0D", description: "3-putt penalty (loser pays)", category: "negative" },
+  { type: "custom", label: "Custom Bet", icon: "\uD83C\uDFB2", description: "Create your own side bet", category: "custom" }
+];
+function isPenaltyPropBet(type) {
+  return PROP_BET_TEMPLATES.find((t) => t.type === type)?.category === "negative";
+}
+
 // src/lib/games/wolf.ts
 function calculateWolfHoleResult(holeNumber, wolfId, partnerId, isBlindWolf, scores, players, par, useNet = false, strokesPerHole, carryover = 0, blindMultiplier = 2) {
   const n = players.length;
@@ -1050,7 +892,7 @@ function calculateWolfHoleResult(holeNumber, wolfId, partnerId, isBlindWolf, sco
   if (!wolf)
     return null;
   const isLoneWolf = partnerId === null;
-  const getNetScore3 = (playerId) => {
+  const getNetScore = (playerId) => {
     const score = holeScores.find((s) => s.playerId === playerId);
     if (!score)
       return 999;
@@ -1061,10 +903,10 @@ function calculateWolfHoleResult(holeNumber, wolfId, partnerId, isBlindWolf, sco
     }
     return score.strokes;
   };
-  const wolfNetScore = getNetScore3(wolfId);
+  const wolfNetScore = getNetScore(wolfId);
   if (isLoneWolf) {
     const hunterIds = players.filter((p) => p.id !== wolfId).map((p) => p.id);
-    const hunterScores = hunterIds.map((id) => getNetScore3(id));
+    const hunterScores = hunterIds.map((id) => getNetScore(id));
     const bestHunterScore = Math.min(...hunterScores);
     let winningTeam;
     if (wolfNetScore < bestHunterScore) {
@@ -1089,10 +931,10 @@ function calculateWolfHoleResult(holeNumber, wolfId, partnerId, isBlindWolf, sco
     const partner = players.find((p) => p.id === partnerId);
     if (!partner)
       return null;
-    const partnerNetScore = getNetScore3(partnerId);
+    const partnerNetScore = getNetScore(partnerId);
     const wolfTeamBest = Math.min(wolfNetScore, partnerNetScore);
     const hunterIds = players.filter((p) => p.id !== wolfId && p.id !== partnerId).map((p) => p.id);
-    const hunterScores = hunterIds.map((id) => getNetScore3(id));
+    const hunterScores = hunterIds.map((id) => getNetScore(id));
     const hunterTeamBest = Math.min(...hunterScores);
     let winningTeam;
     if (wolfTeamBest < hunterTeamBest) {
@@ -1225,7 +1067,8 @@ function resolveWolfResults({
   holeInfo,
   carryover,
   strokesPerHole,
-  blindMultiplier = 2
+  blindMultiplier = 2,
+  tiesMultiply = false
 }) {
   const results = [];
   const pickNeeded = [];
@@ -1234,21 +1077,510 @@ function resolveWolfResults({
   const playerIds = new Set(players.map((p) => p.id));
   const roundScores = scores.filter((s) => playerIds.has(s.playerId));
   let carry = 0;
+  let ties = 0;
   for (const hole of [...holeInfo].sort((a, b) => a.number - b.number)) {
     const holeScores = roundScores.filter((s) => s.holeNumber === hole.number);
     const allScored = players.every((p) => holeScores.some((s) => s.playerId === p.id));
     if (!allScored)
       continue;
     const pick = picks.find((p) => p.holeNumber === hole.number);
-    const result = pick && isValidWolfPick(pick, players) ? calculateWolfHoleResult(hole.number, pick.wolfId, pick.partnerId, pick.isBlindWolf, holeScores, players, hole.par, !!strokesPerHole, strokesPerHole, carryover ? carry : 0, blindMultiplier) : null;
+    const result = pick && isValidWolfPick(pick, players) ? calculateWolfHoleResult(hole.number, pick.wolfId, pick.partnerId, pick.isBlindWolf, holeScores, players, hole.par, !!strokesPerHole, strokesPerHole, carryover && !tiesMultiply ? carry : 0, blindMultiplier) : null;
     if (!result) {
       pickNeeded.push(hole.number);
       continue;
     }
-    results.push(result);
+    results.push(carryover && tiesMultiply && ties > 0 ? { ...result, points: result.points * (1 + ties) } : result);
     carry = result.winningTeam === "push" ? carry + WOLF_CARRY_POINTS : 0;
+    ties = result.winningTeam === "push" ? ties + 1 : 0;
   }
   return { results, pickNeeded };
+}
+
+// src/lib/games/moneyLedger.ts
+var cents = (n) => Math.round(n * 100) / 100;
+function standingsPayments(standings) {
+  const winners = standings.filter((s) => s.amount > 0);
+  const losers = standings.filter((s) => s.amount < 0);
+  const totalWon = winners.reduce((sum, w) => sum + w.amount, 0);
+  if (totalWon <= 0)
+    return [];
+  const out = [];
+  for (const loser of losers) {
+    const loss = cents(-loser.amount);
+    let left = loss;
+    winners.forEach((winner, i) => {
+      if (left <= 0)
+        return;
+      const share = i === winners.length - 1 ? cents(left) : Math.min(left, cents(winner.amount / totalWon * loss));
+      if (share > 0)
+        out.push({ from: loser.playerId, to: winner.playerId, amount: share });
+      left = cents(left - share);
+    });
+  }
+  return out;
+}
+function skinsPayments(result) {
+  if (!result)
+    return [];
+  return standingsPayments(result.standings.map((s) => ({ playerId: s.playerId, amount: s.earnings })));
+}
+function nassauPayments(result) {
+  return (result?.settlements ?? []).map((s) => ({ from: s.fromPlayerId, to: s.toPlayerId, amount: s.amount }));
+}
+function singlesMatchPayments(players, winnerId, stakes) {
+  if (!winnerId || !(stakes && stakes > 0) || players.length !== 2)
+    return [];
+  const loser = players.find((p) => p.id !== winnerId);
+  return loser ? [{ from: loser.id, to: winnerId, amount: stakes }] : [];
+}
+function wolfPayments(players, wolfResults, stakes) {
+  if (!wolfResults?.length || !(stakes && stakes > 0))
+    return [];
+  const standings = calculateWolfStandings(wolfResults, players, stakes);
+  return standingsPayments(standings.map((s) => ({ playerId: s.playerId, amount: s.earnings })));
+}
+function vegasPayments(players, result) {
+  if (!result || players.length !== 4)
+    return [];
+  const teamA = [players[0], players[1]];
+  const teamB = [players[2], players[3]];
+  const [winners, losers, perPlayer] = result.teamAEarnings > 0 ? [teamA, teamB, result.teamAEarnings] : result.teamBEarnings > 0 ? [teamB, teamA, result.teamBEarnings] : [[], [], 0];
+  const each = cents(perPlayer / 2);
+  return losers.flatMap((l) => winners.map((w) => ({ from: l.id, to: w.id, amount: each })));
+}
+function houseGamePayments(result) {
+  if (!result)
+    return [];
+  return standingsPayments(result.standings.map((s) => ({ playerId: s.playerId, amount: s.netEarnings })));
+}
+function payingPropBets(propBets, lastSnakeOnly) {
+  if (!lastSnakeOnly)
+    return propBets;
+  const held = propBets.filter((b) => b.type === "snake" && b.winnerId);
+  const last = held.reduce((a, b) => !a || b.holeNumber > a.holeNumber || b.holeNumber === a.holeNumber && +new Date(b.createdAt) >= +new Date(a.createdAt) ? b : a, undefined);
+  return propBets.filter((b) => b.type !== "snake" || b === last || !b.winnerId);
+}
+function propBetPayments(players, propBets) {
+  const out = [];
+  for (const bet of propBets ?? []) {
+    const recorded = bet.winnerId;
+    if (!recorded || !(bet.stakes > 0) || !players.some((p) => p.id === recorded))
+      continue;
+    const penalty = isPenaltyPropBet(bet.type);
+    for (const p of players) {
+      if (p.id === recorded)
+        continue;
+      out.push(penalty ? { from: recorded, to: p.id, amount: bet.stakes } : { from: p.id, to: recorded, amount: bet.stakes });
+    }
+  }
+  return out;
+}
+function netPayments(players, payments) {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const owed = new Map;
+  for (const p of payments) {
+    if (p.from === p.to || !byId.has(p.from) || !byId.has(p.to) || !(p.amount > 0))
+      continue;
+    const k = `${p.from}|${p.to}`;
+    owed.set(k, (owed.get(k) ?? 0) + p.amount);
+  }
+  const out = [];
+  for (let i = 0;i < players.length; i++) {
+    for (let j = i + 1;j < players.length; j++) {
+      const a = players[i];
+      const b = players[j];
+      const net = cents((owed.get(`${a.id}|${b.id}`) ?? 0) - (owed.get(`${b.id}|${a.id}`) ?? 0));
+      if (Math.abs(net) < 0.005)
+        continue;
+      const [from, to] = net > 0 ? [a, b] : [b, a];
+      out.push({ fromPlayerId: from.id, fromPlayerName: from.name, toPlayerId: to.id, toPlayerName: to.name, amount: Math.abs(net) });
+    }
+  }
+  return out.sort((x, y) => y.amount - x.amount);
+}
+
+// src/lib/games/pairs.ts
+function playerPairs(players) {
+  return players.flatMap((a, i) => players.slice(i + 1).map((b) => [a, b]));
+}
+function nassauPair([a, b], scores, holes, strokes, rules) {
+  const net = (id) => new Map(scores.filter((s) => s.playerId === id).map((s) => [s.holeNumber, s.strokes - (strokes?.get(id)?.get(s.holeNumber) ?? 0)]));
+  const netA = net(a);
+  const netB = net(b);
+  const value = (h) => {
+    const x = netA.get(h);
+    const y = netB.get(h);
+    if (x === undefined || y === undefined)
+      return null;
+    return rules.scoring === "strokes" ? y - x : Math.sign(y - x);
+  };
+  const score = (from, to, through = Infinity) => {
+    const inBet = holes.filter((h) => h >= from && h <= to);
+    const played = inBet.filter((h) => h <= through && value(h) !== null);
+    return { up: played.reduce((sum, h) => sum + value(h), 0), played: played.length, left: inBet.length - played.length };
+  };
+  const bet = (label, from, to, pressedBy) => {
+    const { up, played, left } = score(from, to);
+    return {
+      label,
+      from,
+      to,
+      pressedBy,
+      leaderId: up > 0 ? a : up < 0 ? b : null,
+      margin: Math.abs(up),
+      holesPlayed: played,
+      decided: played > 0 && (left === 0 || rules.scoring === "holes" && Math.abs(up) > left)
+    };
+  };
+  const last = holes[holes.length - 1] ?? 0;
+  const full = last > 9;
+  const nines = full ? [{ label: "Front 9", from: 1, to: 9 }, { label: "Back 9", from: 10, to: last }] : [{ label: "Front 9", from: 1, to: last }];
+  const bets = nines.map((n) => bet(n.label, n.from, n.to));
+  if (full)
+    bets.push(bet("Overall", 1, last));
+  let automatic = 0;
+  for (const nine of nines) {
+    const open = [{ from: nine.from }];
+    for (const c of rules.called ?? []) {
+      if (c.startHole > nine.from && c.startHole < nine.to)
+        open.push({ from: c.startHole, pressedBy: c.initiatedBy });
+    }
+    const start = (from, pressedBy) => {
+      if (from >= nine.to || open.some((p) => p.from === from))
+        return;
+      if (rules.maxPresses != null && automatic >= rules.maxPresses)
+        return;
+      open.push({ from, pressedBy });
+      automatic++;
+    };
+    for (const h of holes.filter((n) => n >= nine.from && n < nine.to)) {
+      if (value(h) === null)
+        continue;
+      if (rules.pressAt !== null) {
+        for (const p of open.filter((o) => o.from <= h)) {
+          const now = score(p.from, nine.to, h).up;
+          const before = now - value(h);
+          const down = now < 0 ? a : b;
+          if (Math.abs(now) >= rules.pressAt && !(Math.abs(before) >= rules.pressAt && Math.sign(before) === Math.sign(now)))
+            start(h + 1, down);
+        }
+      }
+      for (const id of [a, b])
+        if (rules.birdies?.get(id)?.has(h))
+          start(h + 1, id);
+    }
+    open.slice(1).sort((x, y) => x.from - y.from).forEach((p) => bets.push(bet(`Press from ${p.from}`, p.from, nine.to, p.pressedBy)));
+  }
+  return { players: [a, b], bets };
+}
+function nassauPairPayments(pair, stake, final) {
+  if (!(stake > 0))
+    return [];
+  const [a, b] = pair.players;
+  return pair.bets.filter((bet) => bet.leaderId && (bet.decided || !final)).map((bet) => ({ from: bet.leaderId === a ? b : a, to: bet.leaderId, amount: stake }));
+}
+function nassauResultOf(pair, payments, names) {
+  const segment = (label) => {
+    const b = pair.bets.find((x) => x.label === label && !x.pressedBy);
+    return { winnerId: b?.leaderId ?? null, margin: b?.margin ?? 0, holesPlayed: b?.holesPlayed ?? 0, scores: {} };
+  };
+  const front9 = segment("Front 9");
+  const back9 = segment("Back 9");
+  const overall = pair.bets.some((b) => b.label === "Overall") ? segment("Overall") : front9;
+  return {
+    front9,
+    back9,
+    overall,
+    presses: [],
+    settlements: payments.map((p) => ({
+      fromPlayerId: p.from,
+      fromPlayerName: names.get(p.from) ?? "",
+      toPlayerId: p.to,
+      toPlayerName: names.get(p.to) ?? "",
+      amount: p.amount,
+      description: "Nassau"
+    })),
+    currentHoleStatus: {
+      front9Leader: front9.winnerId,
+      front9Margin: front9.margin,
+      back9Leader: back9.winnerId,
+      back9Margin: back9.margin,
+      overallLeader: overall.winnerId,
+      overallMargin: overall.margin
+    }
+  };
+}
+function settleNassau({ game, players, scores, holeInfo, final, presses = [] }) {
+  const holes = holeInfo.map((h) => h.number).sort((x, y) => x - y);
+  const pairs = playerPairs(players).map(([a, b]) => nassauPair([a.id, b.id], scores, holes, strokesForGame(game, [a, b], holeInfo), {
+    scoring: game.nassauScoring ?? "holes",
+    pressAt: game.autoPress ? 2 : null,
+    called: players.length === 2 && !game.autoPress ? presses : []
+  }));
+  return { pairs, payments: pairs.flatMap((p) => nassauPairPayments(p, game.stakes, final)) };
+}
+function settleSinglesMatch({ game, players, scores, holeInfo, final, holes }) {
+  const pairs = playerPairs(players).map(([a, b]) => ({
+    players: [a.id, b.id],
+    result: calculateMatchPlay(scores, [a, b], holeInfo, strokesForGame(game, [a, b], holeInfo), holes)
+  }));
+  const payments = pairs.flatMap(({ players: [a, b], result: r }) => {
+    const winner = final ? r.winnerId : r.winnerId ?? (r.holesUp > 0 ? r.leaderId : null);
+    return singlesMatchPayments(players.filter((p) => p.id === a || p.id === b), winner, game.stakes);
+  });
+  return { pairs, payments };
+}
+
+// src/lib/games/skins.ts
+function getNetScore(score, strokesPerHole) {
+  if (!strokesPerHole)
+    return score.strokes;
+  const playerStrokes = strokesPerHole.get(score.playerId);
+  const holeStrokes = playerStrokes?.get(score.holeNumber) || 0;
+  return score.strokes - holeStrokes;
+}
+function calculateSkins(scores, players, holesPlayed, stakesPerSkin, carryover = true, strokesPerHole, carryoverCap, jackpot18, carryoverHalved, firstHole = 1) {
+  const results = [];
+  let currentCarryover = 0;
+  const playerSkins = {};
+  players.forEach((p) => playerSkins[p.id] = 0);
+  const carryIncrement = carryoverHalved ? 0.5 : 1;
+  for (let hole = firstHole;hole <= holesPlayed; hole++) {
+    const holeScores = scores.filter((s) => s.holeNumber === hole);
+    if (holeScores.length < players.length) {
+      continue;
+    }
+    const sorted = [...holeScores].sort((a, b) => getNetScore(a, strokesPerHole) - getNetScore(b, strokesPerHole));
+    const lowestNet = getNetScore(sorted[0], strokesPerHole);
+    const winners = sorted.filter((s) => getNetScore(s, strokesPerHole) === lowestNet);
+    if (winners.length === 1) {
+      const winnerId = winners[0].playerId;
+      const value = 1 + currentCarryover;
+      results.push({ holeNumber: hole, winnerId, value });
+      playerSkins[winnerId] += value;
+      currentCarryover = 0;
+    } else {
+      results.push({ holeNumber: hole, winnerId: null, value: 0 });
+      if (carryover) {
+        currentCarryover += carryIncrement;
+        if (carryoverCap != null && carryoverCap > 0 && currentCarryover > carryoverCap) {
+          currentCarryover = carryoverCap;
+        }
+      }
+    }
+  }
+  if (jackpot18 && currentCarryover > 0 && holesPlayed >= 18) {
+    const hole18Scores = scores.filter((s) => s.holeNumber === 18);
+    if (hole18Scores.length >= players.length) {
+      const sorted18 = [...hole18Scores].sort((a, b) => getNetScore(a, strokesPerHole) - getNetScore(b, strokesPerHole));
+      const lowestNet = getNetScore(sorted18[0], strokesPerHole);
+      const winners18 = sorted18.filter((s) => getNetScore(s, strokesPerHole) === lowestNet);
+      if (winners18.length === 1) {
+        const winnerId = winners18[0].playerId;
+        playerSkins[winnerId] += currentCarryover;
+        const lastResult = results.find((r) => r.holeNumber === 18);
+        if (lastResult && lastResult.winnerId === winnerId) {
+          lastResult.value += currentCarryover;
+        } else {
+          results.push({ holeNumber: 18, winnerId, value: currentCarryover });
+        }
+        currentCarryover = 0;
+      }
+    }
+  }
+  const potPerSkin = stakesPerSkin * players.length;
+  const fullyPlayedHoles = Array.from({ length: Math.max(0, holesPlayed - firstHole + 1) }, (_, i) => firstHole + i).filter((hole) => scores.filter((s) => s.holeNumber === hole).length >= players.length).length;
+  const totalPot = fullyPlayedHoles * potPerSkin;
+  const skinsAwarded = Object.values(playerSkins).reduce((sum, n) => sum + n, 0);
+  const standings = players.map((p) => {
+    const playerContribution = skinsAwarded * stakesPerSkin;
+    return {
+      playerId: p.id,
+      playerName: p.name,
+      skins: playerSkins[p.id],
+      earnings: Math.round((playerSkins[p.id] * potPerSkin - playerContribution) * 100) / 100
+    };
+  }).sort((a, b) => b.skins - a.skins);
+  return {
+    results,
+    standings,
+    carryover: currentCarryover,
+    potPerSkin,
+    totalPot
+  };
+}
+
+// src/lib/games/nassau.ts
+function getNetScore2(score, strokesPerHole) {
+  if (!strokesPerHole)
+    return score.strokes;
+  const playerStrokes = strokesPerHole.get(score.playerId);
+  const holeStrokes = playerStrokes?.get(score.holeNumber) || 0;
+  return score.strokes - holeStrokes;
+}
+function calculateNassau(scores, players, stakes, presses = [], holesInRound = 18, strokesPerHole) {
+  const front9 = {};
+  const back9 = {};
+  const overall = {};
+  let front9HolesPlayed = 0;
+  let back9HolesPlayed = 0;
+  players.forEach((p) => {
+    front9[p.id] = 0;
+    back9[p.id] = 0;
+    overall[p.id] = 0;
+  });
+  for (let hole = 1;hole <= (holesInRound === 18 ? 18 : 9); hole++) {
+    const holeScores = scores.filter((s) => s.holeNumber === hole);
+    if (holeScores.length === players.length) {
+      holeScores.forEach((s) => {
+        const netScore = getNetScore2(s, strokesPerHole);
+        overall[s.playerId] += netScore;
+        if (hole <= 9) {
+          front9[s.playerId] += netScore;
+        } else {
+          back9[s.playerId] += netScore;
+        }
+      });
+      if (hole <= 9)
+        front9HolesPlayed++;
+      else
+        back9HolesPlayed++;
+    }
+  }
+  const findWinnerAndMargin = (scoreMap) => {
+    const entries = Object.entries(scoreMap);
+    if (entries.length < 2)
+      return { winnerId: null, margin: 0 };
+    if (entries.every(([_2, s]) => s === 0))
+      return { winnerId: null, margin: 0 };
+    const sorted = entries.sort((a, b) => a[1] - b[1]);
+    const [leaderId, leaderScore] = sorted[0];
+    const [_, secondScore] = sorted[1];
+    if (leaderScore === secondScore) {
+      return { winnerId: null, margin: 0 };
+    }
+    return {
+      winnerId: leaderId,
+      margin: secondScore - leaderScore
+    };
+  };
+  const front9Result = findWinnerAndMargin(front9);
+  const back9Result = findWinnerAndMargin(back9);
+  const overallResult = findWinnerAndMargin(overall);
+  const settlements = [];
+  if (players.length === 2) {
+    const [p1, p2] = players;
+    if (front9HolesPlayed === 9 && front9Result.winnerId) {
+      const loser = front9Result.winnerId === p1.id ? p2 : p1;
+      const winner = players.find((p) => p.id === front9Result.winnerId);
+      if (!winner) {
+        console.warn(`Nassau: could not find front9 winner with id ${front9Result.winnerId}`);
+      } else {
+        settlements.push({
+          fromPlayerId: loser.id,
+          fromPlayerName: loser.name,
+          toPlayerId: winner.id,
+          toPlayerName: winner.name,
+          amount: stakes,
+          description: "Front 9"
+        });
+      }
+    }
+    if (back9HolesPlayed === 9 && back9Result.winnerId) {
+      const loser = back9Result.winnerId === p1.id ? p2 : p1;
+      const winner = players.find((p) => p.id === back9Result.winnerId);
+      if (!winner) {
+        console.warn(`Nassau: could not find back9 winner with id ${back9Result.winnerId}`);
+      } else {
+        settlements.push({
+          fromPlayerId: loser.id,
+          fromPlayerName: loser.name,
+          toPlayerId: winner.id,
+          toPlayerName: winner.name,
+          amount: stakes,
+          description: "Back 9"
+        });
+      }
+    }
+    if (holesInRound === 18 && front9HolesPlayed + back9HolesPlayed === holesInRound && overallResult.winnerId) {
+      const loser = overallResult.winnerId === p1.id ? p2 : p1;
+      const winner = players.find((p) => p.id === overallResult.winnerId);
+      if (!winner) {
+        console.warn(`Nassau: could not find overall winner with id ${overallResult.winnerId}`);
+      } else {
+        settlements.push({
+          fromPlayerId: loser.id,
+          fromPlayerName: loser.name,
+          toPlayerId: winner.id,
+          toPlayerName: winner.name,
+          amount: stakes,
+          description: "Overall"
+        });
+      }
+    }
+    presses.forEach((press) => {
+      const pressScores = { [p1.id]: 0, [p2.id]: 0 };
+      let pressHolesPlayed = 0;
+      for (let hole = press.startHole;hole <= holesInRound; hole++) {
+        const holeScores = scores.filter((s) => s.holeNumber === hole);
+        if (holeScores.length === 2) {
+          holeScores.forEach((s) => {
+            pressScores[s.playerId] += getNetScore2(s, strokesPerHole);
+          });
+          pressHolesPlayed++;
+        }
+      }
+      if (pressHolesPlayed > 0 && press.status === "active") {
+        const pressResult = findWinnerAndMargin(pressScores);
+        if (pressResult.winnerId && pressHolesPlayed === holesInRound - press.startHole + 1) {
+          const loser = pressResult.winnerId === p1.id ? p2 : p1;
+          const winner = players.find((p) => p.id === pressResult.winnerId);
+          if (!winner) {
+            console.warn(`Nassau: could not find press winner with id ${pressResult.winnerId}`);
+          } else {
+            settlements.push({
+              fromPlayerId: loser.id,
+              fromPlayerName: loser.name,
+              toPlayerId: winner.id,
+              toPlayerName: winner.name,
+              amount: press.stakes,
+              description: `Press (hole ${press.startHole})`
+            });
+          }
+        }
+      }
+    });
+  }
+  return {
+    front9: {
+      winnerId: front9Result.winnerId,
+      scores: front9,
+      holesPlayed: front9HolesPlayed,
+      margin: front9Result.margin
+    },
+    back9: {
+      winnerId: back9Result.winnerId,
+      scores: back9,
+      holesPlayed: back9HolesPlayed,
+      margin: back9Result.margin
+    },
+    overall: {
+      winnerId: overallResult.winnerId,
+      scores: overall,
+      holesPlayed: front9HolesPlayed + back9HolesPlayed,
+      margin: overallResult.margin
+    },
+    presses,
+    settlements,
+    currentHoleStatus: {
+      front9Leader: front9Result.winnerId,
+      front9Margin: front9Result.margin,
+      back9Leader: back9Result.winnerId,
+      back9Margin: back9Result.margin,
+      overallLeader: overallResult.winnerId,
+      overallMargin: overallResult.margin
+    }
+  };
 }
 
 // src/lib/games/vegas.ts
@@ -1274,7 +1606,7 @@ function flipDigits(n) {
   const ones = n % 10;
   return ones * 10 + tens;
 }
-function calculateVegas(scores, players, holeInfo, unitValue, holesPlayed, strokesPerHole, carryoverEnabled = false) {
+function calculateVegas(scores, players, holeInfo, unitValue, holesPlayed, strokesPerHole, carryoverEnabled = false, grossBirdies = false) {
   const holeResults = [];
   if (players.length < 4) {
     return { holeResults, teamATotal: 0, teamBTotal: 0, teamAEarnings: 0, teamBEarnings: 0, holesPlayed };
@@ -1295,10 +1627,11 @@ function calculateVegas(scores, players, holeInfo, unitValue, holesPlayed, strok
     let teamBFlipped = false;
     let teamAEagle = false;
     let teamBEagle = false;
-    const teamABirdie = [netScores[0], netScores[1]].some((ns) => ns < par);
-    const teamBBirdie = [netScores[2], netScores[3]].some((ns) => ns < par);
-    const teamAHasEagle = [netScores[0], netScores[1]].some((ns) => ns <= par - 2);
-    const teamBHasEagle = [netScores[2], netScores[3]].some((ns) => ns <= par - 2);
+    const made = grossBirdies ? allFour.map((x) => x.strokes) : netScores;
+    const teamABirdie = [made[0], made[1]].some((ns) => ns < par);
+    const teamBBirdie = [made[2], made[3]].some((ns) => ns < par);
+    const teamAHasEagle = [made[0], made[1]].some((ns) => ns <= par - 2);
+    const teamBHasEagle = [made[2], made[3]].some((ns) => ns <= par - 2);
     const mutualBirdies = teamABirdie && teamBBirdie;
     if (!mutualBirdies) {
       if (teamABirdie) {
@@ -1563,7 +1896,7 @@ function getSegmentTeams(players) {
     { team1: [A, D], team2: [B, C] }
   ];
 }
-function calculateSixes(scores, players, holesPlayed, unitValue, strokesPerHole) {
+function calculateSixes(scores, players, holesPlayed, unitValue, strokesPerHole, payout = { per: "per_hole" }) {
   if (players.length !== 4) {
     return { segments: [], standings: [], holesScored: 0 };
   }
@@ -1624,7 +1957,9 @@ function calculateSixes(scores, players, holesPlayed, unitValue, strokesPerHole)
     else if (team2Wins > team1Wins)
       winnerSide = "team2";
     const margin = Math.abs(team1Wins - team2Wins);
-    const segmentPayout = margin * unitValue;
+    const segmentHoles = Math.max(0, Math.min(endHole, holesPlayed) - startHole + 1);
+    const holesLeft = segmentHoles - (team1Wins + team2Wins + halved);
+    const segmentPayout = payout.per === "per_hole" ? margin * unitValue : payout.final && holesLeft > 0 && margin <= holesLeft ? 0 : unitValue;
     if (winnerSide === "team1") {
       team1.forEach((p) => {
         playerEarnings[p.id] += segmentPayout;
@@ -1838,7 +2173,20 @@ function getNetScore9(playerId, holeNumber, grossStrokes, strokesPerHole) {
   const holeStrokes = playerStrokes?.get(holeNumber) || 0;
   return grossStrokes - holeStrokes;
 }
-function calculateQuota(scores, players, holeInfo, unitValue, strokesPerHole, slopeRating = 113, courseRating, coursePar) {
+function quotaOverHolesPlayed(scores, players, holeInfo, unitValue, strokes) {
+  const gross = new Map(scores.map((s) => [`${s.playerId}|${s.holeNumber}`, s.strokes]));
+  const played = holeInfo.filter((h) => players.every((p) => gross.has(`${p.id}|${h.number}`)));
+  const target = (id, holes) => Math.max(2 * holes.length - holes.reduce((sum, h) => sum + (strokes.get(id)?.get(h.number) ?? 0), 0), 0);
+  const rows = players.map((p) => {
+    const totalPoints = played.reduce((sum, h) => sum + getQuotaPoints(gross.get(`${p.id}|${h.number}`), h.par), 0);
+    return { playerId: p.id, playerName: p.name, quota: target(p.id, holeInfo), totalPoints, overUnder: totalPoints - target(p.id, played) };
+  });
+  const standings = rows.map((a) => ({ ...a, earnings: rows.reduce((sum, b) => sum + (a.overUnder - b.overUnder) * unitValue, 0) })).sort((a, b) => b.overUnder - a.overUnder);
+  return { standings, holesScored: played.length };
+}
+function calculateQuota(scores, players, holeInfo, unitValue, strokesPerHole, slopeRating = 113, courseRating, coursePar, quotaStrokes) {
+  if (quotaStrokes)
+    return quotaOverHolesPlayed(scores, players, holeInfo, unitValue, quotaStrokes);
   const standings = players.map((p) => {
     const handicapIndex = p.handicap ?? 0;
     const courseHandicap = calculateCourseHandicap(handicapIndex, slopeRating, courseRating, coursePar);
@@ -1946,7 +2294,7 @@ function pairwiseMoney(points, players, unitValue) {
   }
   return out;
 }
-function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113, totalHoles = 18, bbbResults) {
+function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113, totalHoles = 18, bbbResults, current) {
   const stubbedPrimitives = [];
   const cappedPlayerIds = [];
   if (config.unitValue <= 0)
@@ -1960,7 +2308,8 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
       cappedPlayerIds: []
     };
   }
-  const strokesMap = buildStrokesMap(players, holeInfo, config, slopeRating, totalHoles);
+  const strokesMap = current ? fullStrokes(players, holeInfo, config.handicapPct, config.handicapMaxCap) : buildStrokesMap(players, holeInfo, config, slopeRating, totalHoles);
+  const matchStrokes = (side) => lowManStrokes(side, holeInfo, config.handicapPct, config.handicapMaxCap);
   const lastHoleNumber = Math.max(...holeInfo.map((h) => h.number));
   const parOf = new Map(holeInfo.map((h) => [h.number, h.par]));
   const holeMultiplier = (holeNum) => (config.par5Double && parOf.get(holeNum) === 5 ? 2 : 1) * (config.lastHoleDouble && holeNum === lastHoleNumber ? 2 : 1);
@@ -1991,7 +2340,24 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
     }
   }
   let nassauResult;
-  if (config.nassau) {
+  let nassauPairs;
+  if (config.nassau && current) {
+    const holes = holeInfo.map((h) => h.number).sort((a, b) => a - b);
+    const birdies = config.pressAutoBirdie ? new Map(players.map((p) => [p.id, new Set(scores.filter((s) => s.playerId === p.id && s.strokes < (parOf.get(s.holeNumber) ?? 0)).map((s) => s.holeNumber))])) : undefined;
+    nassauPairs = playerPairs(players).map(([a, b]) => nassauPair([a.id, b.id], scores, holes, matchStrokes([a, b]), {
+      scoring: "holes",
+      pressAt: config.pressAutoXDown,
+      maxPresses: config.pressMaxPerRound,
+      birdies
+    }));
+    const payments = nassauPairs.flatMap((p) => nassauPairPayments(p, config.unitValue, current.final));
+    for (const p of payments) {
+      playerEarnings[p.from] -= p.amount;
+      playerEarnings[p.to] += p.amount;
+    }
+    if (nassauPairs.length === 1)
+      nassauResult = { ...nassauResultOf(nassauPairs[0], [], new Map), settlements: [] };
+  } else if (config.nassau) {
     nassauResult = calculateNassau(scores, players, config.unitValue, [], totalHoles, strokesMap);
   }
   const holeResults = [];
@@ -2022,7 +2388,7 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
     const mult = holeMultiplier(holeNum);
     if (config.birdieUnitBonus > 0 || config.eagleUnitBonus > 0) {
       for (const s of holeScores) {
-        const netDiff = netScores[s.playerId] - hole.par;
+        const netDiff = (current ? s.strokes : netScores[s.playerId]) - hole.par;
         const otherCount = players.length - 1;
         if (netDiff === -1 && config.birdieUnitBonus > 0) {
           const perPlayer = config.birdieUnitBonus * mult;
@@ -2087,14 +2453,14 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
   }
   let quotaResult;
   if (config.quota) {
-    quotaResult = calculateQuota(scores, players, holeInfo, config.unitValue, undefined, slopeRating);
+    quotaResult = calculateQuota(scores, players, holeInfo, config.unitValue, undefined, slopeRating, undefined, undefined, current ? strokesMap : undefined);
     for (const standing of quotaResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
   }
   let vegasResult;
   if (config.vegas && players.length >= 4) {
-    vegasResult = calculateVegas(scores, players, holeInfo, config.unitValue, holeInfo.length, strokesMap);
+    vegasResult = calculateVegas(scores, players, holeInfo, config.unitValue, holeInfo.length, strokesMap, false, !!current);
     if (vegasResult.holeResults.length > 0) {
       const teamAIds = [players[0].id, players[1].id];
       const teamAPoints = vegasResult.holeResults.reduce((sum, r) => sum + r.pointDiff * holeMultiplier(r.holeNumber), 0);
@@ -2136,7 +2502,7 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
   }
   let sixesResult;
   if (config.sixes && players.length === 4) {
-    sixesResult = calculateSixes(scores, players, holeInfo.length, config.unitValue, strokesMap);
+    sixesResult = calculateSixes(scores, players, holeInfo.length, config.unitValue, current ? matchStrokes(players) : strokesMap, current ? { per: "segment", final: current.final } : undefined);
     for (const standing of sixesResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
@@ -2238,7 +2604,7 @@ function calculateHouseGame(scores, players, holeInfo, config, slopeRating = 113
   if (cappedPlayerIds.length > 0) {
     summary.push("Loss cap applied");
   }
-  return { holeResults, standings, skinsResult, nassauResult, stablefordResult, rabbitResult, quotaResult, vegasResult, ninesResult, defenderResult, sixesResult, stubbedPrimitives, summary, cappedPlayerIds };
+  return { holeResults, standings, skinsResult, nassauResult, nassauPairs, stablefordResult, rabbitResult, quotaResult, vegasResult, ninesResult, defenderResult, sixesResult, stubbedPrimitives, summary, cappedPlayerIds };
 }
 function checkPrimitiveActive(id, config) {
   const map = {
@@ -2550,7 +2916,14 @@ function calculateCustomGame({ spec, playerIds, scores, holeInfo, strokes }) {
   }
   return { holes, byPlayer, segments, holesPlayed: holes.filter((h) => h.played).length };
 }
-function customGameTransfers(spec, result, playerIds, stake, final, strokes) {
+function isDecided(spec, result, seg) {
+  if (spec.scoring !== "holes" || spec.multipliers.length || spec.ties === "carry" || spec.quota)
+    return false;
+  const left = result.holes.filter((h) => h.hole >= seg.from && h.hole <= seg.to && !h.played).length;
+  const lead = seg.byPlayer[seg.leaders[0]] ?? 0;
+  return Object.entries(seg.byPlayer).every(([id, won]) => seg.leaders.includes(id) || lead - won > left);
+}
+function customGameTransfers(spec, result, playerIds, stake, final, strokes, payDecided = false) {
   if (!(stake > 0))
     return [];
   const ledger = new Map;
@@ -2565,7 +2938,7 @@ function customGameTransfers(spec, result, playerIds, stake, final, strokes) {
     }
   } else {
     for (const seg of result.segments) {
-      if (!seg.leaders.length || final && !seg.complete)
+      if (!seg.leaders.length || final && !seg.complete && !(payDecided && isDecided(spec, result, seg)))
         continue;
       const sides = sidesForHole(spec, seg.from, playerIds);
       const winner = sides.find((side) => side.includes(seg.leaders[0]));
@@ -2580,131 +2953,7 @@ function customGameTransfers(spec, result, playerIds, stake, final, strokes) {
 }
 function settleCustomGame(input) {
   const result = calculateCustomGame(input);
-  return { result, transfers: customGameTransfers(input.spec, result, input.playerIds, input.stake, input.final, input.strokes) };
-}
-
-// src/lib/games/custom/round.ts
-function strokesFromPlayers(players) {
-  const m = new Map;
-  for (const p of players)
-    if (p.strokesPerHole)
-      m.set(p.id, p.strokesPerHole);
-  return m;
-}
-
-// src/types/betting.ts
-var PROP_BET_TEMPLATES = [
-  { type: "ctp", label: "Closest to Pin", icon: "\uD83C\uDFAF", description: "Closest to the pin on par 3s", category: "standard" },
-  { type: "longest_drive", label: "Longest Drive", icon: "\uD83D\uDCAA", description: "Longest drive on this hole", category: "standard" },
-  { type: "greenie", label: "Greenie", icon: "\uD83D\uDFE2", description: "Hit green on par 3, closest, and 1-putt", category: "standard" },
-  { type: "sandie", label: "Sandie", icon: "\uD83C\uDFD6️", description: "Up and down from a bunker", category: "junk" },
-  { type: "barkie", label: "Barkie", icon: "\uD83C\uDF32", description: "Hit a tree, still make par or better", category: "junk" },
-  { type: "oozle", label: "Oozle", icon: "\uD83D\uDCA7", description: "Miss the green on a par 3, still make par", category: "junk" },
-  { type: "chippy", label: "Chippy", icon: "\uD83C\uDFCC️", description: "Chip in from off the green for par or better", category: "junk" },
-  { type: "polie", label: "Polie", icon: "\uD83C\uDFC1", description: "Hole a putt longer than the flagstick", category: "junk" },
-  { type: "arnie", label: "Arnie", icon: "⛳", description: "Par on a par 4 or 5 without hitting the fairway", category: "junk" },
-  { type: "ferret", label: "Ferret", icon: "\uD83E\uDDA1", description: "Hole out from off the green", category: "junk" },
-  { type: "snake", label: "Snake", icon: "\uD83D\uDC0D", description: "3-putt penalty (loser pays)", category: "negative" },
-  { type: "custom", label: "Custom Bet", icon: "\uD83C\uDFB2", description: "Create your own side bet", category: "custom" }
-];
-function isPenaltyPropBet(type) {
-  return PROP_BET_TEMPLATES.find((t) => t.type === type)?.category === "negative";
-}
-
-// src/lib/games/moneyLedger.ts
-var cents = (n) => Math.round(n * 100) / 100;
-function standingsPayments(standings) {
-  const winners = standings.filter((s) => s.amount > 0);
-  const losers = standings.filter((s) => s.amount < 0);
-  const totalWon = winners.reduce((sum, w) => sum + w.amount, 0);
-  if (totalWon <= 0)
-    return [];
-  const out = [];
-  for (const loser of losers) {
-    const loss = cents(-loser.amount);
-    let left = loss;
-    winners.forEach((winner, i) => {
-      if (left <= 0)
-        return;
-      const share = i === winners.length - 1 ? cents(left) : Math.min(left, cents(winner.amount / totalWon * loss));
-      if (share > 0)
-        out.push({ from: loser.playerId, to: winner.playerId, amount: share });
-      left = cents(left - share);
-    });
-  }
-  return out;
-}
-function skinsPayments(result) {
-  if (!result)
-    return [];
-  return standingsPayments(result.standings.map((s) => ({ playerId: s.playerId, amount: s.earnings })));
-}
-function nassauPayments(result) {
-  return (result?.settlements ?? []).map((s) => ({ from: s.fromPlayerId, to: s.toPlayerId, amount: s.amount }));
-}
-function singlesMatchPayments(players, winnerId, stakes) {
-  if (!winnerId || !(stakes && stakes > 0) || players.length !== 2)
-    return [];
-  const loser = players.find((p) => p.id !== winnerId);
-  return loser ? [{ from: loser.id, to: winnerId, amount: stakes }] : [];
-}
-function wolfPayments(players, wolfResults, stakes) {
-  if (!wolfResults?.length || !(stakes && stakes > 0))
-    return [];
-  const standings = calculateWolfStandings(wolfResults, players, stakes);
-  return standingsPayments(standings.map((s) => ({ playerId: s.playerId, amount: s.earnings })));
-}
-function vegasPayments(players, result) {
-  if (!result || players.length !== 4)
-    return [];
-  const teamA = [players[0], players[1]];
-  const teamB = [players[2], players[3]];
-  const [winners, losers, perPlayer] = result.teamAEarnings > 0 ? [teamA, teamB, result.teamAEarnings] : result.teamBEarnings > 0 ? [teamB, teamA, result.teamBEarnings] : [[], [], 0];
-  const each = cents(perPlayer / 2);
-  return losers.flatMap((l) => winners.map((w) => ({ from: l.id, to: w.id, amount: each })));
-}
-function houseGamePayments(result) {
-  if (!result)
-    return [];
-  return standingsPayments(result.standings.map((s) => ({ playerId: s.playerId, amount: s.netEarnings })));
-}
-function propBetPayments(players, propBets) {
-  const out = [];
-  for (const bet of propBets ?? []) {
-    const recorded = bet.winnerId;
-    if (!recorded || !(bet.stakes > 0) || !players.some((p) => p.id === recorded))
-      continue;
-    const penalty = isPenaltyPropBet(bet.type);
-    for (const p of players) {
-      if (p.id === recorded)
-        continue;
-      out.push(penalty ? { from: recorded, to: p.id, amount: bet.stakes } : { from: p.id, to: recorded, amount: bet.stakes });
-    }
-  }
-  return out;
-}
-function netPayments(players, payments) {
-  const byId = new Map(players.map((p) => [p.id, p]));
-  const owed = new Map;
-  for (const p of payments) {
-    if (p.from === p.to || !byId.has(p.from) || !byId.has(p.to) || !(p.amount > 0))
-      continue;
-    const k = `${p.from}|${p.to}`;
-    owed.set(k, (owed.get(k) ?? 0) + p.amount);
-  }
-  const out = [];
-  for (let i = 0;i < players.length; i++) {
-    for (let j = i + 1;j < players.length; j++) {
-      const a = players[i];
-      const b = players[j];
-      const net = cents((owed.get(`${a.id}|${b.id}`) ?? 0) - (owed.get(`${b.id}|${a.id}`) ?? 0));
-      if (Math.abs(net) < 0.005)
-        continue;
-      const [from, to] = net > 0 ? [a, b] : [b, a];
-      out.push({ fromPlayerId: from.id, fromPlayerName: from.name, toPlayerId: to.id, toPlayerName: to.name, amount: Math.abs(net) });
-    }
-  }
-  return out.sort((x, y) => y.amount - x.amount);
+  return { result, transfers: customGameTransfers(input.spec, result, input.playerIds, input.stake, input.final, input.strokes, input.payDecided) };
 }
 
 // src/lib/games/roundMoney.ts
@@ -2753,14 +3002,14 @@ function computeRoundMoney(input) {
   const holeInfo = round.holeInfo ?? [];
   const lastHole = lastHoleOf(round);
   const throughHole = Math.min(input.throughHole ?? lastHole, lastHole);
-  const final = throughHole >= lastHole;
+  const final = throughHole >= lastHole && !input.live;
   const holesInRound = holeInfo.length > 0 && holeInfo.length <= 9 || round.holes === 9 ? 9 : 18;
   const players = buildPlayersWithScores(round, input.players, input.scores);
   const scores = input.scores.filter((s) => s.holeNumber <= throughHole);
   const presses = (input.presses ?? round.presses ?? []).filter((p) => p.startHole <= throughHole);
-  const propBets = (input.propBets ?? []).filter((b) => b.holeNumber <= throughHole);
-  const strokes = strokesFromPlayers(players);
-  const netFor = (g) => gameIsNet(g) && strokes.size > 0 ? strokes : undefined;
+  const propBets = payingPropBets((input.propBets ?? []).filter((b) => b.holeNumber <= throughHole), roundUsesCurrentRules(round));
+  const netFor = (g) => strokesForGame(g, players, holeInfo);
+  const names = new Map(players.map((p) => [p.id, p.name]));
   const results = {};
   const payments = [];
   const add = (game, list) => {
@@ -2778,6 +3027,16 @@ function computeRoundMoney(input) {
         break;
       }
       case "nassau": {
+        if (usesCurrentRules(g)) {
+          const { pairs, payments: list } = settleNassau({ game: g, players, scores, holeInfo, final, presses });
+          if (!results.nassauPairs) {
+            results.nassauPairs = pairs;
+            if (pairs.length === 1)
+              results.nassauResult = nassauResultOf(pairs[0], list, names);
+          }
+          add("nassau", list);
+          break;
+        }
         const r = calculateNassau(scores, players, stakes, presses, holesInRound, netFor(g));
         results.nassauResult ??= r;
         if (n === 2)
@@ -2789,6 +3048,13 @@ function computeRoundMoney(input) {
           const r = calculateFourballMatchPlay(scores, players, holeInfo, netFor(g), holesInRound, g.matchPlayTeams, fourballOptions(g));
           results.matchResult ??= r;
           add("match", fourballMoney(g, r, final));
+        } else if (usesCurrentRules(g) && n >= 2) {
+          const { pairs, payments: list } = settleSinglesMatch({ game: g, players, scores, holeInfo, final, holes: holesInRound });
+          if (pairs.length === 1)
+            results.matchResult ??= pairs[0].result;
+          else
+            results.matchPairs ??= pairs;
+          add("match", list);
         } else if (n === 2) {
           const r = calculateMatchPlay(scores, players, holeInfo, netFor(g), holesInRound);
           results.matchResult ??= r;
@@ -2807,7 +3073,7 @@ function computeRoundMoney(input) {
       }
       case "vegas": {
         if (n === 4) {
-          const r = calculateVegas(scores, players, holeInfo, stakes, holeInfo.length, netFor(g), g.carryover ?? false);
+          const r = calculateVegas(scores, players, holeInfo, stakes, holeInfo.length, netFor(g), g.carryover ?? false, usesCurrentRules(g) && !g.netBirdies);
           results.vegasResult ??= r;
           add("vegas", vegasPayments(players, r));
         }
@@ -2831,7 +3097,7 @@ function computeRoundMoney(input) {
       }
       case "sixes": {
         if (n === 4) {
-          const r = calculateSixes(scores, players, holeInfo.length, stakes, netFor(g));
+          const r = calculateSixes(scores, players, holeInfo.length, stakes, netFor(g), usesCurrentRules(g) && g.sixesPayout !== "per_hole" ? { per: "segment", final } : { per: "per_hole" });
           results.sixesResult ??= r;
           add("sixes", fromStandings(r));
         }
@@ -2845,9 +3111,10 @@ function computeRoundMoney(input) {
           playerIds: players.map((p) => p.id),
           scores,
           holeInfo,
-          strokes,
           stake: stakes,
-          final
+          final,
+          strokes: strokesForGame({ ...g, useNet: true }, players, holeInfo),
+          payDecided: usesCurrentRules(g)
         });
         add("custom", transfers);
         break;
@@ -2856,7 +3123,7 @@ function computeRoundMoney(input) {
         if (!g.activePrimitives?.length || holeInfo.length === 0)
           break;
         try {
-          const r = calculateHouseGame(scores, players, holeInfo, buildScoringConfig(g.activePrimitives), round.slope ?? 113, holesInRound, g.bbbResults?.filter((b) => b.holeNumber <= throughHole));
+          const r = calculateHouseGame(scores, players, holeInfo, buildScoringConfig(g.activePrimitives), round.slope ?? 113, holesInRound, g.bbbResults?.filter((b) => b.holeNumber <= throughHole), usesCurrentRules(g) ? { final } : undefined);
           results.houseGameResult ??= r;
           add("houseGame", houseGamePayments(r));
         } catch (err) {
@@ -2890,21 +3157,11 @@ function computeRoundMoney(input) {
 function withWolfResults(round, players, scores) {
   if (!round || !round.games?.some(isWolfWithPicks))
     return round;
-  let strokes;
-  const strokesMap = () => {
-    if (strokes)
-      return strokes;
-    strokes = new Map;
-    for (const p of buildPlayersWithScores(round, players, scores)) {
-      if (p.strokesPerHole)
-        strokes.set(p.id, p.strokesPerHole);
-    }
-    return strokes;
-  };
+  let built;
   const games = round.games.map((g) => {
     if (!isWolfWithPicks(g))
       return g;
-    const net = gameIsNet(g) ? strokesMap() : undefined;
+    const net = gameIsNet(g) ? strokesForGame(g, built ??= buildPlayersWithScores(round, players, scores), round.holeInfo ?? []) : undefined;
     const { results } = resolveWolfResults({
       picks: g.wolfPicks ?? [],
       players,
@@ -2912,7 +3169,8 @@ function withWolfResults(round, players, scores) {
       holeInfo: round.holeInfo ?? [],
       carryover: g.carryover ?? false,
       strokesPerHole: net && net.size > 0 ? net : undefined,
-      blindMultiplier: g.blindWolfMultiplier ?? 2
+      blindMultiplier: g.blindWolfMultiplier ?? 2,
+      tiesMultiply: usesCurrentRules(g)
     });
     return { ...g, wolfResults: results };
   });
@@ -3139,7 +3397,7 @@ function buildWatchRound(rows, viewerId) {
     propBets,
     throughHole: round.status === "complete" ? undefined : throughHole
   });
-  const strokesById = new Map(roundMoney.players.map((p) => [p.id, p.strokesPerHole]));
+  const strokesById = new Map(withHoleStrokes(round, roundMoney.players).map((p) => [p.id, p.strokesPerHole]));
   const shorts = shortNames(players.map((p) => p.name));
   return {
     version: WATCH_PAYLOAD_VERSION,
@@ -3189,6 +3447,7 @@ function buildWatchRoundSummary(round, players, scores, viewerId) {
   };
 }
 export {
+  toPropBet,
   shortNames,
   initialsOf,
   canScoreRound,

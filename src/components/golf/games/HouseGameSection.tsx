@@ -2,6 +2,8 @@ import { useRef, useEffect } from 'react';
 import { Trophy, AlertCircle, Swords, Dices, Sparkles } from 'lucide-react';
 import { Round, Player, Press, PlayerWithScores } from '@/types/golf';
 import { HouseGameResult } from '@/lib/games/houseGame';
+import { PairBetsSection } from './PairBetsSection';
+import { nassauLines } from '@/lib/games/nassauLines';
 import { createPress } from '@/lib/games/nassau';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -16,6 +18,7 @@ export function HouseGameSection({
   existingPresses,
   totalHoles,
   onAutoPress,
+  stake,
 }: {
   result: HouseGameResult;
   players: PlayerWithScores[];
@@ -25,6 +28,8 @@ export function HouseGameSection({
   existingPresses: Press[];
   totalHoles: 9 | 18;
   onAutoPress: (press: Press) => void;
+  /** The game's stake, which a press is played for. */
+  stake: number;
 }) {
   const leader = result.standings[0];
   const prevMarginRef = useRef<number>(0);
@@ -44,14 +49,14 @@ export function HouseGameSection({
     if (isXDown && wasBelow && underPressLimit && notLastHole) {
       const loser = players.find(p => p.id !== nassau.overall.winnerId);
       if (loser) {
-        const press = createPress(loser.id, currentHole + 1, 1);
+        const press = createPress(loser.id, currentHole + 1, stake);
         onAutoPress(press);
         toast.success(`Auto-press triggered — new sub-match starts hole ${currentHole + 1}`, {
           icon: '⚡',
         });
       }
     }
-  }, [result.nassauResult, currentHole, pressThreshold, existingPresses, players, totalHoles, onAutoPress]);
+  }, [result.nassauResult, currentHole, pressThreshold, existingPresses, players, totalHoles, onAutoPress, stake]);
 
   // Pretty label for bonus tags
   const bonusLabel = (b: string): string => {
@@ -170,7 +175,13 @@ export function HouseGameSection({
         </div>
       )}
 
-      {result.nassauResult && (
+      {result.nassauPairs && (
+        <div className="mt-2 pt-2 border-t border-border/30">
+          <PairBetsSection title={`Nassau $${stake}`} net={false} players={players}
+            pairs={result.nassauPairs.map(p => ({ players: p.players, lines: nassauLines(p, players) }))} />
+        </div>
+      )}
+      {result.nassauResult && !result.nassauPairs && (
         <div className="mt-2 pt-2 border-t border-border/30">
           <div className="flex items-center gap-1.5 mb-1">
             <Swords className="w-3 h-3 text-blue-500" />

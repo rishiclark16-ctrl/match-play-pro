@@ -1,5 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { mainGameResult, type MainGameResult } from './games/mainGame';
+import { computeRoundMoney, type RoundMoney } from './games/roundMoney';
+import { withWolfResults } from './games/wolfRound';
 import { computeAllTimeStats } from './statCalculations';
+import {
+  transformPlayers, transformPresses, transformRound, transformScores,
+  type DbPlayer, type DbPress, type DbRound, type DbScore,
+} from './transformers';
+import { toPropBet, type DbPropBet } from './watch/watchRound';
 
 export interface ScoreDistribution {
   eagles: number;
@@ -15,6 +23,7 @@ export interface GolfStats {
   holesPlayed: number;
   matchesWon: number;
   matchesPlayed: number;
+  /** Net across every finished round: what settle-up said. Negative = down overall. */
   totalMoneyWon: number;
   bestCourse: { name: string; wins: number } | null;
   hotHole: { course: string; hole: number; wins: number } | null;
@@ -35,6 +44,36 @@ const EMPTY_STATS: GolfStats = {
   avgScore: null, longestWinStreak: 0,
   bestRound: null, bestPayout: null, mostSkins: null, scoreTrend: null,
 };
+
+/** Rounds per request. A reply stops at 1,000 rows, and a round can hold 8 × 18 scores. */
+const ROUNDS_PER_REQUEST = 6;
+
+async function fetchByRound<T>(supabase: SupabaseClient, table: string, columns: string, ids: string[], column: string): Promise<T[]> {
+  const chunks = Array.from({ length: Math.ceil(ids.length / ROUNDS_PER_REQUEST) }, (_, i) => ids.slice(i * ROUNDS_PER_REQUEST, (i + 1) * ROUNDS_PER_REQUEST));
+  const replies = await Promise.all(chunks.map(chunk => supabase.from(table).select(columns).in(column, chunk)));
+  // A missing part would show as the wrong money, so fail instead.
+  for (const r of replies) if (r.error) throw r.error;
+  return replies.flatMap(r => (r.data ?? []) as T[]);
+}
+
+/** Money and winner of each finished round, from the same calculation as settle-up. */
+async function settledRounds(
+  rounds: DbRound[], scores: DbScore[], inRounds: <T>(table: string, columns: string, ids: string[]) => Promise<T[]>,
+): Promise<Map<string, { money: RoundMoney; main: MainGameResult | null }>> {
+  const finished = rounds.filter(r => r.status === 'complete');
+  const ids = finished.map(r => r.id);
+  const [players, presses, bets] = await Promise.all([
+    inRounds<DbPlayer>('players', '*', ids), inRounds<DbPress & { round_id: string | null }>('presses', '*', ids), inRounds<DbPropBet>('prop_bets', '*', ids),
+  ]);
+  return new Map(finished.map(row => {
+    const mine = <R extends { round_id: string | null }>(list: R[]) => list.filter(x => x.round_id === row.id);
+    const seats = transformPlayers(mine(players)).sort((a, b) => a.orderIndex - b.orderIndex);
+    const roundScores = transformScores(mine(scores));
+    const round = withWolfResults(transformRound(row), seats, roundScores)!;
+    const money = computeRoundMoney({ round, players: seats, scores: roundScores, presses: transformPresses(mine(presses)), propBets: mine(bets).map(toPropBet) });
+    return [row.id, { money, main: mainGameResult(round, money) }] as const;
+  }));
+}
 
 /**
  * Aggregates the current user's all-time golf stats from supabase:
@@ -64,15 +103,12 @@ export async function computeUserStats(
   const playerIds = playerData.map(p => p.id);
   const roundIds = [...new Set(playerData.map(p => p.round_id).filter(Boolean))] as string[];
 
-  const { data: roundsData } = await supabase
-    .from('rounds')
-    .select('id, course_name, status, games, stakes, hole_info')
-    .in('id', roundIds);
-
-  const { data: allScoresData } = await supabase
-    .from('scores')
-    .select('id, round_id, player_id, hole_number, strokes')
-    .in('round_id', roundIds);
+  const inRounds = <T,>(table: string, columns: string, ids: string[], column = 'round_id') => fetchByRound<T>(supabase, table, columns, ids, column);
+  const [roundsData, allScoresData] = await Promise.all([
+    inRounds<DbRound>('rounds', '*', roundIds, 'id'),
+    inRounds<DbScore>('scores', 'id, round_id, player_id, hole_number, strokes', roundIds),
+  ]);
+  const settled = await settledRounds(roundsData, allScoresData, inRounds);
 
   // Build a lookup: roundId -> holeNumber -> par (from hole_info)
   const parLookup: Record<string, Record<number, number>> = {};
@@ -182,7 +218,7 @@ export async function computeUserStats(
           games: Array.isArray(round.games)
             ? (round.games as Array<{ type: string }>)
             : [],
-          stakes: round.stakes as number | null,
+          payout: settled.get(round.id)?.money.totals.get(userPlayerId) ?? 0,
           user_player_id: userPlayerId,
           scores: roundScores,
         };
@@ -213,15 +249,16 @@ export async function computeUserStats(
       const allTotals = Object.values(playerTotals);
       const minTotal = Math.min(...allTotals);
 
-      if (userTotal === minTotal && allTotals.filter(t => t === minTotal).length === 1) {
+      const result = settled.get(round.id);
+      totalMoneyWon += result?.money.totals.get(userPlayerId) ?? 0;
+      const won = result?.main
+        ? result.main.winnerIds.includes(userPlayerId)
+        : userTotal === minTotal && allTotals.filter(t => t === minTotal).length === 1;
+
+      if (won) {
         matchesWon++;
         currentStreak++;
         longestWinStreak = Math.max(longestWinStreak, currentStreak);
-        if (round.stakes) {
-          const otherPlayers = Object.keys(playerTotals).length - 1;
-          const payout = (round.stakes as number) * otherPlayers;
-          totalMoneyWon += payout;
-        }
       } else {
         currentStreak = 0;
       }
@@ -229,7 +266,7 @@ export async function computeUserStats(
   }
 
   return {
-    holesWon, holesPlayed, matchesWon, matchesPlayed, totalMoneyWon,
+    holesWon, holesPlayed, matchesWon, matchesPlayed, totalMoneyWon: Math.round(totalMoneyWon * 100) / 100,
     bestCourse, hotHole, roundsPlayed: roundIds.length,
     scoreDistribution,
     avgScore: scoredHoles > 0 ? totalStrokesVsPar / scoredHoles : null,

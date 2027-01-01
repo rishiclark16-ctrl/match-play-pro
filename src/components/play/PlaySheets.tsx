@@ -173,6 +173,37 @@ export function StakeSheet({ open, onOpenChange, title, unit, current, onPick }:
   );
 }
 
+/** A player's handicap. A plus handicap is typed with the plus: "+2". */
+export function HandicapSheet({ open, onOpenChange, name, current, onPick }: {
+  open: boolean; onOpenChange: (o: boolean) => void; name: string; current: number | null;
+  onPick: (handicap: number | null) => void;
+}) {
+  const [typed, setTyped] = useState('');
+  useEffect(() => { if (open) setTyped(current == null ? '' : current < 0 ? `+${-current}` : String(current)); }, [open, current]);
+  const text = typed.trim().replace(',', '.');
+  const value = text.startsWith('+') ? -Number(text.slice(1)) : Number(text);
+  const valid = text !== '' && text !== '+' && Number.isFinite(value) && value >= -10 && value <= 54;
+  return (
+    <SheetShell open={open} onOpenChange={onOpenChange} title={`${name} handicap`}>
+      <label className="block text-[13px] font-semibold text-muted-foreground mb-1.5" htmlFor="player-handicap">Handicap index</label>
+      <div className="flex gap-2">
+        <input
+          id="player-handicap" inputMode="text" value={typed} onChange={e => setTyped(e.target.value)} placeholder="12.4"
+          className={cn(fdInput, 'flex-1 tabular-nums')}
+        />
+        <button
+          disabled={!valid} onClick={() => onPick(Math.round(value * 10) / 10)}
+          className="h-12 rounded-[14px] bg-primary px-5 text-[16px] font-bold text-primary-foreground disabled:opacity-40"
+        >
+          Use it
+        </button>
+      </div>
+      {text !== '' && !valid && <p className="mt-2 text-[13px] font-semibold text-loss">Between +10 and 54</p>}
+      <button onClick={() => onPick(null)} className="mt-4 w-full h-11 text-[15px] font-semibold text-foreground">No handicap, no strokes</button>
+    </SheetShell>
+  );
+}
+
 /** Two teams of two: tap a partner for the first player. */
 export function TeamSheet({ open, onOpenChange, title, players, onPick }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string;

@@ -108,7 +108,7 @@ const BASE_CASES: EvalCase[] = [
     id: 'skins-sonoma', catalog: ['skins'],
     text: 'Sonoma Golf Club from the blues with Jack, Jim and Tim, skins $5 a hole',
     expect: { players: FOUR, games: [{ type: 'skins', stake: 5 }], course: { query: 'sonoma golf club', tee: 'blue' } },
-    engine: { games: [{ type: 'skins', stakes: 5, carryover: false }] },
+    engine: { games: [{ type: 'skins', stakes: 5, carryover: true }] },
   },
   {
     id: 'skins-carry-words', catalog: ['skins'],
@@ -162,8 +162,8 @@ const BASE_CASES: EvalCase[] = [
     id: 'nassau-555-presses', catalog: ['nassau', 'auto_press'],
     text: '5-5-5 with auto presses, me Jim and Tim',
     expect: { players: ['Jim', 'Tim'], games: [{ type: 'nassau', stake: 5, autoPress: true }] },
-    // Three players: everyone plays everyone (custom engine), presses only work with two.
-    engine: { games: [{ type: 'custom', stakes: 5 }] },
+    // Three players: each pair plays its own Nassau, presses included.
+    engine: { games: [{ type: 'nassau', stakes: 5, autoPress: true }] },
   },
   {
     id: 'nassau-press-2-down', catalog: ['nassau', 'auto_press'],
@@ -381,7 +381,7 @@ const BASE_CASES: EvalCase[] = [
     id: 'combo-nassau-skins', catalog: ['nassau', 'skins'],
     text: '$5 nassau and $2 skins with carryovers, me Jack Jim and Tim',
     expect: { players: FOUR, games: [{ type: 'nassau', stake: 5 }, { type: 'skins', stake: 2, carryover: true }] },
-    engine: { games: [{ type: 'custom', stakes: 5 }, { type: 'skins', stakes: 2, carryover: true }] },
+    engine: { games: [{ type: 'nassau', stakes: 5 }, { type: 'skins', stakes: 2, carryover: true }] },
   },
   {
     id: 'combo-shared-amount', catalog: ['nassau', 'skins'],

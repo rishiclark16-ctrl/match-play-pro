@@ -7,14 +7,9 @@ import { useRounds } from '@/hooks/useRounds';
 import { ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useSupabaseRound } from '@/hooks/useSupabaseRound';
 import { PlayerWithScores } from '@/types/golf';
-import {
-  calculatePlayingHandicap,
-  getStrokesPerHole,
-  calculateTotalNetStrokes,
-  getManualStrokesPerHole,
-  calculateMatchPlayStrokes,
-  buildMatchPlayStrokesMap,
-} from '@/lib/handicapUtils';
+import { strokesForGame } from '@/lib/games/gameStrokes';
+import { usesCurrentRules } from '@/lib/games/rules';
+import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
 import { calculateMatchPlay } from '@/lib/games/matchPlay';
 import { isCustomPrimitive } from '@/types/houseGame';
 import { cn } from '@/lib/utils';
@@ -69,90 +64,7 @@ export default function Leaderboard() {
       return [];
     }
 
-    // Check if this is a 2-player match play scenario for differential strokes
-    const isMatchPlay = round.matchPlay || round.games?.some(g => g.type === 'match' || g.type === 'nassau');
-    const isTwoPlayerMatch = isMatchPlay && supabasePlayers.length === 2;
-    const isManualMode = round.handicapMode === 'manual';
-
-    // For 2-player match play, calculate differential strokes
-    let matchPlayStrokesMap: Map<string, Map<number, number>> | undefined;
-    const totalCoursePar = round.holeInfo.reduce((sum, h) => sum + h.par, 0);
-
-    if (isTwoPlayerMatch) {
-      const [p1, p2] = supabasePlayers;
-      const matchInfo = calculateMatchPlayStrokes(
-        { id: p1.id, name: p1.name, handicap: p1.handicap, manualStrokes: p1.manualStrokes },
-        { id: p2.id, name: p2.name, handicap: p2.handicap, manualStrokes: p2.manualStrokes },
-        round.slope || 113,
-        round.holes,
-        isManualMode ? 'manual' : 'auto',
-        round.rating,
-        totalCoursePar
-      );
-      matchPlayStrokesMap = buildMatchPlayStrokesMap(matchInfo, round.holeInfo);
-    }
-
-    return supabasePlayers.map(player => {
-      const playerScores = supabaseScores.filter(s => s.playerId === player.id);
-      const totalStrokes = playerScores.reduce((sum, s) => sum + s.strokes, 0);
-
-      const totalRelativeToPar = playerScores.reduce((sum, s) => {
-        const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-        return sum + (s.strokes - (hole?.par || 4));
-      }, 0);
-
-      let playingHandicap: number | undefined;
-      let strokesPerHole: Map<number, number> | undefined;
-      let totalNetStrokes: number | undefined;
-      let netRelativeToPar: number | undefined;
-
-      // Use match play differential strokes if applicable
-      if (matchPlayStrokesMap) {
-        strokesPerHole = matchPlayStrokesMap.get(player.id);
-        playingHandicap = strokesPerHole
-          ? Array.from(strokesPerHole.values()).reduce((sum, s) => sum + s, 0)
-          : 0;
-        totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
-        const totalPar = playerScores.reduce((sum, s) => {
-          const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-          return sum + (hole?.par || 4);
-        }, 0);
-        netRelativeToPar = totalNetStrokes - totalPar;
-      } else if (isManualMode) {
-        // Manual mode for non-match-play: use manually entered strokes
-        playingHandicap = player.manualStrokes ?? 0;
-        strokesPerHole = getManualStrokesPerHole(playingHandicap, round.holeInfo);
-        totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
-        const totalPar = playerScores.reduce((sum, s) => {
-          const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-          return sum + (hole?.par || 4);
-        }, 0);
-        netRelativeToPar = totalNetStrokes - totalPar;
-      } else if (player.handicap !== undefined && player.handicap !== null) {
-        // Auto mode for non-match-play: calculate from handicap index and course slope
-        playingHandicap = calculatePlayingHandicap(player.handicap, round.slope || 113, round.holes, round.rating, totalCoursePar);
-        strokesPerHole = getStrokesPerHole(playingHandicap, round.holeInfo);
-        totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
-        const totalPar = playerScores.reduce((sum, s) => {
-          const hole = round.holeInfo.find(h => h.number === s.holeNumber);
-          return sum + (hole?.par || 4);
-        }, 0);
-        netRelativeToPar = totalNetStrokes - totalPar;
-      }
-
-      return {
-        ...player,
-        scores: playerScores,
-        totalStrokes,
-        totalRelativeToPar,
-        holesPlayed: playerScores.length,
-        playingHandicap,
-        strokesPerHole,
-        totalNetStrokes,
-        netRelativeToPar,
-        manualStrokes: player.manualStrokes,
-      };
-    });
+    return buildPlayersWithScores(round, supabasePlayers, supabaseScores);
   }, [round, supabasePlayers, supabaseLoading, supabaseRound, supabaseScores, getPlayersWithScores]);
 
   const hasHandicaps = playersWithScores.some(p => p.playingHandicap !== undefined && p.playingHandicap > 0);
@@ -171,20 +83,18 @@ export default function Leaderboard() {
   const matchPlayStatus = useMemo(() => {
     if (!round?.matchPlay || playersWithScores.length !== 2) return null;
 
-    // Build strokes map for match play calculation
-    const strokesMap = new Map<string, Map<number, number>>();
-    playersWithScores.forEach(p => {
-      if (p.strokesPerHole) {
-        strokesMap.set(p.id, p.strokesPerHole);
-      }
-    });
+    const match = round.games?.find(g => g.type === 'match');
+    // Rounds from before 3.10 show the strokes they were scored with.
+    const strokesMap = match && usesCurrentRules(match)
+      ? strokesForGame(match, playersWithScores, round.holeInfo)
+      : new Map(playersWithScores.flatMap(p => (p.strokesPerHole ? [[p.id, p.strokesPerHole] as const] : [])));
 
     // Use the proper match play calculation with net scores
     const result = calculateMatchPlay(
       supabaseScores,
       playersWithScores,
       round.holeInfo,
-      strokesMap.size > 0 ? strokesMap : undefined,
+      strokesMap?.size ? strokesMap : undefined,
       round.holes
     );
 

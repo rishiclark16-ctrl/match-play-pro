@@ -2,7 +2,10 @@ import type { GameConfig } from '@/types/golf';
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { buildGamesFromToggles } from '@/lib/buildGamesFromToggles';
+import { applyRuleOptions, DEFAULT_RULE_OPTIONS, type RuleOptions } from '@/lib/games/ruleOptions';
+import { missingHandicaps } from '@/lib/missingHandicaps';
+import { holesToPlay } from '@/lib/holesToPlay';
+import { buildGamesFromToggles, matchTeams } from '@/lib/buildGamesFromToggles';
 import { generateId } from '@/types/golf';
 import type { Course, HoleInfo, Team, TeeSet } from '@/types/golf';
 import type { PersonalGameFormat } from '@/types/houseGame';
@@ -87,6 +90,9 @@ interface StartRoundInputs {
   ghostPrimitiveActive: boolean;
   ghostName: string;
   ghostHandicap: number | undefined;
+  ruleOptions?: RuleOptions;
+  /** Called instead of starting when strokes matter and someone has no handicap. */
+  onMissingHandicap?: (names: string[]) => void;
 }
 
 interface UseStartRoundArgs {
@@ -123,14 +129,18 @@ export function useStartRound({ createRound }: UseStartRoundArgs): UseStartRound
     setIsCreating(true);
 
     try {
-      const holeInfo: HoleInfo[] = inputs.selectedCourse.holes.slice(0, inputs.holeCount);
+      const holeInfo: HoleInfo[] = holesToPlay(inputs.selectedCourse.holes, inputs.holeCount as 9 | 18);
       const validPlayerList = inputs.players.filter(p => p.name.trim());
+      if (inputs.matchPlay && inputs.matchPlayFormat === 'fourball' && validPlayerList.length >= 3
+        && matchTeams(validPlayerList, inputs.matchPlayTeamA, inputs.matchPlayTeamB).some(team => !team.length)) {
+        toast.error('Put at least one player on each team');
+        return;
+      }
 
       // Cast to bypass HouseGame vs PersonalGameFormat surface mismatch — runtime
       // only reads `activePrimitives` which both shapes have.
-      const { games, hasHouseGame } = buildGamesFromToggles({
+      const built = buildGamesFromToggles({
         validPlayerCount: validPlayerList.length,
-        holeCount: inputs.holeCount,
         validPlayers: validPlayerList.map(p => ({ id: p.id, name: p.name })),
         matchPlay: inputs.matchPlay,
         matchPlayFormat: inputs.matchPlayFormat,
@@ -152,6 +162,13 @@ export function useStartRound({ createRound }: UseStartRoundArgs): UseStartRound
         selectedPersonalFormat: inputs.selectedPersonalFormat,
         generateId,
       });
+      const { hasHouseGame } = built;
+      const games = applyRuleOptions(built.games, inputs.ruleOptions ?? DEFAULT_RULE_OPTIONS);
+      const missing = inputs.handicapMode === 'auto' ? missingHandicaps(validPlayerList, games) : [];
+      if (missing.length && inputs.onMissingHandicap) {
+        inputs.onMissingHandicap(missing.map(p => p.name.trim().split(' ')[0]));
+        return;
+      }
 
       const roundPlayers: RoundPlayer[] = inputs.players
         .filter(p => p.name.trim())

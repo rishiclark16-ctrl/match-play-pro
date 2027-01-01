@@ -12,6 +12,9 @@ import {
 } from '@/lib/handicapUtils';
 import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
 import { gameIsNet } from '@/lib/games/net';
+import { strokesForGame } from '@/lib/games/gameStrokes';
+import { mainGameResult } from '@/lib/games/mainGame';
+import { usesCurrentRules } from '@/lib/games/rules';
 import { buildConfig } from '@/engine/HouseGameEngine';
 
 type HouseGameConfig = ReturnType<typeof buildConfig>;
@@ -30,6 +33,8 @@ export interface RoundCompletePlayersState {
   matchPlayResult: MatchPlayResult | null;
   sortedPlayers: PlayerWithScores[];
   winner: PlayerWithScores | undefined;
+  /** Winners of the main game (none = it ended level). Undefined: the scores decide. */
+  winners: PlayerWithScores[] | undefined;
   hasTie: boolean;
   ghostPlayerIds: Set<string>;
 }
@@ -54,6 +59,7 @@ interface UseRoundCompletePlayersArgs {
   round: Round | null;
   rawPlayers: Player[];
   rawScores: Score[];
+  presses?: Press[];
   useNetScoring: boolean;
 }
 
@@ -69,6 +75,7 @@ export function useRoundCompletePlayers({
   round,
   rawPlayers,
   rawScores,
+  presses,
   useNetScoring,
 }: UseRoundCompletePlayersArgs): RoundCompletePlayersState {
   // Same builder as the live scorecard, so net games get the same per-hole strokes.
@@ -102,6 +109,9 @@ export function useRoundCompletePlayers({
   const matchPlayResult = useMemo((): MatchPlayResult | null => {
     const matchGame = round?.games?.find(g => g.type === 'match' && g.matchPlayFormat !== 'fourball');
     if (!round || (!round.matchPlay && !matchGame) || playersWithScores.length !== 2) return null;
+    if (matchGame && usesCurrentRules(matchGame)) {
+      return calculateMatchPlay(rawScores, playersWithScores, round.holeInfo, strokesForGame(matchGame, playersWithScores, round.holeInfo), round.holes);
+    }
     const net = matchGame ? gameIsNet(matchGame) : useNetScoring;
     return calculateMatchPlay(
       rawScores,
@@ -122,15 +132,28 @@ export function useRoundCompletePlayers({
     });
   }, [playersWithScores, useNetScoring]);
 
+  // Rule 9: the main game decides who won.
+  const main = useMemo(
+    () => (round && rawPlayers.length > 1
+      ? mainGameResult(round, computeRoundMoney({ round, players: rawPlayers, scores: rawScores, presses })) : null),
+    [round, rawPlayers, rawScores, presses],
+  );
+  const winners = useMemo(
+    () => (main ? playersWithScores.filter(p => main.winnerIds.includes(p.id)) : undefined),
+    [main, playersWithScores],
+  );
+
   // Determine winner - use match play result if match play is enabled
   const winner = useMemo(() => {
+    if (winners?.length) return winners[0];
     if (matchPlayResult?.winnerId) {
       return playersWithScores.find(p => p.id === matchPlayResult.winnerId) || sortedPlayers[0];
     }
     return sortedPlayers[0];
-  }, [matchPlayResult, playersWithScores, sortedPlayers]);
+  }, [winners, matchPlayResult, playersWithScores, sortedPlayers]);
 
   const hasTie = useMemo(() => {
+    if (winners) return winners.length === 0;
     if (matchPlayResult) {
       return matchPlayResult.matchStatus === 'halved';
     }
@@ -139,7 +162,7 @@ export function useRoundCompletePlayers({
       return (sortedPlayers[0]?.totalNetStrokes ?? 0) === (sortedPlayers[1]?.totalNetStrokes ?? 0);
     }
     return sortedPlayers[0]?.totalStrokes === sortedPlayers[1]?.totalStrokes;
-  }, [matchPlayResult, sortedPlayers, useNetScoring]);
+  }, [winners, matchPlayResult, sortedPlayers, useNetScoring]);
 
   // Ghost player ids (used for filtering settlements)
   const ghostPlayerIds = useMemo(
@@ -153,6 +176,7 @@ export function useRoundCompletePlayers({
     matchPlayResult,
     sortedPlayers,
     winner,
+    winners,
     hasTie,
     ghostPlayerIds,
   };

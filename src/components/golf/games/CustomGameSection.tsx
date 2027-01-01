@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { GameConfig, HoleInfo, PlayerWithScores, Score } from '@/types/golf';
 import { settleCustomGame } from '@/lib/games/custom/engine';
 import { describeSpec } from '@/lib/games/custom/describe';
-import { strokesFromPlayers } from '@/lib/games/custom/round';
+import { strokesForGame } from '@/lib/games/gameStrokes';
 import { cn } from '@/lib/utils';
 import { LiveDot } from './shared';
 import { formatMoney } from '@/lib/formatMoney';
@@ -25,7 +25,7 @@ export function CustomGameSection({ game, players, scores, holeInfo }: {
   const { result, money } = useMemo(() => {
     const { result, transfers } = settleCustomGame({
       spec, playerIds: players.map(p => p.id), scores, holeInfo,
-      strokes: strokesFromPlayers(players), stake: game.stakes, final: false,
+      strokes: strokesForGame({ ...game, useNet: true }, players, holeInfo), stake: game.stakes, final: false,
     });
     const money: Record<string, number> = {};
     for (const t of transfers) {
@@ -33,7 +33,7 @@ export function CustomGameSection({ game, players, scores, holeInfo }: {
       money[t.to] = (money[t.to] ?? 0) + t.amount;
     }
     return { result, money };
-  }, [spec, players, scores, holeInfo, game.stakes]);
+  }, [spec, players, scores, holeInfo, game]);
 
   const rules = describeSpec(spec, firstName, game.stakes);
   const unit = spec.scoring === 'holes' ? 'holes' : 'pts';

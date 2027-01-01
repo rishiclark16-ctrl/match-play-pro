@@ -101,7 +101,7 @@ export function WolfSection({
               className={optionCheckbox}
               onCheckedChange={checked => onWolfCarryoverChange(checked === true)}
             />
-            <label htmlFor="wolfcarryover">Carryovers (pushes roll over)</label>
+            <label htmlFor="wolfcarryover">A tied hole doubles the next one</label>
           </div>
           <div className={ruleNote}>
             Partners: 2 points a man • Lone wolf: 4 from each • Blind wolf: 8 from each.

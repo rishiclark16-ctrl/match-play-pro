@@ -7,7 +7,8 @@ export interface RoundDataForStats {
   id: string;
   course_name: string | null;
   games: Array<{ type: string }>;
-  stakes: number | null;
+  /** What the user won or lost in the round, from settle-up. */
+  payout?: number;
   /** The player-record ID for the current user in this round */
   user_player_id: string;
   scores: Array<{
@@ -97,16 +98,8 @@ export function computeAllTimeStats(
     }
 
     // ── bestPayout ──
-    // Solo rounds (no games configured) can't produce a payout — skip.
-    const hasBettingGame = Array.isArray(round.games) && round.games.length > 0;
-    if (hasBettingGame && userTotal === minTotal && allTotals.filter(t => t === minTotal).length === 1) {
-      if (round.stakes) {
-        const otherPlayers = Object.keys(playerTotals).length - 1;
-        const payout = (round.stakes as number) * otherPlayers;
-        if (!bestPayout || payout > bestPayout.amount) {
-          bestPayout = { amount: payout, courseName: round.course_name || 'Unknown' };
-        }
-      }
+    if (round.payout && round.payout > 0 && round.payout > (bestPayout?.amount ?? 0)) {
+      bestPayout = { amount: round.payout, courseName: round.course_name || 'Unknown' };
     }
   });
 

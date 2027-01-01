@@ -89,10 +89,9 @@ describe('buildGamesFromToggles', () => {
     });
 
     // calculateNassau settles only two players.
-    it('plays a 3+ player Nassau as everyone against everyone', () => {
-      const { games } = buildGamesFromToggles({ ...baseArgs, validPlayerCount: 4, nassauEnabled: true, nassauStakes: '5' });
-      expect(games[0]).toMatchObject({ type: 'custom', stakes: 5, useNet: true });
-      expect(games[0].spec?.segments.map(x => x.label)).toEqual(['Front', 'Back', 'Total']);
+    it('keeps a 3+ player Nassau a Nassau, with presses (each pair plays its own)', () => {
+      const { games } = buildGamesFromToggles({ ...baseArgs, validPlayerCount: 4, nassauEnabled: true, nassauStakes: '5', nassauAutoPress: true });
+      expect(games[0]).toMatchObject({ type: 'nassau', stakes: 5, useNet: true, autoPress: true });
       const two = buildGamesFromToggles({ ...baseArgs, validPlayerCount: 2, nassauEnabled: true, nassauStakes: '5' });
       expect(two.games[0]).toMatchObject({ type: 'nassau', stakes: 5, useNet: true });
     });

@@ -138,6 +138,7 @@ export default function RoundComplete() {
     matchPlayResult,
     sortedPlayers,
     winner,
+    winners,
     hasTie,
     ghostPlayerIds,
   } = useRoundCompletePlayers({
@@ -301,6 +302,7 @@ export default function RoundComplete() {
         {winner && (
           <WinnerCard
             winner={winner}
+            winners={winners}
             hasTie={hasTie}
             sortedPlayers={sortedPlayers}
             round={round}
@@ -393,6 +395,7 @@ export default function RoundComplete() {
         matchPlayResult={matchPlayResult}
         skinsResult={gameResults?.skinsResult}
         nassauResult={gameResults?.nassauResult}
+        nassauPairs={gameResults?.nassauPairs}
       />
     </div>
   );

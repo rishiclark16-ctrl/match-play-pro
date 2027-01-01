@@ -97,7 +97,8 @@ function planFor(c: (typeof CASES)[number]): RoundPlan {
       query: notARound ? null : e.course ? e.course.query ?? null : 'Test Golf Club', tee: e.course?.tee ?? null,
       holes: e.course?.holes ?? null, nine: e.course?.nine ?? null,
     },
-    players: (e.players ?? []).map(name => ({ name, handicap: null })),
+    // Handicaps given, so these cases test the games. The missing-handicap question has its own tests.
+    players: (e.players ?? []).map(name => ({ name, handicap: 12 })),
     userPlaying: e.userPlaying ?? true,
     userHandicap: e.userHandicap ?? null,
     games: (e.games ?? []).map(g => toPlanGame('oneOf' in g ? g.oneOf[0] : g)),

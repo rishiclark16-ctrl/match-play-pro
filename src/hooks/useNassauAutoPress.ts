@@ -1,16 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { checkAutoPress } from '@/lib/games/nassau';
+import { computeRoundMoney, lastHoleOf } from '@/lib/games/roundMoney';
+import { usesCurrentRules } from '@/lib/games/rules';
 import { sendPushToProfiles } from '@/lib/pushUtils';
-import type { Press, PlayerWithScores, GameConfig, Score } from '@/types/golf';
+import type { Press, PlayerWithScores, Round, Score } from '@/types/golf';
 
 interface UseNassauAutoPressArgs {
-  round: {
-    id: string;
-    holes: number;
-    games?: GameConfig[];
-    presses?: Press[];
-  } | null;
+  round: Round | null | undefined;
   roundScores: Score[];
   playersWithScores: PlayerWithScores[];
   onAddPress: (press: Press) => void;
@@ -34,11 +31,40 @@ export function useNassauAutoPress({
   onAddPress,
   enabled = true,
 }: UseNassauAutoPressArgs): void {
+  // Under the 3.10 rules presses are worked out from the card, so there is nothing to
+  // save: this only tells the group when a score starts a new one.
+  const known = useRef<{ roundId: string; keys: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!round || !enabled || !playersWithScores.length) return;
+    const game = round.games?.find(g => usesCurrentRules(g) && (g.type === 'house' || (g.type === 'nassau' && g.autoPress)));
+    if (!game) return;
+    const { results } = computeRoundMoney({ round, players: playersWithScores, scores: roundScores, throughHole: lastHoleOf(round), live: true });
+    const pairs = (game.type === 'house' ? results.houseGameResult?.nassauPairs : results.nassauPairs) ?? [];
+    const presses = pairs.flatMap(p => p.bets.filter(b => b.pressedBy).map(b => ({ ...b, key: `${p.players.join()}:${b.from}` })));
+    const before = known.current?.roundId === round.id ? known.current.keys : null;
+    known.current = { roundId: round.id, keys: new Set(presses.map(p => p.key)) };
+    if (!before) return; // opening the round is not news
+    for (const press of presses.filter(p => !before.has(p.key))) {
+      const name = (playersWithScores.find(p => p.id === press.pressedBy)?.name || 'Player').split(' ')[0];
+      toast.info(`${name} presses from hole ${press.from}`, { description: `$${game.stakes}, to hole ${press.to}`, duration: 4000 });
+      const profileIds = playersWithScores.flatMap(p => (p.profileId ? [p.profileId] : []));
+      if (profileIds.length) {
+        sendPushToProfiles({
+          profileIds,
+          title: 'New press ⛳',
+          body: `${name} presses: $${game.stakes} from hole ${press.from}`,
+          data: { roundId: round.id, route: `/round/${round.id}` },
+          type: 'pressTriggered',
+        });
+      }
+    }
+  }, [round, roundScores, playersWithScores, enabled]);
+
   useEffect(() => {
     if (!round || !enabled) return;
 
     const nassauGame = round.games?.find(g => g.type === 'nassau');
-    if (!nassauGame || !nassauGame.autoPress) return;
+    if (!nassauGame || !nassauGame.autoPress || usesCurrentRules(nassauGame)) return;
     if (playersWithScores.length !== 2) return;
 
     // Build strokes map if using net scoring

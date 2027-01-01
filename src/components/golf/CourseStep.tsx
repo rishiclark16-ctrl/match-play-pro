@@ -1,3 +1,4 @@
+import { holesToPlay } from '@/lib/holesToPlay';
 import { motion } from 'framer-motion';
 import { Check, Loader2, MapPin } from 'lucide-react';
 import { CourseSearch } from '@/components/golf/CourseSearch';
@@ -40,8 +41,9 @@ export function CourseStep({
   onHoleCountChange,
   onCreateCourse,
 }: CourseStepProps) {
-  const holesLabel = selectedCourse ? selectedCourse.holes.length : holeCount;
-  const par = selectedCourse ? selectedCourse.holes.reduce((sum, h) => sum + h.par, 0) : 0;
+  const card = selectedCourse ? holesToPlay(selectedCourse.holes, holeCount) : [];
+  const holesLabel = selectedCourse ? card.length : holeCount;
+  const par = selectedCourse ? card.reduce((sum, h) => sum + h.par, 0) : 0;
   const holeOptions = [
     { value: 9 as const, label: '9 holes' },
     { value: 18 as const, label: '18 holes' },

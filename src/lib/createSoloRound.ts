@@ -1,3 +1,4 @@
+import { holesToPlay } from '@/lib/holesToPlay';
 import type { Course, HoleInfo } from '@/types/golf';
 
 interface CreateRoundParams {
@@ -55,7 +56,7 @@ export async function createSoloRound({
   createRound,
 }: SoloRoundArgs): Promise<SoloRoundOutcome | SoloRoundFailure> {
   try {
-    const holeInfo: HoleInfo[] = selectedCourse.holes.slice(0, holeCount);
+    const holeInfo: HoleInfo[] = holesToPlay(selectedCourse.holes, holeCount as 9 | 18);
     const soloName = (profile?.full_name?.trim()) || 'Me';
     const result = await createRound({
       courseId: selectedCourse.id,

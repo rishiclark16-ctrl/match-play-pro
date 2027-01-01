@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { AlertCircle, ChevronRight, Crown, Flag, Info, Loader2, Pencil, UserRound, WifiOff } from 'lucide-react';
+import { RuleOptionsCard } from '@/components/golf/RuleOptionsCard';
+import { formatHandicap } from '@/lib/handicapUtils';
 import { cn } from '@/lib/utils';
 import { fdPrimaryCta, fdCard } from '@/components/golf/setupStyles';
 import { CtaFooter, SectionLabel } from '@/components/golf/setupUi';
@@ -13,7 +15,7 @@ import { describeSpec } from '@/lib/games/custom/describe';
 import type { FriendLike } from '@/lib/roundPlan/names';
 import type { DraftFix, DraftNote, PlanGameType, UnsupportedReason } from '@/lib/roundPlan/types';
 import type { GameConfig } from '@/types/golf';
-import { CourseSheet, FriendSheet, StakeSheet, TeamSheet, TeeSheet } from './PlaySheets';
+import { CourseSheet, FriendSheet, HandicapSheet, StakeSheet, TeamSheet, TeeSheet } from './PlaySheets';
 
 /** A row of one-tap fixes; the first is the suggested one. */
 export function FixChips({ fixes, onFix, tone = 'loss' }: { fixes: DraftFix[]; onFix: (f: DraftFix) => void; tone?: 'loss' | 'neutral' }) {
@@ -87,7 +89,8 @@ type SheetState =
   | null | 'tee' | 'course'
   | { friend: string; current: string | null }
   | { stake: string }
-  | { teams: string };
+  | { teams: string }
+  | { handicap: string };
 
 function gameDetail(g: GameConfig, names: Map<string, string>): string | null {
   const bits: string[] = [];
@@ -125,6 +128,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
       case 'edit': onEdit(); break;
       case 'course': setSheet('course'); break;
       case 'stake': if (f.target) setSheet({ stake: f.target }); break;
+      case 'handicap': setSheet({ handicap: f.target ?? '' }); break;
       case 'teams': if (f.target) setSheet({ teams: f.target }); break;
       case 'paywall': setPaywallFor('More players'); break;
       case 'builder': navigate('/my-formats/new', { state: { prefillDescription: f.target ?? '' } }); break;
@@ -133,6 +137,7 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
   };
   const stakeSheet = sheet && typeof sheet === 'object' && 'stake' in sheet ? gameForKey(sheet.stake, draft.games, draft.gameKeys) : null;
   const teamsSheet = sheet && typeof sheet === 'object' && 'teams' in sheet ? gameForKey(sheet.teams, draft.games, draft.gameKeys) : null;
+  const handicapOf = sheet && typeof sheet === 'object' && 'handicap' in sheet ? draft.players.find(p => p.spoken.toLowerCase() === sheet.handicap) : undefined;
   const ready = canTeeOff(draft);
   const firstNames = new Map(draft.players.map(p => [p.key, p.name.split(' ')[0]]));
   const loc = draft.course?.candidate.location;
@@ -210,7 +215,13 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
                       {p.saidAs && ` · you said “${p.saidAs}”`}
                     </span>
                   </button>
-                  <span className="text-[15px] font-bold tabular-nums text-foreground">{p.handicap != null ? p.handicap : '–'}</span>
+                  <button
+                    onClick={() => setSheet({ handicap: p.spoken.toLowerCase() })}
+                    aria-label={`${p.name}: ${p.handicap != null ? `handicap ${formatHandicap(p.handicap)}` : 'no handicap'}. Change it`}
+                    className="min-h-[44px] min-w-[44px] text-right text-[15px] font-bold tabular-nums text-primary underline decoration-primary/30 underline-offset-4"
+                  >
+                    {p.handicap != null ? formatHandicap(p.handicap) : 'Add'}
+                  </button>
                 </div>
                 {p.alternatives.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-2 pl-[52px]">
@@ -278,6 +289,8 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
           </div>
         </section>
 
+        <RuleOptionsCard types={draft.games.map(g => g.type)} value={draft.ruleOptions} onChange={rules => onUpdate({ rules })} />
+
         <NotSetUp notes={draft.notes} onFix={runFix} />
 
         {/* Decided for you */}
@@ -340,6 +353,13 @@ export function PlayReview({ draft, friends, creating, failure, onUpdate, onEdit
           open onOpenChange={o => !o && setSheet(null)} title={`${teamsSheet.name} teams`}
           players={draft.players.map(p => ({ key: p.key, name: p.name }))}
           onPick={teams => { const k = sheet.teams; setSheet(null); onUpdate({ teamsFor: { [k]: teams } }); }}
+        />
+      )}
+      {handicapOf && (
+        <HandicapSheet
+          open onOpenChange={o => !o && setSheet(null)} name={handicapOf.kind === 'you' ? 'Your' : `${handicapOf.name.split(' ')[0]}'s`}
+          current={handicapOf.handicap}
+          onPick={h => { const k = handicapOf.spoken.toLowerCase(); setSheet(null); onUpdate({ handicapFor: { [k]: h } }); }}
         />
       )}
       <PaywallModal open={!!paywallFor} onOpenChange={o => !o && setPaywallFor(null)} feature={paywallFor ? GAME_LABEL[paywallFor as PlanGameType] ?? paywallFor : undefined} />

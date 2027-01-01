@@ -85,7 +85,7 @@ export function SixesSection({
               className={stakeInput}
               min={1}
             />
-            <span className={stakeSuffix}>per point</span>
+            <span className={stakeSuffix}>a man, each six holes</span>
           </div>
           <div className={ruleNote}>
             H1-6: AB vs CD · H7-12: AC vs BD · H13-18: AD vs BC

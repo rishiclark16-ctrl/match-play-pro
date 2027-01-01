@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { createPress } from '@/lib/games/nassau';
+import { usesCurrentRules } from '@/lib/games/rules';
 import type { Press, PlayerWithScores, GameConfig } from '@/types/golf';
 
 interface UseBirdiePressArgs {
@@ -39,7 +40,8 @@ export function useBirdiePress({
     if (!round || !houseGameConfig) return;
     if (houseGameConfig.pressRules.trigger !== 'birdie') return;
     const houseGame = round.games?.find(g => g.type === 'house');
-    if (!houseGame) return;
+    // Under the 3.10 rules the presses come from the card (lib/games/pairs.ts).
+    if (!houseGame || usesCurrentRules(houseGame)) return;
     const stakes = houseGame.stakes || 1;
     const existingPresses = round.presses || [];
     if (existingPresses.length >= 3) return;

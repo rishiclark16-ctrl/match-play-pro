@@ -1,5 +1,7 @@
 import { Round, Player, Score, Press, PlayerWithScores } from '@/types/golf';
 import { GameResults } from '@/hooks/useGameResults';
+import { PairBetsSection } from '../games/PairBetsSection';
+import { nassauLines } from '@/lib/games/nassauLines';
 import { MatchPlayResult } from '@/lib/games/matchPlay';
 import { DashboardSkinsCard } from './DashboardSkinsCard';
 import { DashboardNassauCard } from './DashboardNassauCard';
@@ -35,7 +37,19 @@ export function DashboardGames({ round, players, gameResults, matchPlayResult }:
         <DashboardSkinsCard result={gameResults.skinsResult} />
       )}
 
-      {gameResults?.nassauResult && (
+      {gameResults?.matchPairs && (
+        <div className="bg-white rounded-2xl border border-border/40 p-4">
+          <PairBetsSection title="Match play" net={false} players={players}
+            pairs={gameResults.matchPairs.map(p => ({ players: p.players, lines: [{ label: 'Match', text: p.result.holesPlayed ? p.result.statusText : 'Not played' }] }))} />
+        </div>
+      )}
+      {gameResults?.nassauPairs && (
+        <div className="bg-white rounded-2xl border border-border/40 p-4">
+          <PairBetsSection title="Nassau" net={false} players={players}
+            pairs={gameResults.nassauPairs.map(p => ({ players: p.players, lines: nassauLines(p, players) }))} />
+        </div>
+      )}
+      {gameResults?.nassauResult && !gameResults.nassauPairs && (
         <DashboardNassauCard result={gameResults.nassauResult} players={players} />
       )}
 

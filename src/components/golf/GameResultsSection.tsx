@@ -3,6 +3,7 @@ import { Player } from '@/types/golf';
 import { GameResults } from '@/hooks/useGameResults';
 import { CollapsibleResults, ResultsCard } from './results/resultsUi';
 import { moneyClass } from './results/resultsFormat';
+import { nassauLines } from '@/lib/games/nassauLines';
 import { formatMoney } from '@/lib/formatMoney';
 
 interface GameResultsSectionProps {
@@ -34,6 +35,15 @@ function Line({ label, detail, value, valueClass }: { label: string; detail?: st
   );
 }
 
+function PairLine({ names, value }: { names: string[]; value: string }) {
+  return (
+    <div className="flex items-center gap-3 px-4 min-h-[40px]">
+      <span className="text-[14px] text-muted-foreground flex-1">{names.join(' v ')}</span>
+      <span className="text-[14px] font-semibold text-foreground text-right">{value}</span>
+    </div>
+  );
+}
+
 export function GameResultsSection({
   gameResults,
   players,
@@ -41,12 +51,14 @@ export function GameResultsSection({
   onToggle,
 }: GameResultsSectionProps) {
   const hasResults =
-    gameResults.skinsResult || gameResults.nassauResult || gameResults.wolfStandings;
+    gameResults.skinsResult || gameResults.nassauResult || gameResults.nassauPairs || gameResults.matchPairs || gameResults.wolfStandings;
 
   if (!hasResults) return null;
 
   const nameOf = (id: string | null | undefined) =>
     id ? players.find(p => p.id === id)?.name ?? 'Unknown' : 'Tied';
+
+  const firstName = (id: string) => nameOf(id).split(' ')[0];
 
   return (
     <CollapsibleResults title="Games" isOpen={isOpen} onToggle={onToggle}>
@@ -64,7 +76,26 @@ export function GameResultsSection({
         </GameCard>
       )}
 
-      {gameResults.nassauResult && (
+      {gameResults.matchPairs && (
+        <GameCard title="Match play" meta="Each pair">
+          {gameResults.matchPairs.map(p => (
+            <PairLine key={p.players.join()} names={p.players.map(firstName)} value={p.result.holesPlayed ? p.result.statusText : 'Not played'} />
+          ))}
+        </GameCard>
+      )}
+
+      {gameResults.nassauPairs && (
+        <GameCard title="Nassau" meta={players.length > 2 ? 'Each pair' : 'Winner'}>
+          {gameResults.nassauPairs.map(p => (
+            <div key={p.players.join()}>
+              {players.length > 2 && <p className="px-4 pt-2 text-[14px] font-semibold text-foreground">{p.players.map(firstName).join(' v ')}</p>}
+              {nassauLines(p, players).map(l => <PairLine key={l.label} names={[l.label]} value={l.text} />)}
+            </div>
+          ))}
+        </GameCard>
+      )}
+
+      {gameResults.nassauResult && !gameResults.nassauPairs && (
         <GameCard title="Nassau" meta="Winner">
           {([
             ['Front 9', gameResults.nassauResult.front9.winnerId],

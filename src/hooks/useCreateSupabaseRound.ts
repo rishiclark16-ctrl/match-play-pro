@@ -6,6 +6,7 @@ import { captureException } from '@/lib/sentry';
 import { calculatePlayingHandicap, getStrokesPerHole } from '@/lib/handicapUtils';
 import { sendPushToProfiles } from '@/lib/pushUtils';
 import { capture } from '@/lib/posthog';
+import { stampRules } from '@/lib/games/rules';
 import { remapTeamPlayerIds } from '@/lib/remapTeamIds';
 
 interface CreateRoundInput {
@@ -67,7 +68,7 @@ export function useCreateSupabaseRound() {
     const playerIds = input.players.map(() => crypto.randomUUID());
     const idMap = new Map<string, string>();
     input.players.forEach((p, i) => { if (p.localId) idMap.set(p.localId, playerIds[i]); });
-    const games = remapTeamPlayerIds(input.games, idMap);
+    const games = stampRules(remapTeamPlayerIds(input.games, idMap));
 
     try {
       // Check if any games are stableford
@@ -120,7 +121,7 @@ export function useCreateSupabaseRound() {
         id: playerIds[index],
         round_id: roundId,
         name: p.name,
-        handicap: p.handicap || null,
+        handicap: p.handicap ?? null,
         manual_strokes: p.manualStrokes ?? 0,
         team_id: p.teamId || null,
         order_index: index,
@@ -159,7 +160,7 @@ export function useCreateSupabaseRound() {
 
             for (const gp of insertedPlayers) {
               const playingHcp = gp.handicap
-                ? calculatePlayingHandicap(gp.handicap, slope, input.holes)
+                ? calculatePlayingHandicap(gp.handicap, slope, input.holes, input.rating, input.holeInfo.reduce((sum, h) => sum + h.par, 0))
                 : 0;
               const strokesMap = getStrokesPerHole(playingHcp, input.holeInfo);
 

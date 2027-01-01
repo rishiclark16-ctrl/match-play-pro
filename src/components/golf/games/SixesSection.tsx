@@ -1,5 +1,6 @@
 import { Users } from 'lucide-react';
-import { PlayerWithScores } from '@/types/golf';
+import { GameConfig, PlayerWithScores } from '@/types/golf';
+import { usesCurrentRules } from '@/lib/games/rules';
 import { SixesResult } from '@/lib/games/sixes';
 import { cn } from '@/lib/utils';
 import { LiveDot, NetBadge } from './shared';
@@ -10,17 +11,18 @@ export function SixesSection({
   sixesResult,
   players,
 }: {
-  sixesGame: { stakes: number; useNet?: boolean };
+  sixesGame: GameConfig;
   sixesResult: SixesResult;
   players: PlayerWithScores[];
 }) {
+  const perHole = !usesCurrentRules(sixesGame) || sixesGame.sixesPayout === 'per_hole';
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <LiveDot />
           <span className="text-[15px] font-semibold text-[#0F1F17]">
-            Sixes ${sixesGame.stakes}/pt
+            Sixes ${sixesGame.stakes} {perHole ? 'a hole up' : 'a six'}
           </span>
           {sixesGame.useNet && <NetBadge />}
         </div>
@@ -100,7 +102,7 @@ export function SixesSection({
                 {standing.playerName.split(' ')[0]}
               </p>
               <p className="text-[12px] text-[#5A6B61]">
-                {standing.segmentsWon} seg · {standing.totalHolesWon} holes
+                {standing.segmentsWon} {standing.segmentsWon === 1 ? 'six' : 'sixes'} · {standing.totalHolesWon} holes
               </p>
             </div>
             <span

@@ -83,6 +83,8 @@ export interface RoundMoneyInput {
   propBets?: PropBet[];
   /** Live view through this hole. Omitted = the final settlement. */
   throughHole?: number;
+  /** Show who is ahead even once the last hole is reached (the cards during a round). */
+  live?: boolean;
 }
 
 export interface RoundMoney {
@@ -134,7 +136,7 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
   const holeInfo = round.holeInfo ?? [];
   const lastHole = lastHoleOf(round);
   const throughHole = Math.min(input.throughHole ?? lastHole, lastHole);
-  const final = throughHole >= lastHole;
+  const final = throughHole >= lastHole && !input.live;
   const holesInRound: 9 | 18 = (holeInfo.length > 0 && holeInfo.length <= 9) || round.holes === 9 ? 9 : 18;
 
   const players = buildPlayersWithScores(round, input.players, input.scores);

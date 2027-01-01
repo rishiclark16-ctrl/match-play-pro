@@ -3,6 +3,9 @@ import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { Mic } from 'lucide-react';
 import { PlayerCard } from '@/components/golf/PlayerCard';
 import { GamesSection } from '@/components/golf/GamesSection';
+import { withHoleStrokes } from '@/lib/games/gameStrokes';
+import { gameIsNet } from '@/lib/games/net';
+import { usesCurrentRules } from '@/lib/games/rules';
 import { fourballOptions } from '@/lib/games/matchPlay';
 import { LiveLeaderboard } from '@/components/golf/LiveLeaderboard';
 import { MoneyTracker } from '@/components/golf/MoneyTracker';
@@ -50,7 +53,7 @@ export function ScorecardBody({
         {playoffHole === 0 && (
           <LayoutGroup>
             <AnimatePresence mode="popLayout">
-              {playersWithScores.map((player, index) => {
+              {withHoleStrokes(round, playersWithScores).map((player, index) => {
                 const holeScore = player.scores.find(s => s.holeNumber === currentHole)?.strokes;
                 return (
                   <motion.div
@@ -91,8 +94,8 @@ export function ScorecardBody({
           <div className="pt-3">
             <LiveLeaderboard
               ref={leaderboardRef}
-              players={playersWithScores}
-              useNetScoring={round.matchPlay || round.games?.some(g => g.useNet) || false}
+              players={withHoleStrokes(round, playersWithScores)}
+              useNetScoring={matchGame && usesCurrentRules(matchGame) ? gameIsNet(matchGame) : round.matchPlay || round.games?.some(g => g.useNet) || false}
               isMatchPlay={round.matchPlay}
               holeInfo={round.holeInfo}
               scores={roundScores}

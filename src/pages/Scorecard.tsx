@@ -39,6 +39,7 @@ import { Press, PlayerWithScores, GameConfig, BingoBangoHoleResult } from '@/typ
 import { sendPushToProfiles } from '@/lib/pushUtils';
 import { sendRoundCompletionNotifications as sendRoundCompletionNotificationsImpl } from '@/lib/roundCompletionNotifier';
 import { useScoreEntry } from '@/hooks/useScoreEntry';
+import { withHoleStrokes } from '@/lib/games/gameStrokes';
 import { useNassauAutoPress } from '@/hooks/useNassauAutoPress';
 import { useBirdiePress } from '@/hooks/useBirdiePress';
 import { useFinishRound } from '@/hooks/useFinishRound';
@@ -614,7 +615,7 @@ export default function Scorecard() {
       <HandicapStrokesSheet
         open={showHandicapSheet}
         onClose={() => setShowHandicapSheet(false)}
-        players={playersWithScores}
+        players={withHoleStrokes(round, playersWithScores)}
         holeInfo={round.holeInfo}
         totalHoles={round.holes}
         handicapMode={round.handicapMode ?? 'auto'}
