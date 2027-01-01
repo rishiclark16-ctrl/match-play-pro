@@ -21,11 +21,15 @@ tags: [social, safety]
     visible: ".*\\+\\$22.*"
     timeout: 20000
 # Results show the Watch Party card when the round had chat.
+# Centre it: a card that is only just on screen sits behind the fixed bottom bar
+# and the tap misses. The card previews the first message, so wait for a button
+# only the chat has.
 - scrollUntilVisible:
-    element: ".*Watch Party.*"
-- tapOn: ".*Watch Party.*"
+    element: ".*Read the full chat.*"
+    centerElement: true
+- tapOn: ".*Read the full chat.*"
 - extendedWaitUntil:
-    visible: ".*You owe me twenty, loser.*"
+    visible: "More options for Jack's message"
     timeout: 15000
 - takeScreenshot: 24-watch-party
 - tapOn: "More options for Jack's message"

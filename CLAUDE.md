@@ -908,6 +908,7 @@ Phase P3.35 (deleting asks first; version 3.9) — 2026-12-25, branch `claude/co
 - `MARKETING_VERSION` 3.9 (App + MatchWatch). PR #73 (tournaments) also sets 3.9.
 - Tests: "deleting asks first" in `tests/qa/overlays.spec.ts` ("Keep it" sends no DELETE; confirming does), both phones.
 - Maestro passed 23/23 on the PR, but the job failed saving its results: flow names become folder names, so they can't contain `: " < > | * ?`. Renamed flow 24.
+- Flow 24 also failed now and then (here and on PR #73's branch): it tapped the Watch Party card while the results page's fixed bottom bar covered it, then mistook the card's message preview for the chat. It now centres the card (`centerElement`) and waits for a button only the chat has.
 
 ## V2 Feature Status
 | Feature | Status | Notes |
