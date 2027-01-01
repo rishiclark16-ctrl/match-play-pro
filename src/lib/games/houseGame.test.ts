@@ -152,3 +152,15 @@ describe('house game engine: doubled-hole warnings', () => {
     expect(warnings).toContain('Doubled holes apply to per-hole bets; Nassau is not doubled.');
   });
 });
+
+describe('house game: skins with carryovers', () => {
+  it('a tied skin carries over at full value, as the rule describes', () => {
+    // $5 skins, two players: tie hole 1, A wins hole 2, tie the rest. A wins both skins.
+    const scores = Array.from({ length: 18 }, (_, i) => i + 1).flatMap(holeNumber => [
+      { id: `a${holeNumber}`, roundId: 'r', playerId: 'A', holeNumber, strokes: holeNumber === 2 ? 3 : 4 },
+      { id: `b${holeNumber}`, roundId: 'r', playerId: 'B', holeNumber, strokes: 4 },
+    ]) as Parameters<typeof calculateHouseGame>[0];
+    const r = calculateHouseGame(scores, [A, B], course(18), config(['format_skins', 'carryover_skins_halved'], { unitValue: 5 }), 113, 18);
+    expect(r.skinsResult!.standings.map(s => s.earnings)).toEqual([10, -10]);
+  });
+});

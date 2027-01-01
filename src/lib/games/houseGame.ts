@@ -185,11 +185,12 @@ export function calculateHouseGame(
       players,
       lastHoleNumber,
       config.unitValue,
-      true, // Skins always carry over; carryoverSkinsHalved is a modifier, not the toggle
+      true, // Skins always carry over
       strokesMap,
       config.carryoverCap,
       config.carryoverJackpot18,
-      config.carryoverSkinsHalved,
+      // `carryover_skins_halved` means "skins carry on halved (tied) holes", not half value.
+      false,
       useBack9Only ? 10 : 1,
     );
     // A skin won on a doubled hole (with anything carried onto it) pays its multiplier.

@@ -598,6 +598,33 @@ export type Database = {
           },
         ]
       }
+      profile_contacts: {
+        Row: {
+          email: string | null
+          paypal_email: string | null
+          phone: string | null
+          profile_id: string
+          push_token: string | null
+          updated_at: string
+        }
+        Insert: {
+          email?: string | null
+          paypal_email?: string | null
+          phone?: string | null
+          profile_id: string
+          push_token?: string | null
+          updated_at?: string
+        }
+        Update: {
+          email?: string | null
+          paypal_email?: string | null
+          phone?: string | null
+          profile_id?: string
+          push_token?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1344,6 +1371,18 @@ export type Database = {
       can_edit_round: {
         Args: { check_round_id: string; check_user_id: string }
         Returns: boolean
+      }
+      find_profiles_by_contact: {
+        Args: { p_emails: string[]; p_phones: string[] }
+        Returns: {
+          id: string
+          full_name: string | null
+          avatar_url: string | null
+          handicap: number | null
+          friend_code: string | null
+          matched_email: string | null
+          matched_phone: string | null
+        }[]
       }
       finish_round: { Args: { p_round_id: string }; Returns: boolean }
       list_open_seats: {

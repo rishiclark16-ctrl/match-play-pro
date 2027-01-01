@@ -4,6 +4,7 @@ import { useFriends } from './useFriends';
 
 const mockSupabaseClient = {
   from: vi.fn(),
+  rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
   channel: vi.fn(() => ({
     on: vi.fn().mockReturnThis(),
     subscribe: vi.fn().mockReturnThis(),
@@ -369,22 +370,12 @@ describe('useFriends', () => {
 
   describe('sendFriendRequestByEmail', () => {
     it('should normalize email to lowercase', async () => {
-      let capturedEmail = '';
-
       mockSupabaseClient.from.mockImplementation((table: string) => {
         if (table === 'profiles') {
           return {
             select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockImplementation((col: string, val: string) => {
-                if (col === 'email') {
-                  capturedEmail = val;
-                  return {
-                    maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-                  };
-                }
-                return {
-                  single: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } }),
-                };
+              eq: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } }),
               }),
               in: vi.fn().mockResolvedValue({ data: [], error: null }),
             }),
@@ -412,7 +403,17 @@ describe('useFriends', () => {
 
       await result.current.sendFriendRequestByEmail('TEST@EXAMPLE.COM');
 
-      expect(capturedEmail).toBe('test@example.com');
+      expect(mockSupabaseClient.rpc).toHaveBeenCalledWith('find_profiles_by_contact', {
+        p_emails: ['test@example.com'],
+        p_phones: [],
+      });
+    });
+
+    it('should not guess when more than one person matches', async () => {
+      mockSupabaseClient.rpc.mockResolvedValueOnce({ data: [{ id: 'a' }, { id: 'b' }], error: null });
+      const { result } = renderHook(() => useFriends());
+      const response = await result.current.sendFriendRequestByEmail('shared@test.com');
+      expect(response).toEqual({ success: false, error: 'More than one person matches. Ask for their friend code.' });
     });
 
     it('should return error when email not found', async () => {

@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Contacts } from '@capacitor-community/contacts';
 import { supabase } from '@/integrations/supabase/client';
+import { findProfilesByContact, type ContactMatch } from '@/lib/findProfilesByContact';
 
 // Contact Picker API result type (Web Contacts API)
 interface WebContact {
@@ -92,16 +93,7 @@ export function useContacts() {
     const allEmails = deviceContacts.flatMap(c => c.emails);
     const allPhones = deviceContacts.flatMap(c => c.phones);
 
-    // Query profiles that match any email or phone
-    const { data: matchedProfiles, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, full_name, avatar_url, handicap, friend_code, email, phone')
-      .or(`email.in.(${allEmails.map(e => `"${e}"`).join(',')}),phone.in.(${allPhones.join(',')})`)
-      .neq('id', currentUserId);
-
-    if (profileError) {
-      // Error handled
-    }
+    const matchedProfiles = await findProfilesByContact(allEmails, allPhones);
 
     // Get current friendships
     const { data: friendships } = await supabase
@@ -116,13 +108,16 @@ export function useContacts() {
     });
 
     // Create a map for quick lookup
-    type ProfileType = NonNullable<typeof matchedProfiles>[number];
-    const profileByEmail = new Map<string, ProfileType>();
-    const profileByPhone = new Map<string, ProfileType>();
+    const profileByEmail = new Map<string, ContactMatch>();
+    const profileByPhone = new Map<string, ContactMatch>();
 
-    matchedProfiles?.forEach(p => {
-      if (p.email) profileByEmail.set(p.email.toLowerCase(), p);
-      if (p.phone) profileByPhone.set(p.phone.replace(/\D/g, ''), p);
+    // If two people share an email or phone we can't tell who the contact is, so skip it.
+    const isOnlyMatch = (p: ContactMatch) => !matchedProfiles.some(
+      o => o.id !== p.id && o.matched_email === p.matched_email && o.matched_phone === p.matched_phone,
+    );
+    matchedProfiles.filter(isOnlyMatch).forEach(p => {
+      if (p.matched_email) profileByEmail.set(p.matched_email, p);
+      if (p.matched_phone) profileByPhone.set(p.matched_phone, p);
     });
 
     const matched: MatchedContact[] = [];
@@ -130,7 +125,7 @@ export function useContacts() {
     const matchedContactIds = new Set<string>();
 
     deviceContacts.forEach(contact => {
-      let matchedProfile: ProfileType | undefined;
+      let matchedProfile: ContactMatch | undefined;
 
       // Try to match by email first
       for (const email of contact.emails) {

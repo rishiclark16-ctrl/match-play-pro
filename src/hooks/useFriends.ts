@@ -9,6 +9,7 @@ import {
   formatResetTime,
 } from '@/lib/rateLimiter';
 import { normalizePhone } from '@/lib/validation';
+import { findProfilesByContact } from '@/lib/findProfilesByContact';
 import { blockedIdsFor, loadBlockedUsers } from './useModeration';
 
 export interface Friend {
@@ -343,14 +344,11 @@ export function useFriends() {
       // Normalize email to lowercase
       const normalizedEmail = email.toLowerCase().trim();
 
-      // Find user by email in profiles
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, full_name')
-        .eq('email', normalizedEmail)
-        .maybeSingle();
-
-      if (profileError) throw profileError;
+      const matches = await findProfilesByContact([normalizedEmail], []);
+      if (matches.length > 1) {
+        return { success: false, error: 'More than one person matches. Ask for their friend code.' };
+      }
+      const [profile] = matches;
 
       if (!profile) {
         return { success: false, error: 'No user found with that email' };
@@ -376,27 +374,11 @@ export function useFriends() {
     }
 
     try {
-      // Normalize phone to digits only — matches how profiles.phone is stored
-      const normalizedPhone = normalizePhone(phone);
-
-      // Find user by phone in profiles (try both with and without formatting)
-      const { data: profiles, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, full_name, phone')
-        .not('phone', 'is', null);
-
-      if (profileError) throw profileError;
-
-      // Find matching phone (normalize stored phones too)
-      const matchingProfile = profiles?.find((p) => {
-        const storedPhone = normalizePhone(p.phone);
-        if (!storedPhone || !normalizedPhone) return false;
-        return (
-          storedPhone === normalizedPhone ||
-          storedPhone.endsWith(normalizedPhone) ||
-          normalizedPhone.endsWith(storedPhone)
-        );
-      });
+      const matches = await findProfilesByContact([], [normalizePhone(phone)]);
+      if (matches.length > 1) {
+        return { success: false, error: 'More than one person matches. Ask for their friend code.' };
+      }
+      const [matchingProfile] = matches;
 
       if (!matchingProfile) {
         return { success: false, error: 'No user found with that phone number' };
@@ -499,26 +481,26 @@ export function useFriends() {
     if (!rateLimitResult.allowed) return [];
 
     try {
-      // Search by name OR email prefix (e.g. "rishiclark16" matches email)
-      // Normalize query for phone matching (digits only — matches stored form)
+      // Names match on any part. Emails and phones are private, so they only match in full.
       const phoneQuery = normalizePhone(query);
-      const isPhoneLike = /^\d{3,}$/.test(phoneQuery);
+      const isEmail = query.includes('@');
+      const isPhone = phoneQuery.length >= 7 && /^[\d\s()+.-]+$/.test(query);
 
-      let orFilter = `full_name.ilike.%${query}%,email.ilike.${query}%`;
-      if (isPhoneLike) {
-        orFilter += `,phone.ilike.%${phoneQuery}%`;
-      }
+      const [byName, byContact] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, full_name, handicap, avatar_url, friend_code')
+          .ilike('full_name', `%${query}%`)
+          .neq('id', user.id)
+          .limit(10),
+        isEmail || isPhone
+          ? findProfilesByContact(isEmail ? [query.toLowerCase()] : [], isPhone ? [phoneQuery] : []).catch(() => [])
+          : Promise.resolve([]),
+      ]);
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, handicap, avatar_url, friend_code, email, phone')
-        .or(orFilter)
-        .neq('id', user.id)
-        .limit(10);
+      const data = [...byContact, ...(byName.data ?? [])];
 
-      if (error || !data) return [];
-
-      // Deduplicate by id (in case both name and email match)
+      // Deduplicate by id (in case both name and contact match)
       const seen = new Set<string>();
       return data.filter(d => {
         if (seen.has(d.id) || blockedIdsFor(user.id).has(d.id)) return false;

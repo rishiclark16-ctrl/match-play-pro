@@ -903,6 +903,15 @@ Phase P3.34 (Maestro flows, tournament note) — 2026-12-24, PR #77 (merged with
 - **Maestro 22 settle-up + 24 watch-party report (red since at least 2026-12-22):** the tap opened the live round (`Sonoma GC.*` must start the label; the History card is read as "Final · 18 holes · Sonoma GC…"). They now scroll to History and tap the last `.*Sonoma GC.*`. Score-entry and offline-fallback failures in the first run were one-off ("Couldn't load this round" from the fake backend; passed on re-run).
 - **Not done: tournament push notifications.** Left for PR #73 (Tournaments v2 + v3, another session), whose migration is already in prod; a push would need `push_allowed_recipients` to allow the tournament creator, which isn't a friend/co-player of other groups.
 
+Phase P3.35 (urgent fixes from the whole-app review) — 2027-01-01, on `claude/urgent-fixes`, **not merged, migration not applied**:
+- **Order matters: apply the migration first, then ship the app.** The new app reads `profile_contacts`. Installed builds keep working after the migration, except finding friends by email, phone or contacts, and the Profile screen shows those two fields blank until they update.
+- **Migration `20270101000000_private_contacts_friends_group_money`:** `email`, `phone`, `paypal_email`, `push_token` move from `profiles` to `profile_contacts` (owner-only). Triggers move anything older builds or `handle_new_user` still write to `profiles`. Never read those columns from `profiles`. Friend requests are insert-as-`pending` only and accept-by-recipient only. Group ledger and settlement writes need group membership; settlements must be positive and between two people.
+- **Finding people by email/phone:** `lib/findProfilesByContact.ts` → RPC `find_profiles_by_contact` (exact match; a phone may miss its country code on one side; max 500 each per call and 10,000 lookups per person per day; blocked people excluded; more than one match is refused, not guessed). Name search no longer matches part of an email or phone.
+- **Group tab:** `netBalanceOf` in `useGroupLedger.ts` (same code as the native branch). Settling used to double the debt. Production had no settlement rows, so there is nothing to clean up. This replaces the "may be backwards" data note in P3.33.
+- **House skins:** `carryover_skins_halved` means "carry on halved holes", so carried skins are now worth full value.
+- **Native branch:** `features/friends/contacts.ts`, `features/social/friends.ts` and `features/profile/useProfileForm.ts` still read email/phone from `profiles`; switch them to the two paths above before release.
+- **Checks:** 1759 unit + 3 page, typecheck 133, lint 0 errors (10 warnings). The migration was tested on a local Postgres built from `supabase/migrations/`, 42 access checks (not on production or a device).
+
 ## V2 Feature Status
 | Feature | Status | Notes |
 |---------|--------|-------|
