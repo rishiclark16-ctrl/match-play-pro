@@ -16,10 +16,37 @@ export function calculateCourseHandicap(
   return Math.round(base + ratingAdjustment);
 }
 
+/** A par this low is a nine-hole card (full courses start around par 54). */
+const isNineHolePar = (par: number) => par <= 45;
+
 /**
- * Calculate Playing Handicap (for 18 holes)
- * For 9 holes, we use half the handicap
+ * Course handicap for the round's holes, before rounding.
+ *
+ * The rating and par on a round don't always cover the same number of holes: a
+ * 9-hole round stores the tee's 18-hole rating (72) beside the par of nine holes (36),
+ * and reading "rating minus par" straight off that gave every player with a handicap
+ * about 18 extra strokes. Both are put on the same footing first, then scaled to the
+ * holes being played.
  */
+export function exactCourseHandicap(
+  handicapIndex: number,
+  slopeRating: number = 113,
+  holes: 9 | 18 = 18,
+  courseRating?: number,
+  par?: number
+): number {
+  const base = (handicapIndex * slopeRating) / 113;
+  let adjustment = 0;
+  if (courseRating && par) {
+    // No real course rates 40% above or 30% below its own par.
+    const rating = courseRating > par * 1.4 ? courseRating / 2 : courseRating < par * 0.7 ? courseRating * 2 : courseRating;
+    const parHoles = isNineHolePar(par) ? 9 : 18;
+    adjustment = (rating - par) * (holes / parHoles);
+  }
+  return (holes === 9 ? base / 2 : base) + adjustment;
+}
+
+/** Calculate Playing Handicap: the course handicap for 9 or 18 holes, rounded once. */
 export function calculatePlayingHandicap(
   handicapIndex: number,
   slopeRating: number = 113,
@@ -27,11 +54,8 @@ export function calculatePlayingHandicap(
   courseRating?: number,
   par?: number
 ): number {
-  const courseHandicap = calculateCourseHandicap(handicapIndex, slopeRating, courseRating, par);
-  // For 9 holes: USGA recommends using the 9-hole course rating/slope if available.
-  // We approximate by halving the 18-hole course handicap — accurate when the 9-hole
-  // slope/rating equals half the 18-hole values, which is the common case.
-  return holes === 9 ? Math.round(courseHandicap / 2) : courseHandicap;
+  // `|| 0` turns -0 into 0.
+  return Math.round(exactCourseHandicap(handicapIndex, slopeRating, holes, courseRating, par)) || 0;
 }
 
 /**

@@ -1,6 +1,8 @@
-import type { Round, Player, Score, GameConfig } from '@/types/golf';
+import type { Round, Player, PlayerWithScores, Score, GameConfig } from '@/types/golf';
 import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
+import { strokesForGame } from './gameStrokes';
 import { gameIsNet } from './net';
+import { usesCurrentRules } from './rules';
 import { resolveWolfResults } from './wolf';
 
 /**
@@ -15,19 +17,11 @@ import { resolveWolfResults } from './wolf';
 export function withWolfResults<R extends Round | null>(round: R, players: Player[], scores: Score[]): R {
   if (!round || !round.games?.some(isWolfWithPicks)) return round;
 
-  let strokes: Map<string, Map<number, number>> | undefined;
-  const strokesMap = () => {
-    if (strokes) return strokes;
-    strokes = new Map();
-    for (const p of buildPlayersWithScores(round, players, scores)) {
-      if (p.strokesPerHole) strokes.set(p.id, p.strokesPerHole);
-    }
-    return strokes;
-  };
+  let built: PlayerWithScores[] | undefined;
 
   const games = round.games.map(g => {
     if (!isWolfWithPicks(g)) return g;
-    const net = gameIsNet(g) ? strokesMap() : undefined;
+    const net = gameIsNet(g) ? strokesForGame(g, built ??= buildPlayersWithScores(round, players, scores), round.holeInfo ?? []) : undefined;
     const { results } = resolveWolfResults({
       picks: g.wolfPicks ?? [],
       players,
@@ -36,6 +30,7 @@ export function withWolfResults<R extends Round | null>(round: R, players: Playe
       carryover: g.carryover ?? false,
       strokesPerHole: net && net.size > 0 ? net : undefined,
       blindMultiplier: g.blindWolfMultiplier ?? 2,
+      tiesMultiply: usesCurrentRules(g),
     });
     return { ...g, wolfResults: results };
   });

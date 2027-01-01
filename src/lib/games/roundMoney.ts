@@ -10,7 +10,9 @@
  * - Players and their per-hole handicap strokes come from `buildPlayersWithScores`
  *   (shared with the live scorecard), incl. differential strokes in a 2-player match.
  * - A game is net when `gameIsNet(game)` (`game.useNet === true`). Custom games use
- *   their own spec's `net` flag.
+ *   their own spec's `net` flag. Each game's strokes come from `strokesForGame`.
+ * - The rules a game is played under are on the game (`rules.ts`): one set up before
+ *   3.10 keeps its old rules, so a finished round shows what people settled.
  * - Match play is a flat stake on the match; fourball uses the team options and
  *   `fourballMoney`; custom games settle through the custom engine; skins refund
  *   unresolved carryovers; a snake is a penalty prop bet.
@@ -24,8 +26,10 @@ import type { PropBet } from '@/types/betting';
 import { buildPlayersWithScores } from '@/lib/buildPlayersWithScores';
 import { buildScoringConfig } from '@/lib/houseGame/engine';
 import { logger } from '@/lib/logger';
-import { gameIsNet } from './net';
-import { calculateSkins, type SkinsResult, type StrokesPerHoleMap } from './skins';
+import { strokesForGame } from './gameStrokes';
+import { settleNassau, settleSinglesMatch, nassauResultOf, type MatchPair, type NassauPair } from './pairs';
+import { roundUsesCurrentRules, usesCurrentRules } from './rules';
+import { calculateSkins, type SkinsResult } from './skins';
 import { calculateNassau, type NassauResult } from './nassau';
 import {
   calculateFourballMatchPlay, calculateMatchPlay, fourballMoney, fourballOptions, type MatchPlayResult,
@@ -37,9 +41,8 @@ import { calculateDefender, type DefenderResult } from './defender';
 import { calculateSixes, type SixesResult } from './sixes';
 import { calculateHouseGame, type HouseGameResult } from './houseGame';
 import { settleCustomGame } from './custom/engine';
-import { strokesFromPlayers } from './custom/round';
 import {
-  houseGamePayments, nassauPayments, netPayments, propBetPayments, singlesMatchPayments, skinsPayments,
+  houseGamePayments, nassauPayments, netPayments, payingPropBets, propBetPayments, singlesMatchPayments, skinsPayments,
   standingsPayments, vegasPayments, wolfPayments, type NetSettlement, type Payment,
 } from './moneyLedger';
 
@@ -64,6 +67,10 @@ export interface GameResults {
   sixesResult?: SixesResult;
   houseGameResult?: HouseGameResult;
   matchResult?: MatchPlayResult;
+  /** Nassau under the 3.10 rules: every pair's bets and presses. */
+  nassauPairs?: NassauPair[];
+  /** A singles match with three or more: every pair's match. */
+  matchPairs?: MatchPair[];
 }
 
 export interface RoundMoneyInput {
@@ -133,9 +140,9 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
   const players = buildPlayersWithScores(round, input.players, input.scores);
   const scores = input.scores.filter(s => s.holeNumber <= throughHole);
   const presses = (input.presses ?? round.presses ?? []).filter(p => p.startHole <= throughHole);
-  const propBets = (input.propBets ?? []).filter(b => b.holeNumber <= throughHole);
-  const strokes: StrokesPerHoleMap = strokesFromPlayers(players);
-  const netFor = (g: GameConfig) => (gameIsNet(g) && strokes.size > 0 ? strokes : undefined);
+  const propBets = payingPropBets((input.propBets ?? []).filter(b => b.holeNumber <= throughHole), roundUsesCurrentRules(round));
+  const netFor = (g: GameConfig) => strokesForGame(g, players, holeInfo);
+  const names = new Map(players.map(p => [p.id, p.name]));
 
   const results: GameResults = {};
   const payments: GamePayment[] = [];
@@ -152,6 +159,15 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
         break;
       }
       case 'nassau': {
+        if (usesCurrentRules(g)) {
+          const { pairs, payments: list } = settleNassau({ game: g, players, scores, holeInfo, final, presses });
+          if (!results.nassauPairs) {
+            results.nassauPairs = pairs;
+            if (pairs.length === 1) results.nassauResult = nassauResultOf(pairs[0], list, names);
+          }
+          add('nassau', list);
+          break;
+        }
         // The Nassau calculator settles two players; 3+ is played as a custom game.
         const r = calculateNassau(scores, players, stakes, presses, holesInRound, netFor(g));
         results.nassauResult ??= r;
@@ -163,6 +179,11 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
           const r = calculateFourballMatchPlay(scores, players, holeInfo, netFor(g), holesInRound, g.matchPlayTeams, fourballOptions(g));
           results.matchResult ??= r;
           add('match', fourballMoney(g, r, final));
+        } else if (usesCurrentRules(g) && n >= 2) {
+          const { pairs, payments: list } = settleSinglesMatch({ game: g, players, scores, holeInfo, final, holes: holesInRound });
+          if (pairs.length === 1) results.matchResult ??= pairs[0].result;
+          else results.matchPairs ??= pairs;
+          add('match', list);
         } else if (n === 2) {
           const r = calculateMatchPlay(scores, players, holeInfo, netFor(g), holesInRound);
           results.matchResult ??= r;
@@ -182,7 +203,7 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
       }
       case 'vegas': {
         if (n === 4) {
-          const r = calculateVegas(scores, players, holeInfo, stakes, holeInfo.length, netFor(g), g.carryover ?? false);
+          const r = calculateVegas(scores, players, holeInfo, stakes, holeInfo.length, netFor(g), g.carryover ?? false, usesCurrentRules(g) && !g.netBirdies);
           results.vegasResult ??= r;
           add('vegas', vegasPayments(players, r));
         }
@@ -206,7 +227,10 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
       }
       case 'sixes': {
         if (n === 4) {
-          const r = calculateSixes(scores, players, holeInfo.length, stakes, netFor(g));
+          const r = calculateSixes(
+            scores, players, holeInfo.length, stakes, netFor(g),
+            usesCurrentRules(g) && g.sixesPayout !== 'per_hole' ? { per: 'segment', final } : { per: 'per_hole' },
+          );
           results.sixesResult ??= r;
           add('sixes', fromStandings(r));
         }
@@ -215,7 +239,10 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
       case 'custom': {
         if (!g.spec) break;
         const { transfers } = settleCustomGame({
-          spec: g.spec, playerIds: players.map(p => p.id), scores, holeInfo, strokes, stake: stakes, final,
+          spec: g.spec, playerIds: players.map(p => p.id), scores, holeInfo, stake: stakes, final,
+          // The spec decides net or gross (and quota needs the strokes either way).
+          strokes: strokesForGame({ ...g, useNet: true }, players, holeInfo),
+          payDecided: usesCurrentRules(g),
         });
         add('custom', transfers);
         break;
@@ -226,6 +253,7 @@ export function computeRoundMoney(input: RoundMoneyInput): RoundMoney {
           const r = calculateHouseGame(
             scores, players, holeInfo, buildScoringConfig(g.activePrimitives), round.slope ?? 113, holesInRound,
             g.bbbResults?.filter(b => b.holeNumber <= throughHole),
+            usesCurrentRules(g) ? { final } : undefined,
           );
           results.houseGameResult ??= r;
           add('houseGame', houseGamePayments(r));

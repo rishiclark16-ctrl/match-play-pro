@@ -51,6 +51,17 @@ export interface GameConfig {
   matchPayout?: MatchPayout;     // Match Play fourball: stake on the match (default) or per hole/point up
   spec?: GameSpec;               // Custom game (type === 'custom'): the rule set, scored by lib/games/custom
   useNet?: boolean;              // Use handicap strokes for this game
+  /**
+   * Which scoring rules the game was set up under (lib/games/rules.ts). Stamped when a
+   * round is created. Missing = before 3.10: the game keeps the rules it was played
+   * with, so finished rounds never change.
+   */
+  rules?: number;
+  nassauScoring?: 'holes' | 'strokes'; // Nassau: won on holes (default) or total strokes
+  strokesFrom?: 'low' | 'full';  // Off the low player, or everyone's full handicap (default depends on the game)
+  handicapPct?: number;          // Share of handicap strokes played, default 100
+  netBirdies?: boolean;          // Birdie bonuses and Vegas flips use net birdies (default gross)
+  sixesPayout?: 'segment' | 'per_hole'; // Sixes: one bet per six holes (default) or per hole up
   blindWolfMultiplier?: number;  // Wolf: Blind Wolf point multiplier (default 2x)
   wolfResults?: WolfHoleResult[]; // Wolf: Results for each hole (derived from wolfPicks + scores when picks exist)
   wolfPicks?: WolfPick[];        // Wolf: the pick the scorekeeper recorded on each hole (source of truth)
@@ -200,6 +211,8 @@ export interface PlayerWithScores extends Player {
   holesPlayed: number;
   // Net score calculations (handicap-adjusted)
   playingHandicap?: number;
+  /** Course handicap before rounding. Percentages apply to this (docs/scoring-rules.md, rule 6). */
+  exactHandicap?: number;
   totalNetStrokes?: number;
   netRelativeToPar?: number;
   strokesPerHole?: Map<number, number>;

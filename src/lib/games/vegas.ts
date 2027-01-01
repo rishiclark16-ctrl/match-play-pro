@@ -63,6 +63,8 @@ export function calculateVegas(
   holesPlayed: number,
   strokesPerHole?: StrokesPerHoleMap,
   carryoverEnabled: boolean = false,
+  /** Birdies and eagles that flip and double are made without strokes (3.10 on). */
+  grossBirdies: boolean = false,
 ): VegasResult {
   const holeResults: VegasHoleResult[] = [];
 
@@ -95,10 +97,11 @@ export function calculateVegas(
     let teamBEagle = false;
 
     // Detect birdies and eagles per team
-    const teamABirdie = [netScores[0], netScores[1]].some(ns => ns < par);
-    const teamBBirdie = [netScores[2], netScores[3]].some(ns => ns < par);
-    const teamAHasEagle = [netScores[0], netScores[1]].some(ns => ns <= par - 2);
-    const teamBHasEagle = [netScores[2], netScores[3]].some(ns => ns <= par - 2);
+    const made = grossBirdies ? allFour.map(x => x!.strokes) : netScores;
+    const teamABirdie = [made[0], made[1]].some(ns => ns < par);
+    const teamBBirdie = [made[2], made[3]].some(ns => ns < par);
+    const teamAHasEagle = [made[0], made[1]].some(ns => ns <= par - 2);
+    const teamBHasEagle = [made[2], made[3]].some(ns => ns <= par - 2);
     const mutualBirdies = teamABirdie && teamBBirdie;
 
     // Birdie flip: when one team has a birdie and the other doesn't,

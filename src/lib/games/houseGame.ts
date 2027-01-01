@@ -16,6 +16,8 @@ import { calculateVegas, VegasResult } from './vegas';
 import { calculateNines, NinesResult } from './nines';
 import { calculateDefender, DefenderResult } from './defender';
 import { calculateSixes, SixesResult } from './sixes';
+import { fullStrokes, lowManStrokes } from './gameStrokes';
+import { nassauPair, nassauPairPayments, nassauResultOf, playerPairs, type NassauPair } from './pairs';
 
 export interface HouseGameHoleResult {
   holeNumber: number;
@@ -45,6 +47,8 @@ export interface HouseGameResult {
   // Subset results for implemented sub-games
   skinsResult?: ReturnType<typeof calculateSkins>;
   nassauResult?: ReturnType<typeof calculateNassau>;
+  /** 3.10 on: every pair's Nassau and its presses. */
+  nassauPairs?: NassauPair[];
   stablefordResult?: ReturnType<typeof calculateStableford>;
   rabbitResult?: RabbitResult;
   quotaResult?: QuotaResult;
@@ -132,6 +136,13 @@ export function calculateHouseGame(
   slopeRating = 113,
   totalHoles: 9 | 18 = 18,
   bbbResults?: BingoBangoHoleResult[],
+  /**
+   * Set for a game under the 3.10 rules: strokes come from the scorecard (typed-in
+   * strokes, tees and course rating included), a Nassau pays every pair and its presses,
+   * birdies are gross, a Quota covers the holes played and Sixes is one bet per six.
+   * `final` false is the live view.
+   */
+  current?: { final: boolean },
 ): HouseGameResult {
   const stubbedPrimitives: string[] = [];
   const cappedPlayerIds: string[] = [];
@@ -147,7 +158,11 @@ export function calculateHouseGame(
     };
   }
 
-  const strokesMap = buildStrokesMap(players, holeInfo, config, slopeRating, totalHoles);
+  const strokesMap = current
+    ? fullStrokes(players, holeInfo, config.handicapPct, config.handicapMaxCap)
+    : buildStrokesMap(players, holeInfo, config, slopeRating, totalHoles);
+  // Matches are played off the low man.
+  const matchStrokes = (side: Player[]) => lowManStrokes(side, holeInfo, config.handicapPct, config.handicapMaxCap);
 
   // ── Doubled holes ─────────────────────────────────────────────────────────
   // "Par 5s double" and "last hole doubles" multiply every per-hole bet on the hole:
@@ -205,7 +220,24 @@ export function calculateHouseGame(
 
   // ── Nassau ────────────────────────────────────────────────────────────────
   let nassauResult: ReturnType<typeof calculateNassau> | undefined;
-  if (config.nassau) {
+  let nassauPairs: NassauPair[] | undefined;
+  if (config.nassau && current) {
+    const holes = holeInfo.map(h => h.number).sort((a, b) => a - b);
+    const birdies = config.pressAutoBirdie
+      ? new Map(players.map(p => [p.id, new Set(scores
+        .filter(s => s.playerId === p.id && s.strokes < (parOf.get(s.holeNumber) ?? 0)).map(s => s.holeNumber))]))
+      : undefined;
+    nassauPairs = playerPairs(players).map(([a, b]) => nassauPair([a.id, b.id], scores, holes, matchStrokes([a, b]), {
+      scoring: 'holes', pressAt: config.pressAutoXDown, maxPresses: config.pressMaxPerRound, birdies,
+    }));
+    const payments = nassauPairs.flatMap(p => nassauPairPayments(p, config.unitValue, current.final));
+    for (const p of payments) {
+      playerEarnings[p.from] -= p.amount;
+      playerEarnings[p.to] += p.amount;
+    }
+    // One pair also has the front / back / overall card. Its money is counted above.
+    if (nassauPairs.length === 1) nassauResult = { ...nassauResultOf(nassauPairs[0], [], new Map()), settlements: [] };
+  } else if (config.nassau) {
     nassauResult = calculateNassau(
       scores,
       players,
@@ -250,7 +282,7 @@ export function calculateHouseGame(
     // birdieUnitBonus / eagleUnitBonus is the flat $ amount each other player pays the maker
     if (config.birdieUnitBonus > 0 || config.eagleUnitBonus > 0) {
       for (const s of holeScores) {
-        const netDiff = netScores[s.playerId] - hole.par;
+        const netDiff = (current ? s.strokes : netScores[s.playerId]) - hole.par;
         const otherCount = players.length - 1;
         if (netDiff === -1 && config.birdieUnitBonus > 0) {
           const perPlayer = config.birdieUnitBonus * mult;
@@ -339,7 +371,7 @@ export function calculateHouseGame(
   if (config.quota) {
     // Quota target already includes handicap (36 - Course Handicap), so use GROSS
     // Stableford points (no strokesMap) to avoid double-counting the handicap.
-    quotaResult = calculateQuota(scores, players, holeInfo, config.unitValue, undefined, slopeRating);
+    quotaResult = calculateQuota(scores, players, holeInfo, config.unitValue, undefined, slopeRating, undefined, undefined, current ? strokesMap : undefined);
     for (const standing of quotaResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
@@ -348,7 +380,7 @@ export function calculateHouseGame(
   // ── Vegas ─────────────────────────────────────────────────────────────────
   let vegasResult: VegasResult | undefined;
   if (config.vegas && players.length >= 4) {
-    vegasResult = calculateVegas(scores, players, holeInfo, config.unitValue, holeInfo.length, strokesMap);
+    vegasResult = calculateVegas(scores, players, holeInfo, config.unitValue, holeInfo.length, strokesMap, false, !!current);
     // Vegas earnings: team-based
     // Each hole's point difference counts at the hole's multiplier.
     if (vegasResult.holeResults.length > 0) {
@@ -399,7 +431,10 @@ export function calculateHouseGame(
   // ── Sixes (Round Robin) ──────────────────────────────────────────────────
   let sixesResult: SixesResult | undefined;
   if (config.sixes && players.length === 4) {
-    sixesResult = calculateSixes(scores, players, holeInfo.length, config.unitValue, strokesMap);
+    sixesResult = calculateSixes(
+      scores, players, holeInfo.length, config.unitValue, current ? matchStrokes(players) : strokesMap,
+      current ? { per: 'segment', final: current.final } : undefined,
+    );
     for (const standing of sixesResult.standings) {
       playerEarnings[standing.playerId] = (playerEarnings[standing.playerId] ?? 0) + standing.earnings;
     }
@@ -530,7 +565,7 @@ export function calculateHouseGame(
     summary.push('Loss cap applied');
   }
 
-  return { holeResults, standings, skinsResult, nassauResult, stablefordResult, rabbitResult, quotaResult, vegasResult, ninesResult, defenderResult, sixesResult, stubbedPrimitives, summary, cappedPlayerIds };
+  return { holeResults, standings, skinsResult, nassauResult, nassauPairs, stablefordResult, rabbitResult, quotaResult, vegasResult, ninesResult, defenderResult, sixesResult, stubbedPrimitives, summary, cappedPlayerIds };
 }
 
 /** Helper: check if a stub primitive's config flag is truthy */

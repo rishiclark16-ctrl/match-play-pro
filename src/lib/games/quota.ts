@@ -42,6 +42,23 @@ function getNetScore(
   return grossStrokes - holeStrokes;
 }
 
+function quotaOverHolesPlayed(
+  scores: Score[], players: Player[], holeInfo: HoleInfo[], unitValue: number, strokes: StrokesPerHoleMap,
+): QuotaResult {
+  const gross = new Map(scores.map(s => [`${s.playerId}|${s.holeNumber}`, s.strokes]));
+  const played = holeInfo.filter(h => players.every(p => gross.has(`${p.id}|${h.number}`)));
+  const target = (id: string, holes: HoleInfo[]) =>
+    Math.max(2 * holes.length - holes.reduce((sum, h) => sum + (strokes.get(id)?.get(h.number) ?? 0), 0), 0);
+  const rows = players.map(p => {
+    const totalPoints = played.reduce((sum, h) => sum + getQuotaPoints(gross.get(`${p.id}|${h.number}`)!, h.par), 0);
+    return { playerId: p.id, playerName: p.name, quota: target(p.id, holeInfo), totalPoints, overUnder: totalPoints - target(p.id, played) };
+  });
+  const standings = rows
+    .map(a => ({ ...a, earnings: rows.reduce((sum, b) => sum + (a.overUnder - b.overUnder) * unitValue, 0) }))
+    .sort((a, b) => b.overUnder - a.overUnder);
+  return { standings, holesScored: played.length };
+}
+
 export function calculateQuota(
   scores: Score[],
   players: Player[],
@@ -51,7 +68,16 @@ export function calculateQuota(
   slopeRating: number = 113,
   courseRating?: number,
   coursePar?: number,
+  /**
+   * 3.10 on: each player's strokes per hole. The target covers only the holes everyone
+   * has played (36 points a round, less the strokes on those holes), so a nine, a round
+   * that stops early and the live view all compare like with like. Without it the target
+   * is always a full 18 holes' worth.
+   */
+  quotaStrokes?: StrokesPerHoleMap,
 ): QuotaResult {
+  if (quotaStrokes) return quotaOverHolesPlayed(scores, players, holeInfo, unitValue, quotaStrokes);
+
   const standings: QuotaStanding[] = players.map(p => {
     const handicapIndex = p.handicap ?? 0;
     // Quota uses Course Handicap (not raw Handicap Index) per USGA rules

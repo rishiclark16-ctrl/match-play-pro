@@ -283,11 +283,24 @@ export function calculateCustomGame({ spec, playerIds, scores, holeInfo, strokes
 }
 
 /**
+ * True when nobody can catch the leader of an unfinished bet. Only worked out where a
+ * hole is worth exactly one: with doubled or carried holes, or points, it can still turn.
+ */
+function isDecided(spec: GameSpec, result: CustomGameResult, seg: CustomSegmentResult): boolean {
+  if (spec.scoring !== 'holes' || spec.multipliers.length || spec.ties === 'carry' || spec.quota) return false;
+  const left = result.holes.filter(h => h.hole >= seg.from && h.hole <= seg.to && !h.played).length;
+  const lead = seg.byPlayer[seg.leaders[0]] ?? 0;
+  return Object.entries(seg.byPlayer).every(([id, won]) => seg.leaders.includes(id) || lead - won > left);
+}
+
+/**
  * Money for a custom game. `final` false is the live view: an unfinished per-segment
  * bet credits whoever leads it now, "if it ended here".
  */
 export function customGameTransfers(
   spec: GameSpec, result: CustomGameResult, playerIds: string[], stake: number, final: boolean, strokes?: StrokesMap,
+  /** Pay an unfinished bet whose lead can't be caught any more (3.10 on). */
+  payDecided = false,
 ): Transfer[] {
   if (!(stake > 0)) return [];
   const ledger = new Map<string, number>();
@@ -300,7 +313,7 @@ export function customGameTransfers(
     }
   } else {
     for (const seg of result.segments) {
-      if (!seg.leaders.length || (final && !seg.complete)) continue;
+      if (!seg.leaders.length || (final && !seg.complete && !(payDecided && isDecided(spec, result, seg)))) continue;
       const sides = sidesForHole(spec, seg.from, playerIds);
       const winner = sides.find(side => side.includes(seg.leaders[0]));
       if (!winner) continue;
@@ -311,7 +324,7 @@ export function customGameTransfers(
 }
 
 /** Scores the game and returns its money in one call. */
-export function settleCustomGame(input: CustomGameInput & { stake: number; final: boolean }): { result: CustomGameResult; transfers: Transfer[] } {
+export function settleCustomGame(input: CustomGameInput & { stake: number; final: boolean; payDecided?: boolean }): { result: CustomGameResult; transfers: Transfer[] } {
   const result = calculateCustomGame(input);
-  return { result, transfers: customGameTransfers(input.spec, result, input.playerIds, input.stake, input.final, input.strokes) };
+  return { result, transfers: customGameTransfers(input.spec, result, input.playerIds, input.stake, input.final, input.strokes, input.payDecided) };
 }

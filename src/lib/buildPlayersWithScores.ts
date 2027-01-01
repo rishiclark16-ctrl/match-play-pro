@@ -1,6 +1,8 @@
 import { Round, Player, Score, PlayerWithScores } from '@/types/golf';
+import { roundUsesCurrentRules } from '@/lib/games/rules';
 import {
   calculatePlayingHandicap,
+  exactCourseHandicap,
   getStrokesPerHole,
   calculateTotalNetStrokes,
   getManualStrokesPerHole,
@@ -10,8 +12,12 @@ import {
 
 /**
  * Players with their scores and handicap strokes: playing handicap, strokes per
- * hole, net total. Auto and manual handicap modes, mixed tees, and differential
- * strokes for a 2-player match or Nassau.
+ * hole, net total. Auto and manual handicap modes, and mixed tees.
+ *
+ * These are each player's own full strokes, so the net score is their real net. The
+ * strokes a game is played with come from `strokesForGame` (a match is played off the
+ * low man). Rounds from before 3.10 keep what they showed: in a 2-player match or Nassau
+ * both players' strokes were cut to the difference, here and in every game on the round.
  *
  * The live scorecard and the final settle-up both use this, so net games are
  * scored with the same strokes during the round and at the end. (Settle-up used
@@ -23,7 +29,7 @@ export function buildPlayersWithScores(round: Round | null, players: Player[], s
 
   // Check if this is a 2-player match play scenario for differential strokes
   const isMatchPlay = round.matchPlay || round.games?.some(g => g.type === 'match' || g.type === 'nassau');
-  const isTwoPlayerMatch = isMatchPlay && players.length === 2;
+  const isTwoPlayerMatch = isMatchPlay && players.length === 2 && !roundUsesCurrentRules(round);
   const isManualMode = round.handicapMode === 'manual';
 
   // For 2-player match play, calculate differential strokes
@@ -93,6 +99,7 @@ export function buildPlayersWithScores(round: Round | null, players: Player[], s
     }, 0);
 
     let playingHandicap: number | undefined;
+    let exactHandicap: number | undefined;
     let strokesPerHole: Map<number, number> | undefined;
     let totalNetStrokes: number | undefined;
     let netRelativeToPar: number | undefined;
@@ -128,6 +135,7 @@ export function buildPlayersWithScores(round: Round | null, players: Player[], s
       const par = playerTee?.par ?? totalPar;
 
       playingHandicap = calculatePlayingHandicap(player.handicap, slope, round.holes, rating, par);
+      exactHandicap = exactCourseHandicap(player.handicap, slope, round.holes, rating, par);
       strokesPerHole = getStrokesPerHole(playingHandicap, round.holeInfo);
       totalNetStrokes = calculateTotalNetStrokes(totalStrokes, playingHandicap, playerScores.length, round.holes);
       const playedPar3 = playerScores.reduce((sum, s) => {
@@ -144,6 +152,7 @@ export function buildPlayersWithScores(round: Round | null, players: Player[], s
       totalRelativeToPar,
       holesPlayed: playerScores.length,
       playingHandicap,
+      exactHandicap,
       strokesPerHole,
       totalNetStrokes,
       netRelativeToPar,

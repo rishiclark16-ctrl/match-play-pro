@@ -102,6 +102,19 @@ export function houseGamePayments(result: HouseGameResult | undefined): Payment[
 }
 
 /**
+ * The side bets that pay. A snake is held, not won: each three-putt passes it on and the
+ * last holder pays once (rule 15). `lastSnakeOnly` false is rounds from before 3.10,
+ * where every recorded snake paid.
+ */
+export function payingPropBets(propBets: PropBet[], lastSnakeOnly: boolean): PropBet[] {
+  if (!lastSnakeOnly) return propBets;
+  const held = propBets.filter(b => b.type === 'snake' && b.winnerId);
+  const last = held.reduce<PropBet | undefined>((a, b) =>
+    !a || b.holeNumber > a.holeNumber || (b.holeNumber === a.holeNumber && +new Date(b.createdAt) >= +new Date(a.createdAt)) ? b : a, undefined);
+  return propBets.filter(b => b.type !== 'snake' || b === last || !b.winnerId);
+}
+
+/**
  * Prop bets with a recorded player: everyone else pays the winner the stake. A penalty
  * bet (snake) is the other way round: the recorded player pays everyone (Notion 09.2 M9).
  */

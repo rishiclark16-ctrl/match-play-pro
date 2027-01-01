@@ -65,6 +65,12 @@ export function calculateSixes(
   holesPlayed: number,
   unitValue: number,
   strokesPerHole?: StrokesPerHoleMap,
+  /**
+   * per_hole: the stake is paid for every hole a side finishes up (rounds from before
+   * 3.10, and the switch). segment: each six holes is one bet. `final` then pays only a
+   * six that can't be lost any more; live pays whoever leads it.
+   */
+  payout: { per: 'per_hole' } | { per: 'segment'; final: boolean } = { per: 'per_hole' },
 ): SixesResult {
   if (players.length !== 4) {
     return { segments: [], standings: [], holesScored: 0 };
@@ -134,7 +140,11 @@ export function calculateSixes(
 
     // Segment settlement: margin × unitValue per player
     const margin = Math.abs(team1Wins - team2Wins);
-    const segmentPayout = margin * unitValue;
+    const segmentHoles = Math.max(0, Math.min(endHole, holesPlayed) - startHole + 1);
+    const holesLeft = segmentHoles - (team1Wins + team2Wins + halved);
+    const segmentPayout = payout.per === 'per_hole' ? margin * unitValue
+      : payout.final && holesLeft > 0 && margin <= holesLeft ? 0
+      : unitValue;
 
     if (winnerSide === 'team1') {
       team1.forEach(p => { playerEarnings[p.id] += segmentPayout; });

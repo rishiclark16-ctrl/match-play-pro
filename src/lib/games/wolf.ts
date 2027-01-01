@@ -492,6 +492,7 @@ export function resolveWolfResults({
   carryover,
   strokesPerHole,
   blindMultiplier = 2,
+  tiesMultiply = false,
 }: {
   picks: WolfPick[];
   players: Player[];
@@ -500,6 +501,11 @@ export function resolveWolfResults({
   carryover: boolean;
   strokesPerHole?: Map<string, Map<number, number>>;
   blindMultiplier?: number;
+  /**
+   * With carryovers on, a tied hole doubles the next one (3.10 on). Before, it added a
+   * fixed number of points, which doubled a partner hole but not a lone wolf's.
+   */
+  tiesMultiply?: boolean;
 }): WolfResolution {
   const results: WolfHoleResult[] = [];
   const pickNeeded: number[] = [];
@@ -508,6 +514,7 @@ export function resolveWolfResults({
   const playerIds = new Set(players.map(p => p.id));
   const roundScores = scores.filter(s => playerIds.has(s.playerId));
   let carry = 0;
+  let ties = 0;
 
   for (const hole of [...holeInfo].sort((a, b) => a.number - b.number)) {
     const holeScores = roundScores.filter(s => s.holeNumber === hole.number);
@@ -519,15 +526,16 @@ export function resolveWolfResults({
       ? calculateWolfHoleResult(
           hole.number, pick.wolfId, pick.partnerId, pick.isBlindWolf,
           holeScores, players, hole.par, !!strokesPerHole, strokesPerHole,
-          carryover ? carry : 0, blindMultiplier,
+          carryover && !tiesMultiply ? carry : 0, blindMultiplier,
         )
       : null;
     if (!result) {
       pickNeeded.push(hole.number);
       continue;
     }
-    results.push(result);
+    results.push(carryover && tiesMultiply && ties > 0 ? { ...result, points: result.points * (1 + ties) } : result);
     carry = result.winningTeam === 'push' ? carry + WOLF_CARRY_POINTS : 0;
+    ties = result.winningTeam === 'push' ? ties + 1 : 0;
   }
 
   return { results, pickNeeded };
