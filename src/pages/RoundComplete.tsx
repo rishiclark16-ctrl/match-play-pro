@@ -8,6 +8,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { usePropBets } from '@/hooks/usePropBets';
 import { useSettlementTracking } from '@/hooks/useSettlementTracking';
 import { useRoundData } from '@/hooks/useRoundData';
+import { ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useRoundHighlights } from '@/hooks/useRoundHighlights';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -57,7 +58,7 @@ export default function RoundComplete() {
   const [showShareSheet, setShowShareSheet] = useState(false);
 
   // Fetch round data
-  const { round, players: rawPlayers, scores: rawScores, presses, loading, isLocalData } = useRoundData(id);
+  const { round, players: rawPlayers, scores: rawScores, presses, loading, loadFailed, retry, isLocalData } = useRoundData(id);
   const { groups } = useGroups();
   const { user } = useAuth();
   const { isScorekeeper } = useScorekeeper(id, rawPlayers);
@@ -255,6 +256,10 @@ export default function RoundComplete() {
         </div>
       </div>
     );
+  }
+
+  if (!round && loadFailed) {
+    return <ScorecardNotFound onGoHome={() => navigate('/')} onRetry={retry} />;
   }
 
   // Not found state

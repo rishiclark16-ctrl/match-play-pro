@@ -916,6 +916,8 @@ Phase P3.36 (positioning: "The golf scorecard that fits any game") — 2026-12-2
 - **Screenshots:** six new iPhone + iPad shots, a no-money house game first and settle-up last. The old set moved to `appstore/screenshots-betting/`; product pages with `"set": "betting"` (Betting games, Settle up) keep it.
 - **Paywall wording:** `paywallCopy.ts` only.
 - **Website:** headline, intro, FAQ, title, description and share image (`matchgolf` PR #9), live 2026-12-25. Game rules and guides unchanged.
+- **Finished round on a dropped connection (found by Maestro flow 42, 2027-01-01):** iOS error -1005 on the first request made `useRoundData` (results, dashboard) say "Round not found"; a drop after the round loaded showed it without scores or presses, so the wrong money. It now loads all or nothing, retries 3 times, and shows "Couldn't load this round / Try again". QA: "finished round: ..." in `journeys.spec.ts`.
+- **Flow 24:** `centerElement` overshot under the fixed header; it now taps, and nudges and taps again if still on the results.
 
 ## V2 Feature Status
 | Feature | Status | Notes |

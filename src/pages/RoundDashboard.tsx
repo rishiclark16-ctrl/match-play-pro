@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRoundData } from '@/hooks/useRoundData';
+import { ScorecardNotFound } from '@/components/golf/ScorecardEmptyStates';
 import { useRoundMoney } from '@/hooks/useRoundMoney';
 import { useRoundHighlights } from '@/hooks/useRoundHighlights';
 import { useRoundStats } from '@/hooks/useRoundStats';
@@ -33,7 +34,7 @@ export default function RoundDashboard() {
   const [activeTab, setActiveTab] = useState(0);
 
   // Data loading — same pattern as RoundComplete
-  const { round, players: rawPlayers, scores: rawScores, presses, loading } = useRoundData(id);
+  const { round, players: rawPlayers, scores: rawScores, presses, loading, loadFailed, retry } = useRoundData(id);
 
   // Same players + handicap strokes as the live scorecard and settle-up
   const playersWithScores = useMemo(
@@ -106,6 +107,10 @@ export default function RoundDashboard() {
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     );
+  }
+
+  if (!round && loadFailed) {
+    return <ScorecardNotFound onGoHome={() => navigate('/')} onRetry={retry} />;
   }
 
   if (!round) {
